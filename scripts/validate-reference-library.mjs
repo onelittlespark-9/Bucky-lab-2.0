@@ -211,7 +211,7 @@ try{
   await hub.getByLabel('Exposure anatomical area').selectOption('Chest');
   await hub.getByLabel('Exposure projection').selectOption('chest-pa-erect');
   await hub.getByRole('button',{name:'Open this projection in the X-ray workspace'}).click();
-  assert.equal(await page.locator('.lab-heading h1').innerText(),'Chest · PA erect');
+  assert.equal(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
   await page.getByRole('button',{name:'Learning',exact:true}).click();
   await hub.getByRole('heading',{name:'Choose a learning area'}).waitFor();
   // The Learning view remounts at the home screen, so no back link is rendered.
@@ -221,7 +221,7 @@ try{
   await hub.getByLabel('Anatomical region',{exact:true}).selectOption('Hand');
   await hub.getByLabel('Projection',{exact:true}).selectOption('hand-oblique');
   await hub.getByRole('button',{name:/^Practise Hand/}).click();
-  assert.match(await page.locator('.lab-heading h1').innerText(),/Hand.*oblique/i);
+  assert.match(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),/Hand.*oblique/i);
   await page.getByRole('button',{name:'Learning',exact:true}).click();
   // The anatomy practice link must enter examination selection as well.
   await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
@@ -234,18 +234,19 @@ try{
   await exams.getByRole('searchbox').fill('elbow');
   await exams.locator('.area-card').click();
   assert.equal(await exams.locator('.area-card').count(),2);
-  assert.match(await exams.locator('.availability-note').innerText(),/Exposure is unavailable/);
+  assert.match(await exams.locator('.availability-note').innerText(),/Articulated left musculoskeletal teaching model/);
   await exams.getByRole('button',{name:'All examinations'}).click();
   await exams.getByRole('searchbox').fill('chest');
   await exams.locator('.area-card').click();
   // Avoid downloading large assets: navigation and selected projection are the assertion.
   await page.route('**/cases/**',route=>route.abort());
+  await page.route('**/anatomy/regional/**',route=>route.abort());
   await exams.getByRole('button',{name:'Chest PA erect Open positioning workspace'}).click();
-  await page.waitForSelector('.patient-positioner');
-  assert.equal(await page.locator('.lab-heading h1').innerText(),'Chest · PA erect');
+  await page.getByTestId('sim-case').waitFor();
+  assert.equal(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
   await page.getByRole('button',{name:'Change examination'}).click();
   assert.equal(await exams.isVisible(),true);
-  assert.equal(await page.locator('.patient-positioner').count(),0);
+  assert.equal(await page.getByTestId('sim-case').count(),0);
   await page.getByRole('button',{name:'CT',exact:true}).click();
   await page.getByRole('button',{name:'Radiography',exact:true}).click();
   assert.equal(await exams.isVisible(),true);
