@@ -191,3 +191,18 @@ if(sourceSide(oriented,'PA')!==-1||sourceSide(oriented,'AP')!==1)throw Error('Ch
 const overscan=projectVolume(tissue,{...fixed,surfacePreview:true,previewScale:1.65,previewOffsetYmm:80});
 if(!overscan.surfaceDepth?.some(v=>v>=0))throw Error('Expanded positioning surface is blank');
 console.log('Validated chest context extent, preserved centring, posterior ray direction and detector mapping.');
+
+import {MESH_REGIONS,meshRegion,meshSlug} from '../src/core/mesh-regions';
+import {decodeRegionalMesh,poseRegionalMesh} from '../src/core/regional-mesh';
+for(const region of MESH_REGIONS){
+ const bytes=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin');
+ const model=decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer);
+ for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region===region)){
+  const pose=poseRegionalMesh(model,region,p.projection,0,0,0),[w,h]=regionalDetectorCm(p).map(v=>v*10);
+  const setting:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:p.exposure.kVp,mAs:p.exposure.mAs,tubeAngleDeg:p.tubeAngleDeg,field:{x:0,y:0,width:w,height:h}};
+  const output=projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},setting,pose,{width:w,height:h});
+  if(!output.surface.some((v,i)=>i%4===3&&v===255)||!output.radiograph.some((v,i)=>i%4===0&&v>60))throw Error('Blank regional projection '+p.id);
+  if(pose.layers!==model.layers)throw Error('Source layer registration lost '+p.id);
+ }
+ console.log('Validated source-derived regional skeletal projection coverage: '+region);
+}
