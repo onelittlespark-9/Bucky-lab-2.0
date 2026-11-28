@@ -17,8 +17,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm audit --audit-level=high
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: node scripts/validate-elbow-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-elbow-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
