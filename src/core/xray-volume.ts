@@ -1,4 +1,4 @@
-import {loadVolume,type PatientVolume,type VoxelBounds} from './volume';
+import {loadVolume,loadArticulation,type PatientVolume,type VoxelBounds} from './volume';
 import {PATIENTS,type PatientSex} from './patients';
 import type {PatientSide} from './limb-regions';
 import {resolveExaminationXrayModel,xrayAvailabilityMessage,type XrayAnatomyModel} from './xray-anatomy';
@@ -72,6 +72,7 @@ export async function loadExaminationXrayVolume(sex:PatientSex,examinationRegion
  if(!patient)throw new Error(`${sex}: canonical X-ray source patient unavailable`);
  const volume=await loadVolume(model.manifestUrl);
  assertDedicatedXrayVolume(volume,model.region);
+ await loadArticulation(volume);
  const coverage=volume.manifest.coverage!;
  const sourceAnchors=await loadSourceAnchors(patient.caseId,coverage.sourcePatient!.dimensions);
  return {model,volume,regionalGeometry:{
