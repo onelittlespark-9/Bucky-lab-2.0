@@ -15,6 +15,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node --import tsx scripts/validate-room-field.ts
       - run: npm run build
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium webkit

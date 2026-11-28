@@ -85,6 +85,14 @@ try{
  if(await chest.getAttribute('data-beam')!=='horizontal')throw Error('PA chest must use upright room');
  await chest.getByTestId('room-3d-canvas').waitFor({timeout:30000});
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
+ const litCanvas=chest.getByTestId('room-3d-canvas');
+ const litCount=()=>litCanvas.evaluate(canvas=>Number(canvas.dataset.illuminatedPixels));
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)>0);
+ const initialLit=await litCount();
+ await chest.getByRole('button',{name:'Light on',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels==='0');
+ await chest.getByRole('button',{name:'Light off',exact:true}).click();
+ await page.waitForFunction(expected=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)===expected,initialLit);
  await chest.getByText('Tube’s-eye positioning and collimation',{exact:true}).click();
  await page.getByTestId('registered-detector').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});

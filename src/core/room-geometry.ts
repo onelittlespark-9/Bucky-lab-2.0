@@ -3,11 +3,34 @@ export interface RoomGeometry {
  sidMm:number;detectorWidthMm:number;detectorHeightMm:number;tubeAngleDeg:number;
  sourceDistanceMm:number;field:WorkspaceField;beam:'horizontal'|'vertical';parallel?:boolean;
 }
+export type RoomPoint=[number,number,number];
+
+/** Detector coordinates in mm: x right, y up, z towards the focal spot. */
+export function fieldGeometry(g:RoomGeometry){
+ const x=(percent:number)=>(percent/100-.5)*g.detectorWidthMm;
+ const y=(percent:number)=>(.5-percent/100)*g.detectorHeightMm;
+ const {field}=g;
+ const left=x(field.x),right=x(field.x+field.width);
+ const top=y(field.y),bottom=y(field.y+field.height);
+ const source:RoomPoint=[0,-g.sourceDistanceMm*Math.tan(g.tubeAngleDeg*Math.PI/180),g.sidMm];
+ const centre:RoomPoint=[(left+right)/2,(top+bottom)/2,0];
+ const corners:RoomPoint[]=[[left,top,0],[right,top,0],[right,bottom,0],[left,bottom,0]];
+ const rayOrigin=(p:RoomPoint):RoomPoint=>g.parallel?[p[0],p[1]+source[1],source[2]]:source;
+ // At z=0 the footprint equals the collimator rectangle. In a divergent
+ // beam its edges converge on the focal spot as depth increases.
+ function containsPoint(px:number,py:number,pz:number){
+  if(pz<0||pz>=source[2])return false;
+  const t=pz/source[2],widthScale=g.parallel?1:1-t;
+  const relativeY=py-t*source[1];
+  return px>=left*widthScale&&px<right*widthScale&&
+   relativeY<=top*widthScale&&relativeY>bottom*widthScale;
+ }
+ return {source,centre,corners,rayOrigin,containsPoint};
+}
+
 export function roomBeam(g:RoomGeometry){
- const angle=g.tubeAngleDeg*Math.PI/180;
- const sourceOffsetMm=g.sourceDistanceMm*Math.tan(angle);
- const toMm=(percent:number)=> (percent/100-.5)*g.detectorHeightMm;
- return {sourceOffsetMm,fieldTopMm:toMm(g.field.y),fieldBottomMm:toMm(g.field.y+g.field.height),
- fieldCentreMm:toMm(g.field.y+g.field.height/2),fieldWidthMm:g.field.width*g.detectorWidthMm/100,
- fieldHeightMm:g.field.height*g.detectorHeightMm/100};
+ const {source,centre,corners}=fieldGeometry(g);
+ const [topLeft,topRight,bottomRight]=corners;
+ return {sourceOffsetMm:-source[1],fieldTopMm:-topLeft[1],fieldBottomMm:-bottomRight[1],
+  fieldCentreMm:-centre[1],fieldWidthMm:topRight[0]-topLeft[0],fieldHeightMm:topLeft[1]-bottomRight[1]};
 }
