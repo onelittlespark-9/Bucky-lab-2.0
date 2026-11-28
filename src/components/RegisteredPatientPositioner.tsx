@@ -2,17 +2,18 @@ import React,{useEffect,useRef,useState} from 'react';
 import type {PatientVolume} from '../core/volume';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 import type {CollimatorEdges,ProjectionOptions} from '../core/drr';
-import {projectVolume} from '../core/drr';
+import {RegionalXrayRoom} from './RegionalXrayRoom';
+import {detectorGeometry,projectVolume} from '../core/drr';
 import {createTeachingVolume,createAcquisitionTeachingVolume} from '../core/teaching-volume';
-import {detectorField,type WorkspaceField} from '../core/detector-workspace';
+import {detectorField,regionalDetectorCm,type WorkspaceField} from '../core/detector-workspace';
 
 type Props={volume:PatientVolume|null;position:RadiographicPosition;options:ProjectionOptions|null;
  rotation:number;patientX:number;patientY:number;beamX:number;beamY:number;edges:CollimatorEdges;
- onRotation:(v:number)=>void;onPatient:(x:number,y:number)=>void;
+ onAngle:(v:number)=>void;onSid:(v:number)=>void;onRotation:(v:number)=>void;onPatient:(x:number,y:number)=>void;
  onField:(edges:CollimatorEdges,x:number,y:number)=>void};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const centre=(f:WorkspaceField)=>[f.x+f.width/2,f.y+f.height/2] as const;
-export function RegisteredPatientPositioner({volume,position,options,rotation,patientX,patientY,beamX,beamY,edges,onRotation,onPatient,onField}:Props){
+export function RegisteredPatientPositioner({volume,position,options,rotation,patientX,patientY,beamX,beamY,edges,onAngle,onSid,onRotation,onPatient,onField}:Props){
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'resize';x:number;y:number;field:WorkspaceField}|null>(null);
  const [error,setError]=useState('');
@@ -60,15 +61,18 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
  }
  function resize(axis:'width'|'height',value:number){const [cx,cy]=centre(f),w=axis==='width'?value:f.width,h=axis==='height'?value:f.height;setRect({x:cx-w/2,y:cy-h/2,width:w,height:h});}
  const relative=((rotation-position.pose.bodyYaw+540)%360)-180;
- const dw=options?.detectorWidthCm??(position.detector==='landscape'?43:35),dh=options?.detectorHeightCm??(position.detector==='landscape'?35:43);
+ const presetDetector=regionalDetectorCm(position),dw=options?.detectorWidthCm??presetDetector[0],dh=options?.detectorHeightCm??presetDetector[1];
+ const distance=volume&&options?detectorGeometry(createTeachingVolume(volume,'derived-from-real-source'),options):null;
+ const sidMm=distance?.sidMm??position.exposure.sidCm*10;
  return <article className="registered-positioner" style={{display:'grid',gap:12,padding:12}}>
-  <div><strong>{position.region} · {position.projection}</strong><p style={{margin:'4px 0',fontSize:12}}>{position.beam==='horizontal'?'Upright receptor / horizontal beam':'Tabletop receptor / vertical beam'} · {dw} × {dh} cm</p></div>
-  {!volume||!options?<p role="status">Regional anatomy is loading or unavailable. No substitute patient is displayed.</p>:<div ref={frame} data-testid="registered-detector" style={{position:'relative',width:'100%',maxWidth:480,margin:'auto',aspectRatio:dw+'/'+dh,overflow:'hidden',border:'1px solid #70869a',borderRadius:5,background:'#111e2b',touchAction:'none'}} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
+  <RegionalXrayRoom key={position.id} region={position.region} projection={position.projection} available={!!volume&&!!options} onAngle={onAngle} onSid={onSid} geometry={{sidMm,detectorWidthMm:dw*10,detectorHeightMm:dh*10,tubeAngleDeg:options?.tubeAngleDeg??position.tubeAngleDeg,sourceDistanceMm:sidMm-(distance?.depthMm??0)/2,beam:position.beam,field:f}}>{light=>
+  !volume||!options?<p role="status">Regional anatomy is loading or unavailable. No substitute patient is displayed.</p>:<div ref={frame} data-testid="registered-detector" style={{position:'relative',width:'100%',maxWidth:480,margin:'auto',aspectRatio:dw+'/'+dh,overflow:'hidden',border:'1px solid #70869a',borderRadius:5,background:'#111e2b',touchAction:'none'}} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
    <canvas ref={canvas} aria-label="Detector-plane surface of the selected attenuation anatomy" style={{width:'100%',height:'100%',display:'block'}}/>
-   <div data-testid="registered-light-field" className="light-field" style={{left:f.x+'%',top:f.y+'%',width:f.width+'%',height:f.height+'%',minWidth:0,minHeight:0,boxSizing:'border-box'}} onPointerDown={e=>start(e,'move')}>
+   <div data-testid="registered-light-field" className="light-field" style={{left:f.x+'%',top:f.y+'%',width:f.width+'%',height:f.height+'%',minWidth:0,minHeight:0,boxSizing:'border-box',visibility:light?'visible':'hidden'}} onPointerDown={e=>start(e,'move')}>
     <span className="field-centre"/><span className="field-label">LIGHT FIELD</span><button className="field-handle" aria-label="Resize collimation" style={{right:0,bottom:0}} onPointerDown={e=>start(e,'resize')}/>
    </div>
   </div>}
+  </RegionalXrayRoom>
   {error&&<p role="alert">{error}</p>}
   <small>{volume?.articulation?'Registered joint attenuation; clinical alignment not yet verified.':'Fixed source-derived anatomy; joint repositioning is not supported for this dataset.'} The visible surface and exposure use the same regional tissue and detector coordinates.</small>
   <div style={{display:'grid',gap:8}}>

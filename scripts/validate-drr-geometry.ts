@@ -132,3 +132,16 @@ const extended=projectElbow(elbow,elbowSettings),flexed=projectElbow(elbow,{...e
 if(!flexed.surface.some((v,i)=>i%4===3&&v>0)||!flexed.radiograph.some((v,i)=>i%4===0&&v>60))throw Error('Actual model must produce nonempty surface and bone attenuation');
 if(extended.surface.every((v,i)=>v===flexed.surface[i])||extended.radiograph.every((v,i)=>v===flexed.radiograph[i]))throw Error('Joint flexion must change both surface and exposure');
 console.log('Validated three licensed elbow meshes, rigid hinge, shared surface and skeletal projection.');
+
+import {roomBeam} from '../src/core/room-geometry';
+import {regionalDetectorCm} from '../src/core/detector-workspace';
+const roomGeometry={sidMm:1800,sourceDistanceMm:1650,detectorWidthMm:350,detectorHeightMm:430,tubeAngleDeg:15,beam:'horizontal' as const,field:{x:10,y:20,width:80,height:60}};
+const roomRay=roomBeam(roomGeometry);
+if(Math.abs(roomRay.sourceOffsetMm-1650*Math.tan(Math.PI/12))>1e-6||roomRay.fieldWidthMm!==280||Math.abs(roomRay.fieldHeightMm-258)>1e-6)throw Error('Room depiction must use acquisition field dimensions and source offset');
+const shoulder=RADIOGRAPHIC_POSITIONS.find(p=>p.region==='Shoulder')!;
+const shoulderRoom=workspaceProjection({...fixedInput,position:shoulder,collimation:shoulder.startingField,beamXPercent:shoulder.startingField.centreX,beamYPercent:shoulder.startingField.centreY});
+const [shoulderW,shoulderH]=regionalDetectorCm(shoulder);
+if(shoulderRoom.detectorWidthCm!==shoulderW||shoulderRoom.detectorHeightCm!==shoulderH||Math.min(shoulderW,shoulderH)!==24)throw Error('Regional detector must be shared by room and projection');
+const angledElbow=projectElbow(elbow,{...elbowSettings,flexion:90,tubeAngleDeg:20});
+if(angledElbow.surface.every((v,i)=>v===flexed.surface[i])||angledElbow.radiograph.every((v,i)=>v===flexed.radiograph[i]))throw Error('Tube angle must change both elbow view and exposure');
+console.log('Validated shared room geometry, regional receptor dimensions and skeletal tube angle.');

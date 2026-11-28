@@ -20,9 +20,16 @@ export function detectorMask(f:WorkspaceField):CollimatorEdges {
          top:clamp(100-f.y-f.height,0,100),bottom:clamp(f.y,0,100)};
 }
 
+/** Teaching defaults; receptor choice may vary by patient and department. */
+export function regionalDetectorCm(position:RadiographicPosition):readonly[number,number]{
+ const small:Record<string,readonly[number,number]>={'Cervical spine':[24,30],'Facial bones':[18,24],Shoulder:[24,30],Elbow:[24,30],Forearm:[24,30],Wrist:[18,24],Hand:[18,24],Hip:[24,30],Knee:[24,30],Ankle:[18,24],Foot:[24,30]};
+ const [short,long]=small[position.region]??[35,43];return position.detector==='landscape'?[long,short]:[short,long];
+}
+
 export function workspaceProjection(input:AcquisitionInput&{regionalGeometry:RegionalGeometry}):ProjectionOptions {
  const state=createAcquisitionState(input),b=input.regionalGeometry.sourceBounds;
- return {...projectionOptions(state),regionalPivot:true,
+ const [detectorWidthCm,detectorHeightCm]=regionalDetectorCm(input.position);
+ return {...projectionOptions(state),detectorWidthCm,detectorHeightCm,regionalPivot:true,
    sourceCentreVoxel:[(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2],
    centreXPercent:0,centreYPercent:0,
    collimation:detectorMask(detectorField(input.position,input.collimation,input.beamXPercent,input.beamYPercent))};
