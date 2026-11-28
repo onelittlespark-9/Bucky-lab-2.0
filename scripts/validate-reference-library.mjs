@@ -62,7 +62,7 @@ try{
    }
    if(title==='Radiographic anatomy'){
     const atlas=hub.locator('.exposure-library');
-    const region=atlas.getByLabel('Anatomical region');
+    const region=atlas.getByLabel('Anatomical region',{exact:true});
     const projection=atlas.getByLabel('Projection',{exact:true});
     const regions=await region.locator('option').allTextContents();
     const visited=new Set();
@@ -218,7 +218,7 @@ try{
 
   // The atlas must open the exact projection, including positioning-only exams.
   await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
-  await hub.getByLabel('Anatomical region').selectOption('Hand');
+  await hub.getByLabel('Anatomical region',{exact:true}).selectOption('Hand');
   await hub.getByLabel('Projection',{exact:true}).selectOption('hand-oblique');
   await hub.getByRole('button',{name:/^Practise Hand/}).click();
   assert.match(await page.locator('.lab-heading h1').innerText(),/Hand.*oblique/i);
