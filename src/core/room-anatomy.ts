@@ -1,6 +1,6 @@
 import type {TeachingVolume} from './teaching-volume';
 import type {ProjectionOptions} from './drr';
-import {detectorGeometry} from './drr';
+import {detectorGeometry,sourceSide} from './drr';
 import {poseElbow,type ElbowModel,type ElbowSettings,type PosedElbow} from './mesh-elbow';
 export type RoomAnatomy={positions:Float32Array;colours:Float32Array;kind:'points'|'triangles'};
 type Vec=[number,number,number];
@@ -9,12 +9,12 @@ export function volumeRoomTransform(v:TeachingVolume,o:ProjectionOptions){
  const [nx,ny,nz]=v.source.manifest.dimensions,[sx,sy,sz]=v.source.manifest.spacingMm,b=v.source.manifest.coverage?.sourceBounds;
  const target=o.sourceCentreVoxel??[(nx-1)/2+(b?.x0??0),(ny-1)/2+(b?.y0??0),(nz-1)/2+(b?.z0??0)];
  const cx=target[0]-(b?.x0??0),cy=target[1]-(b?.y0??0),cz=target[2]-(b?.z0??0);
- const lateral=o.view==='LATERAL',pa=o.view==='PA',d=detectorGeometry(v,o).depthMm/2;
+ const lateral=o.view==='LATERAL',sdir=sourceSide(v,o.view??'AP'),d=detectorGeometry(v,o).depthMm/2;
  const angle=(o.rotationDeg??0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
  const shiftX=(o.patientXPercent??0)/100*(o.detectorWidthCm??35)*10,shiftY=-(o.patientYPercent??0)/100*(o.detectorHeightCm??43)*10;
  return (x:number,y:number,z:number):Vec=>{
   const a=(x-cx)*sx,b=(y-cy)*sy,rx=c*a-s*b,ry=s*a+c*b;
-  return [(lateral?ry:rx)+shiftX,(z-cz)*sz+shiftY,d+(lateral?-rx:pa?ry:-ry)];
+  return [(lateral?ry:rx)+shiftX,(z-cz)*sz+shiftY,d+(lateral?-rx:sdir*ry)];
  };
 }
 // Build a closed exterior surface from the same HU samples that generate exposure.
