@@ -7,7 +7,7 @@ export function receptorPoint(p:V,g:RoomGeometry):[number,number]{
  const sourceY=-g.sourceDistanceMm*Math.tan(g.tubeAngleDeg*Math.PI/180),factor=g.sidMm/Math.max(1,g.sidMm-p[2]);
  return [p[0]*factor,sourceY+(p[1]-sourceY)*factor];
 }
-export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,offsetYmm=0){
+export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,offsetYmm=0):{width:number;height:number;data:Uint8ClampedArray;visible:number;depth:Float32Array}{
  const width=Math.max(160,Math.min(512,Math.round(g.detectorWidthMm*scale/2))),height=Math.max(180,Math.min(640,Math.round(g.detectorHeightMm*scale/2))),n=width*height;
  const data=new Uint8ClampedArray(n*4),depth=new Float32Array(n).fill(-Infinity),p=anatomy.positions,c=anatomy.colours;
  const W=g.detectorWidthMm*scale,H=g.detectorHeightMm*scale;
