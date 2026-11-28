@@ -237,3 +237,8 @@ for(const region of MESH_REGIONS){
  if(meta.hinge){const hng=meta.hinge,moved=poseRegionalMesh(m,region,p.projection,0,0,0,25,hng.distalLayers,hng.pivot,hng.axis,hng.distalDirection);const exposure=projectElbow(empty,options,moved,{width:w,height:h});if(full.radiograph.every((v,i)=>v===exposure.radiograph[i]))throw Error('Joint movement did not change exposure '+region);}
  console.log('Validated registered regional tissue and joint material: '+region+' ('+m.boneCount+' bone / '+(m.structures-m.boneCount)+' muscle meshes)');
 }
+
+const atlasRequired=['Shoulder','Humerus','Hip','Femur','Pelvis','Cervical spine','Thoracic spine','Lumbar spine'];
+for(const region of atlasRequired)if(!MESH_REGIONS.includes(region as (typeof MESH_REGIONS)[number]))throw Error('Atlas routing missing '+region);
+if(RADIOGRAPHIC_POSITIONS.some(p=>!meshRegion(p.region)&&!['Chest','Abdomen','Elbow'].includes(p.region)))throw Error('Unexpected CT-dependent skeletal examination');
+console.log('Validated atlas-first skeletal examination coverage; chest and abdomen retain registered organ-bearing source until atlas organs are verified.');
