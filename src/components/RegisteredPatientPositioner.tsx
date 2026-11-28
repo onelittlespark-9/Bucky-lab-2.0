@@ -4,7 +4,8 @@ import type {RadiographicPosition} from '../core/radiographic-positions';
 import type {CollimatorEdges,ProjectionOptions} from '../core/drr';
 import {volumeRoomAnatomy} from '../core/room-anatomy';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
-import {detectorGeometry,projectVolume} from '../core/drr';
+import {renderRoomSurface} from '../core/room-surface-projection';
+import {detectorGeometry} from '../core/drr';
 import type {TeachingVolume} from '../core/teaching-volume';
 import {detectorField,regionalDetectorCm,positioningViewport,type WorkspaceField} from '../core/detector-workspace';
 
@@ -32,31 +33,15 @@ export function RegisteredPatientPositioner({volume,posedVolume,position,options
   if(!posedVolume||!o)return;
   const job=requestAnimationFrame(()=>{
    try{
-    const result=projectVolume(posedVolume,{...o,surfacePreview:true,previewScale:viewport.scale,previewOffsetYmm:viewport.offsetYmm,stepVoxels:1.5,collimation:{left:0,right:0,top:0,bottom:0}});
-    const {width:w,height:h,surfaceDepth:d}=result;if(!d)throw Error('Surface depth missing');
-    c.width=w;c.height=h;
-    const image=ctx.createImageData(w,h);
-    // Smooth physical depth, not anatomy shape; retain ray-hit silhouette and field coordinates.
-    let smooth=new Float32Array(d);
-    for(let pass=0;pass<3;pass++){const next=new Float32Array(smooth);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-     const i=y*w+x,z=smooth[i];if(z<0)continue;let sum=z*4,weight=4;
-     for(const j of [i-1,i+1,i-w,i+w]){const a=smooth[j];if(a>=0&&Math.abs(a-z)<25){sum+=a;weight++;}}next[i]=sum/weight;
-    }smooth=next;}
-    const pitchX=dw*10*viewport.scale/w,pitchY=dh*10*viewport.scale/h;
-    let visible=0;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-     const i=y*w+x,z=smooth[i];if(z<0)continue;visible++;
-     const neighbour=(j:number)=>smooth[j]>=0&&Math.abs(smooth[j]-z)<40?smooth[j]:z;
-     const dx=(neighbour(y*w+Math.min(w-1,x+1))-neighbour(y*w+Math.max(0,x-1)))/(2*pitchX);
-     const dy=(neighbour(Math.min(h-1,y+1)*w+x)-neighbour(Math.max(0,y-1)*w+x))/(2*pitchY);
-     const light=clamp(.42+.58*(.85+dx*.35-dy*.4)/Math.hypot(dx,dy,1),.3,1);
-     image.data.set([Math.round(216*light),Math.round(173*light),Math.round(145*light),255],i*4);
-    }
-    c.dataset.anatomyPixels=String(visible);
-    ctx.putImageData(image,0,0);
+    if(!anatomy)throw Error('Registered exterior unavailable');
+    const geometry=detectorGeometry(posedVolume,o);
+    const result=renderRoomSurface(anatomy,{sidMm:geometry.sidMm,sourceDistanceMm:geometry.sidMm-geometry.depthMm/2,detectorWidthMm:dw*10,detectorHeightMm:dh*10,tubeAngleDeg:o.tubeAngleDeg??0,beam:position.beam,field:f},viewport.scale,viewport.offsetYmm);
+    c.width=result.width;c.height=result.height;
+    const image=ctx.createImageData(result.width,result.height);image.data.set(result.data);ctx.putImageData(image,0,0);
+    c.dataset.anatomyPixels=String(result.visible);
    }catch(e){setError(String(e));}
   });return()=>cancelAnimationFrame(job);
- },[posedVolume,geometryKey,viewport.scale,viewport.offsetYmm]);
+ },[posedVolume,geometryKey,anatomy,viewport.scale,viewport.offsetYmm]);
  function setRect(rect:WorkspaceField){
   const p=position.startingField,pw=Math.max(1,100-p.left-p.right),ph=Math.max(1,100-p.top-p.bottom);
   const [cx,cy]=centre(rect),w=clamp(rect.width,6,100)*pw/100,h=clamp(rect.height,6,100)*ph/100;
