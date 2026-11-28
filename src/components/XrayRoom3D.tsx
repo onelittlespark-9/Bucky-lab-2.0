@@ -4,7 +4,7 @@ import type {RoomAnatomy} from '../core/room-anatomy';
 
 type V=[number,number,number];
 type Camera={azimuth:number;elevation:number;zoom:number;focus:boolean};
-const initialCamera:Camera={azimuth:36,elevation:24,zoom:1,focus:false};
+const initialCamera:Camera={azimuth:36,elevation:24,zoom:1,focus:true};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const sub=(a:V,b:V):V=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const cross=(a:V,b:V):V=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -43,7 +43,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  const world=(p:V):V=>g.beam==='vertical'?[p[0],p[2],-p[1]]:p;
  const target=world([0,0,cam.focus?Math.min(120,g.sidMm*.1):g.sidMm*.43]),az=cam.azimuth*Math.PI/180,el=cam.elevation*Math.PI/180;
  const view:V=[Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)],right=unit(cross([0,1,0],view)),up=unit(cross(view,right));
- const span=cam.focus?Math.max(g.detectorWidthMm,g.detectorHeightMm)*1.6:Math.max(g.sidMm*1.38,g.detectorWidthMm*2,g.detectorHeightMm*2);
+ const span=cam.focus?Math.max(g.detectorWidthMm,g.detectorHeightMm)*1.85:Math.max(g.sidMm*1.38,g.detectorWidthMm*2,g.detectorHeightMm*2);
  const scale=Math.min(W,H)/span*cam.zoom;
  const project=(p:V):V=>{const v=sub(world(p),target);return [W*.5+dot(v,right)*scale,H*.50-dot(v,up)*scale,dot(v,view)]};
  const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean)=>{
@@ -68,7 +68,8 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
   const f=g.field,w=g.detectorWidthMm,h=g.detectorHeightMm,x0=(f.x/100-.5)*w,x1=((f.x+f.width)/100-.5)*w,y0=(.5-f.y/100)*h,y1=(.5-(f.y+f.height)/100)*h;
   const corners:V[]=[[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]],origins=g.parallel?corners.map(p=>[p[0],p[1]+source[1],source[2]] as V):corners.map(()=>source);
   const line=(a:V,b:V)=>{const A=project(a),B=project(b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);};
-  ctx.strokeStyle='rgba(255,225,118,.85)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}ctx.stroke();
+  for(let i=0;i<4;i++){const j=(i+1)%4,A=project(origins[i]),B=project(corners[i]),C=project(corners[j]),D=project(origins[j]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.fillStyle='rgba(76,192,242,.095)';ctx.fill();}
+  ctx.strokeStyle='rgba(105,210,255,.85)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}ctx.stroke();
   ctx.strokeStyle='rgba(255,225,118,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(source,[0,0,0]);ctx.stroke();ctx.setLineDash([]);
  }
  let count=0;for(const t of tags)count+=t;
