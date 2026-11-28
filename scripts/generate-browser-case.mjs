@@ -35,3 +35,5 @@ const {execFileSync}=await import('node:child_process');
 execFileSync(process.execPath,['--import','tsx','scripts/pack-elbow.ts'],{stdio:'inherit'});
 
 execFileSync(process.execPath,['--import','tsx','scripts/pack-regional-meshes.ts'],{stdio:'inherit'});
+
+execFileSync(process.execPath,['--import','tsx','scripts/pack-open-atlas-torso.ts'],{stdio:'inherit'});
