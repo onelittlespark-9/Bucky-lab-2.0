@@ -43,5 +43,5 @@ export function projectVolume(v:TeachingVolume,o:ProjectionOptions){
  // Keep the physical detector canvas. Regional CT bounds are anatomy data, not permission to
  // crop/zoom the acquired radiograph after exposure. Invalid occupancy must be fixed in geometry.
  const finalPixels=flipped,finalWidth=width,finalHeight=height;
- radiographImage(finalWidth,finalHeight,finalPixels);return{width:finalWidth,height:finalHeight,pixels:finalPixels,surfaceDepth,raySamples,anatomyBounds,anatomyFraction,exposure:{incidentPhotons,inverseSquare,fieldArea,scatterFraction,magnification}};
+ if(!surfaceDepth)radiographImage(finalWidth,finalHeight,finalPixels);return{width:finalWidth,height:finalHeight,pixels:finalPixels,surfaceDepth,raySamples,anatomyBounds,anatomyFraction,exposure:{incidentPhotons,inverseSquare,fieldArea,scatterFraction,magnification}};
 }
