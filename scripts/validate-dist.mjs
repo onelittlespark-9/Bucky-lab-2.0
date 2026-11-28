@@ -9,7 +9,7 @@ const manifest=JSON.parse(await readFile('dist/cases/regional/male/chest/manifes
 if(!(await stat('dist'+manifest.volumeUrl)).size)throw Error('Missing deployed chest attenuation');
 let revision=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||process.env.GITHUB_SHA;
 if(!revision){try{revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}catch{revision='local-build'}}
-await writeFile('dist/release.json',JSON.stringify({revision,anatomy:'regional-elbow-v1',elbowBytes:pack.length,builtAt:new Date().toISOString()}));
-for(const name of ['forearm','wrist','hand','knee','tibia-fibula','ankle','foot','facial-bones','shoulder','humerus','hip','femur','pelvis','cervical-spine','thoracic-spine','lumbar-spine']){const b=await readFile('dist/anatomy/regional/'+name+'.bin');if(b.readUInt32LE(0)!==0x32474d52||b.length!==16+b.readUInt32LE(4)*40)throw Error('Missing regional mesh '+name);}
+await writeFile('dist/release.json',JSON.stringify({revision,anatomy:'atlas-torso-v1',elbowBytes:pack.length,builtAt:new Date().toISOString()}));
+for(const name of ['forearm','wrist','hand','knee','tibia-fibula','ankle','foot','facial-bones','shoulder','humerus','hip','femur','pelvis','cervical-spine','thoracic-spine','lumbar-spine','chest','abdomen']){const b=await readFile('dist/anatomy/regional/'+name+'.bin');if(b.readUInt32LE(0)!==0x32474d52||b.length!==16+b.readUInt32LE(4)*40)throw Error('Missing regional mesh '+name);}
 let count=0;async function scan(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await scan(p);else{const s=await stat(p);if(s.size>25*1024*1024)throw Error('Workers static asset exceeds 25 MiB: '+p+' ('+s.size+' bytes)');count++;}}}
 await scan('dist');console.log('Validated deployment bundle: '+count+' files; release '+revision);
