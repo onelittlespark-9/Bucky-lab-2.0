@@ -1,8 +1,8 @@
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
-const port=4173,url='http://127.0.0.1:'+port;
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'inherit'});
+const port=4173,url=process.env.BUCKY_BASE_URL||'http://127.0.0.1:'+port;
+const server=process.env.BUCKY_BASE_URL?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'inherit'});
 let browser;
 try{
  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250));}
@@ -10,6 +10,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);
+ await page.getByTestId('release-revision').waitFor();
  await page.getByRole('button',{name:'Radiography',exact:true}).click();
  await page.locator('.area-card').filter({hasText:'Elbow'}).first().click();
  await page.locator('.area-card').filter({hasText:'Lateral'}).click();
@@ -72,6 +73,7 @@ try{
  await page.screenshot({path:'browser-artifacts/elbow-lateral-position.png',fullPage:true});
  await page.getByRole('button',{name:'Expose skeletal model'}).click();
  await page.getByLabel('Simulated skeletal radiograph').waitFor();
+ await page.waitForFunction(()=>{const img=document.querySelector('img[data-clinical-reference="elbow-lateral"]');return img?.complete&&img.naturalWidth>0});
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').toDataURL()!==s,initial);
  const image=await page.locator('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return [...a].filter((v,i)=>i%4===0&&v>60).length});
  if(image<30)throw Error('Skeletal radiograph has insufficient bone-bearing pixels');
@@ -102,4 +104,4 @@ try{
  await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
  if(errors.length)throw Error(errors.join('\n'));
  console.log('Mobile '+(process.env.BROWSER||'chromium')+': nonblank 3D anatomy, orbit, shared pose changes, tube-eye and both regional exposures passed without WebGL.');
-}finally{await browser?.close();server.kill();}
+}finally{await browser?.close();server?.kill();}
