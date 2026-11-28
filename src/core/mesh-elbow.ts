@@ -39,7 +39,7 @@ export function hingePoint(p:Point,medial:Point,lateral:Point,flexion:number):Po
  return new THREE.Vector3(...p).sub(pivot).applyAxisAngle(axis,-flexion*Math.PI/180).add(pivot).toArray() as Point;
 }
 export type ElbowField={x:number;y:number;width:number;height:number};
-export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number};
+export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number;tubeAngleDeg?:number};
 export const ELBOW_PIXELS={width:300,height:240};
 export function projectElbow(model:ElbowModel,settings:ElbowSettings){
  const {width:w,height:h}=ELBOW_PIXELS,n=w*h;
@@ -49,8 +49,9 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings){
  function screen(p:Point,bone:number):Point{
   const v=new THREE.Vector3(...(bone?hingePoint(p,model.medial,model.lateral,settings.flexion):p)).sub(pivot);
   const horizontal=v.x*cs-v.z*sn,z=v.x*sn+v.z*cs;
+  const angledHorizontal=horizontal-z*Math.tan((settings.tubeAngleDeg??0)*Math.PI/180);
   // Rotate the receptor view in-plane to show humerus horizontally on the tabletop.
-  return [w/2+v.y*1000+settings.patientX,h/2+horizontal*1000+settings.patientY,z*1000];
+  return [w/2+v.y*1000+settings.patientX,h/2+angledHorizontal*1000+settings.patientY,z*1000];
  }
  for(const tri of model.triangles){
   const [a,b,c]=tri.points.map(p=>screen(p,tri.bone));
@@ -72,7 +73,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings){
  for(let i=0;i<n;i++){
   if(Number.isFinite(depth[i]))surface.set([242*shading[i],226*shading[i],194*shading[i],255],i*4);
   const x=i%w,y=Math.floor(i/w),f=settings.field,inside=x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height;
-  const mm=layers.reduce((sum,layer)=>sum+Math.abs(layer[i]),0);
+  const mm=layers.reduce((sum,layer)=>sum+Math.abs(layer[i]),0)/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
   const mu=.038*Math.pow(60/settings.kVp,1.3),signal=1-Math.exp(-mm*mu);
   const gray=inside?Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
   radiograph.set([gray,gray,gray,255],i*4);
