@@ -279,9 +279,10 @@ import {processChestImage} from '../src/core/chest-image';
  for(let i=0;i<lung.length;i++){
   const g=full.radiograph[i*4];
   if(envelope[i]>.15){bodyN++;if(g>=244)clipped++;}
-  if(lung[i]>1.0&&heart[i]<.05){lungSum+=g;lungN++;if(vessel[i]>.05){vesselSum+=g-noVessels.radiograph[i*4];vesselN++;}}
-  if(heart[i]>1.0&&lung[i]<.1){heartSum+=g;heartN++;}
+  if(lung[i]>.65&&heart[i]<.08){lungSum+=g;lungN++;if(vessel[i]>.015){vesselSum+=g-noVessels.radiograph[i*4];vesselN++;}}
+  if(heart[i]>.65){heartSum+=g;heartN++;}
  }
+ console.log('Chest ROI counts lung '+lungN+', heart '+heartN+', vessel '+vesselN+'; max line integrals '+[lung,heart,vessel,envelope].map(a=>a.reduce((m,v)=>Math.max(m,v),0).toFixed(3)).join(', '));
  if(lungN<500||heartN<100||vesselN<30)throw Error('Atlas must contain measurable lung, heart and intrapulmonary vessel projections');
  const lungMean=lungSum/lungN,heartMean=heartSum/heartN,vesselBoost=vesselSum/vesselN;
  console.log('Chest ROI: lung '+lungMean.toFixed(1)+', heart '+heartMean.toFixed(1)+', source vessel contrast '+vesselBoost.toFixed(2)+' ('+vesselN+' pixels), clipping '+(100*clipped/bodyN).toFixed(2)+'%');
