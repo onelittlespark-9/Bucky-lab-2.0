@@ -1,4 +1,5 @@
 import {meshSlug,type MeshRegion} from './mesh-regions';
+import {buildSoftTissueEnvelope} from './soft-tissue-envelope';
 import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
@@ -12,7 +13,7 @@ export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  if(!positions.every(Number.isFinite)||new Set(layers).size!==structures)throw Error('Incomplete anatomical geometry');
  return {positions,layers,structures,boneCount};
 }
-export async function loadRegionalMesh(region:MeshRegion){const r=await fetch('/anatomy/regional/'+meshSlug(region)+'.bin',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Regional anatomy asset unavailable');const mesh=decodeRegionalMesh(await r.arrayBuffer());const meta=await fetch('/anatomy/regional/'+meshSlug(region)+'.json',{cache:'no-cache'});if(!meta.ok)throw Error('Regional registration metadata unavailable');const registration=await meta.json();if(registration.region!==region||!Array.isArray(registration.bones)||registration.bones.length!==mesh.boneCount||!Array.isArray(registration.muscles)||registration.muscles.length!==mesh.structures-mesh.boneCount)throw Error('Regional registration metadata mismatch');if((region==='Chest'||region==='Abdomen')&&(!Array.isArray(registration.materials)||registration.materials.length!==mesh.structures||registration.materials.filter((v:string)=>v==='envelope').length!==1||registration.materials.some((v:string)=>!['bone','envelope','lung','airway','soft'].includes(v))))throw Error('Torso material registration missing or invalid');const registered={...mesh,registration:registration as RegionalRegistration};return region==='Chest'?addChestVessels(registered):registered;}
+export async function loadRegionalMesh(region:MeshRegion){const r=await fetch('/anatomy/regional/'+meshSlug(region)+'.bin',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Regional anatomy asset unavailable');const mesh=decodeRegionalMesh(await r.arrayBuffer());const meta=await fetch('/anatomy/regional/'+meshSlug(region)+'.json',{cache:'no-cache'});if(!meta.ok)throw Error('Regional registration metadata unavailable');const registration=await meta.json();if(registration.region!==region||!Array.isArray(registration.bones)||registration.bones.length!==mesh.boneCount||!Array.isArray(registration.muscles)||registration.muscles.length!==mesh.structures-mesh.boneCount)throw Error('Regional registration metadata mismatch');if((region==='Chest'||region==='Abdomen')&&(!Array.isArray(registration.materials)||registration.materials.length!==mesh.structures||registration.materials.filter((v:string)=>v==='envelope').length!==1||registration.materials.some((v:string)=>!['bone','envelope','lung','airway','soft'].includes(v))))throw Error('Torso material registration missing or invalid');const registered={...mesh,registration:registration as RegionalRegistration};return region==='Chest'?addChestVessels(registered):region==='Abdomen'?registered:withRegionalEnvelope(registered);}
 export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number,flexion=0,distalLayers:readonly number[]=[],joint:[number,number,number]=[0,0,0],axis:[number,number,number]=[1,0,0],direction:[number,number,number]=[0,-1,0]):PosedElbow{
  const torso=region==='Chest'||region==='Abdomen';
  const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection),a=(rotation+(lateral?(region==='Chest'?-90:90):torso&&/^PA\b/i.test(projection)?180:oblique?45:mortise?15:0))*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
@@ -26,7 +27,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // replaces most soft-tissue attenuation, while cardiac blood/muscle adds
  // attenuation above that baseline. These are educational, not calibrated HU.
  const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.42:m==='envelope'?.42:m==='lung'?-.38:m==='airway'?-.065:tissueNames[i]==='pulmonary_vessels'?.32:tissueNames[i]==='heart'?.18:tissueNames[i]==='diaphragm'?.10:tissueNames[i]==='aorta'?.075:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
- return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
+ return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,regionalEnvelopeLayer:!torso&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Display selection never changes the exposure's posed buffer or material labels. */
@@ -39,15 +40,23 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
 
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
 export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number){
- const positions:number[]=[],colours:number[]=[],skinPositions:number[]=[],skinColours:number[]=[],limit=registration.displayY??[-300,300];
+ const positions:number[]=[],colours:number[]=[],skinPositions:number[]=[],skinColours:number[]=[],limit=registration.displayY??[-Infinity,Infinity];
  const names=[...registration.bones,...registration.muscles];
  for(let i=0;i<pose.layers.length;i++){
   const l=pose.layers[i],o=i*9,material=registration.materials?.[l],p=pose.positions.subarray(o,o+9),c=pose.colours.subarray(o,o+9);
   const y=(p[1]+p[4]+p[7])/3;
   if(y<limit[0]||y>limit[1])continue;
   if(material==='envelope'){skinPositions.push(...p);skinColours.push(...c);continue;}
-  if(!showMuscles&&/muscles|intercostals|deltoid/.test(names[l]??''))continue;
+  if(!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(names[l]??''):l>=(pose.boneCount??3)))continue;
   positions.push(...p);colours.push(...c);
  }
  return {positions:new Float32Array(positions),colours:new Float32Array(colours),kind:'triangles' as const,skin:{positions:new Float32Array(skinPositions),colours:new Float32Array(skinColours),opacity}};
+}
+
+export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
+ const reg=mesh.registration;if(!reg||reg.materials?.includes('envelope'))return mesh;
+ const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6);
+ const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
+ const layers=new Uint16Array(mesh.layers.length+skin.length/9);layers.set(mesh.layers);layers.fill(mesh.structures,mesh.layers.length);
+ return {...mesh,positions,layers,structures:mesh.structures+1,registration:{...reg,muscles:[...reg.muscles,'synthetic_soft_tissue_envelope'],materials:[...Array.from({length:mesh.structures},(_,i)=>i<mesh.boneCount?'bone' as const:'soft' as const),'envelope']}};
 }

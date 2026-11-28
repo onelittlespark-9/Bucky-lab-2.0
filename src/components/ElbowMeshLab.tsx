@@ -1,7 +1,7 @@
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {loadElbowMesh,projectElbow,poseElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import {elbowRoomAnatomy} from '../core/room-anatomy';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -14,7 +14,7 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'size';x:number;y:number;field:ElbowSettings['field']}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);
- const posed=useMemo(()=>model?poseElbow(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
+ const posed=useMemo(()=>model?poseElbowWithEnvelope(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
  const anatomy=useMemo(()=>model&&posed?elbowRoomAnatomy(model,settings,posed):null,[model,posed]);
  const result=useMemo(()=>model&&posed?projectElbow(model,settings,posed):null,[model,settings,posed]);
  useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const img=ctx.createImageData(w,h);img.data.set(exposed?result.radiograph:result.surface);ctx.putImageData(img,0,0)},[result,exposed]);
@@ -24,7 +24,7 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  function moveField(e:React.PointerEvent){const d=drag.current,r=frame.current?.getBoundingClientRect();if(!d||!r)return;const dx=(e.clientX-d.x)*w/r.width,dy=(e.clientY-d.y)*h/r.height;if(d.mode==='move')field({x:Math.max(-w,Math.min(w,d.field.x+dx)),y:Math.max(-h,Math.min(h,d.field.y+dy))});else field({width:Math.max(30,Math.min(w,d.field.width+dx)),height:Math.max(30,Math.min(h,d.field.height+dy))});}
  const sliders:[string,keyof Pick<ElbowSettings,'flexion'|'rotation'|'patientX'|'patientY'|'kVp'|'mAs'>,number,number,number][]=[
  ['Elbow flexion (°)','flexion',0,130,1],['Axial rotation relative to projection (°)','rotation',-45,45,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1]];
- return <section className="sim-workspace"><SimulatorCase position={position} onBack={onBack} ready={!!model}/><div className="sim-workspace-grid"><div><p>Articulated left humerus, radius, ulna and 27 source muscle structures. Educational musculoskeletal projection: muscle deformation and attenuation are approximate; skin, fat, scatter, beam divergence and clinical pose validation are not yet represented.</p>
+ return <section className="sim-workspace"><SimulatorCase position={position} onBack={onBack} ready={!!model}/><div className="sim-workspace-grid"><div><p>Articulated left humerus, radius, ulna and 27 source muscle structures. Educational musculoskeletal projection: muscle deformation and attenuation are approximate; synthetic skin/fat-equivalent envelope, approximate material attenuation and divergent rays; scatter and clinical pose validation remain outstanding.</p>
  {error?<div role="alert"><p>{error}</p><button onClick={()=>setRetry(v=>v+1)}>Retry anatomy loading</button></div>:!model?<p role="status">Loading regional anatomical model…</p>:null}
  <RegionalXrayRoom region={position.region} projection={position.projection} available={!!model&&!exposed} exposed={exposed} anatomy={anatomy} onAngle={v=>update({tubeAngleDeg:v})} onSid={v=>update({sidCm:v})} geometry={{sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}}}>{light=><div ref={frame} onPointerMove={moveField} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} style={{touchAction:'none',position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>

@@ -18,7 +18,9 @@ export function processChestImage(line:Float32Array,mask:Uint8Array,w:number,h:n
  for(let i=0;i<line.length;i++){
   let gray=8;
   if(mask[i]){
-   const a=Math.max(0,line[i]),base=8+232*(1-Math.exp(-a/2.8));
+   const a=Math.max(0,line[i]),raw=8+232*(1-Math.exp(-a/2.8));
+   // Expand the diagnostically useful mid-range; compress the bright shoulder.
+   const base=raw<100?8+(raw-8)*.82:raw<200?83.44+(raw-100)*1.28:211.44+(raw-200)*.71;
    const local=clamp((fine[i]-medium[i])*28,-12,12)+clamp((medium[i]-broad[i])*14,-10,10);
    const high=clamp((a-fine[i])*12,-6,6);
    // Limit enhancement at strong boundaries; never invent vascular texture.
