@@ -1,11 +1,12 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 const {width:w,height:h}=ELBOW_PIXELS;
 export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;onBack:()=>void}){
  const view=position.projection==='Lateral'?'Lateral':'AP';
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
- const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:{x:20,y:20,width:260,height:200},kVp:57,mAs:3});
+ const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:{x:20,y:20,width:260,height:200},kVp:57,mAs:3,tubeAngleDeg:position.tubeAngleDeg});
  const canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[]);
  const result=useMemo(()=>model?projectElbow(model,settings):null,[model,settings]);
@@ -17,10 +18,10 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  return <section className="lab-shell"><div className="lab-heading"><div><p className="eyebrow">RADIOGRAPHY LAB · SKELETAL PILOT</p><h1>Elbow · {view}</h1><button onClick={onBack}>← Change examination</button></div></div>
  <article><p>Articulated left humerus, radius and ulna from the RadRegistry-credited model. Bone-only educational projection: soft tissues, scatter, beam divergence and clinical pose validation are not yet represented.</p>
  {error?<p role="alert">{error}</p>:!model?<p role="status">Loading anatomical model…</p>:null}
- <div style={{position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
+ <RegionalXrayRoom region={position.region} projection={position.projection} available={!!model&&!exposed} onAngle={v=>update({tubeAngleDeg:v})} geometry={{sidMm:position.exposure.sidCm*10,sourceDistanceMm:position.exposure.sidCm*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,parallel:true,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}}}>{light=><div style={{position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>
- {!exposed&&model&&<div className="light-field" style={{left:settings.field.x/w*100+'%',top:settings.field.y/h*100+'%',width:settings.field.width/w*100+'%',height:settings.field.height/h*100+'%',pointerEvents:'none'}}><span className="field-centre"/><span className="field-label">LIGHT FIELD</span></div>}
- </div>
+ {!exposed&&model&&light&&<div className="light-field" style={{left:settings.field.x/w*100+'%',top:settings.field.y/h*100+'%',width:settings.field.width/w*100+'%',height:settings.field.height/h*100+'%',pointerEvents:'none'}}><span className="field-centre"/><span className="field-label">LIGHT FIELD</span></div>}
+ </div>}</RegionalXrayRoom>
  <p>Left · tabletop image receptor 30 × 24 cm · approximate parallel-beam projection</p>
  <div style={{display:'grid',gap:8}}>{sliders.map(([label,key,min,max,step])=><label key={key}>{label}: <b>{settings[key]}</b><input type="range" min={min} max={max} step={step} value={settings[key]} onChange={e=>update({[key]:Number(e.target.value)})}/></label>)}
  <label>Field horizontal offset (mm): {settings.field.x}<input type="range" min="-100" max="250" value={settings.field.x} onChange={e=>field({x:+e.target.value})}/></label>
