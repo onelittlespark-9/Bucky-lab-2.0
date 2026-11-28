@@ -30,12 +30,12 @@ function ClinicalRadiograph({examId,title,record}: {examId:string;title:string;r
  return <figure className="reference-real-figure">
   <p className="reference-image-kind">Real radiograph · {title}</p>
   {error?<p role="alert">The verified clinical radiograph could not be loaded. Refer to written projection guidance.</p>:<>
-   <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}} role="group" aria-label="Radiograph viewer controls">
+   <div className="reference-viewer-toolbar" role="group" aria-label="Radiograph viewer controls">
     <label>Zoom <input aria-label="Radiograph zoom" type="range" min={100} max={250} step={25} value={zoom} onChange={e=>setZoom(Number(e.target.value))}/>{zoom}%</label>
     <label>Contrast <input aria-label="Radiograph contrast" type="range" min={50} max={200} value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label>
     <button type="button" aria-pressed={invert} onClick={()=>setInvert(v=>!v)}>Invert</button>
     <button type="button" onClick={()=>{setZoom(100);setContrast(100);setInvert(false);setSelected(null);setShowLabels(true)}}>Reset viewer</button>
-   </div><div style={{overflow:"auto",maxHeight:"70vh"}}><div className="reference-real-image-wrap" style={{width:`${zoom}%`,maxWidth:"none"}}>
+   </div><div className="reference-viewer-viewport"><div className="reference-real-image-wrap" style={{width:`${zoom}%`,maxWidth:"none"}}>
     <img key={examId} className="reference-real-image" style={{filter:`contrast(${contrast}%) invert(${invert?100:0}%)`}} data-clinical-reference={examId} src={record.src ?? `/clinical-reference/${examId}.jpg`} alt={`Clinical radiograph of ${title.toLowerCase()}, as acquired. ${record.note}`} loading="eager" decoding="async" onError={()=>setError(true)}/>
     {showLabels && record.markers.map((m,i)=>(!selected || selected === m.label) && <span key={m.label} className="reference-anatomy-pin" style={{left:`${m.x}%`,top:`${m.y}%`}} title={m.label} aria-label={`${i+1}: ${m.label}`}>{i+1}</span>)}
    </div></div></>}
@@ -56,12 +56,13 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='refe
  const reading=projectionReading(entry.id);
  const regions = [...new Set(EXPOSURE_REFERENCE_LIBRARY.map(item => item.region))];
  const choices = mode==='atlas' ? EXPOSURE_REFERENCE_LIBRARY.filter(item => item.region===entry.region) : EXPOSURE_REFERENCE_LIBRARY;
- return <section className="exposure-library">
+ return <section className={`exposure-library exposure-library--${mode}`}>
   <div className="reference-library-head"><div><h2>{mode==='atlas'?'Anatomy atlas':mode==='review'?'Reference for '+entry.title:'Examination guidance'}</h2></div>
    {mode==='atlas' && <label>Anatomical region<select aria-label="Anatomical region" value={entry.region} onChange={e=>{const first=EXPOSURE_REFERENCE_LIBRARY.find(item=>item.region===e.target.value);if(first)setStart(first.id)}}>{regions.map(region=><option key={region}>{region}</option>)}</select></label>}
    {mode!=='review' && <label>Projection<select aria-label="Projection" value={entry.id} onChange={e=>setStart(e.target.value)}>{choices.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
   </div>
-  {onPractise && <button type="button" onClick={()=>onPractise(entry.id)}>Practise {entry.title}</button>}
+  {mode==='atlas' && <><nav className="reference-region-nav" aria-label="Browse anatomical regions">{regions.map(region=><button key={region} type="button" aria-pressed={region===entry.region} onClick={()=>{const first=EXPOSURE_REFERENCE_LIBRARY.find(item=>item.region===region);if(first)setStart(first.id)}}>{region}</button>)}</nav><div className="reference-projection-nav" role="group" aria-label="Available projections">{choices.map(item=><button key={item.id} type="button" aria-pressed={entry.id===item.id} onClick={()=>setStart(item.id)}>{item.projection}<small>{radiographs[item.id]?"Clinical image":"Written guidance"}</small></button>)}</div></>}
+  <div className="reference-exam-banner"><div><p className="reference-image-kind">{entry.region} / {entry.projection}</p><h3>{entry.title}</h3><p>{real?"Clinical reference available":"Written reference available — clinical image pending"}</p></div>{onPractise && <button type="button" onClick={()=>onPractise(entry.id)}>Practise {entry.title}</button>}</div>
   <section className="reference-images-section" aria-label="Projection-specific examples">
    <h3>{real?'Real radiograph and positioning guidance':'Positioning and collimation references'}</h3>
    {real?<div className="reference-real-grid">
