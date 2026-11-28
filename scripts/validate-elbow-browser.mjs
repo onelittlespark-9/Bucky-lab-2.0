@@ -85,6 +85,11 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
  await page.getByTestId('registered-detector').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
+ await page.getByTestId('physical-receptor').waitFor();
+ const detector=await page.getByTestId('registered-detector').boundingBox(),receptor=await page.getByTestId('physical-receptor').boundingBox();
+ if(!detector||!receptor||receptor.width/detector.width>.7||receptor.height/detector.height>.7)throw Error('Chest positioning must show anatomy beyond detector edges');
+ const context=await page.locator('[data-testid="registered-detector"] canvas').evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let above=0,outer=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]===255){if(y<c.height*.25)above++;if(x<c.width*.19||x>c.width*.81)outer++;}return {above,outer};});
+ if(context.above<50||context.outer<50)throw Error('Chest context must show anatomy outside receptor');
  await chest.getByRole('button',{name:'Focus anatomy'}).click();
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>200);
  await page.screenshot({path:'browser-artifacts/chest-3d-room.png',fullPage:true});
@@ -96,8 +101,9 @@ try{
  await chest.getByLabel('Room SID').fill('150');
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.screenshot({path:'browser-artifacts/chest-upright-room.png',fullPage:true});
+ await page.getByTestId('registered-detector').screenshot({path:'browser-artifacts/chest-tube-eye-context.png'});
  const expose=page.getByRole('button',{name:'Expose',exact:true}).filter({visible:true}).first();
- await expose.click();
+ await page.getByRole('button',{name:'Expose',exact:true}).filter({visible:true}).last().click();
  await page.waitForFunction(()=>{const c=document.querySelector('.radiograph-stage canvas');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<p.length;i+=4){min=Math.min(min,p[i]);max=Math.max(max,p[i]);}return max-min>40;},{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
  if(errors.length)throw Error(errors.join('\n'));
