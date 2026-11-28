@@ -64,3 +64,12 @@ const targetA=projectVolume(tissue,{kVp:125,mAs:2,sidCm:180,view:'PA',seed:17,co
 const targetB=projectVolume(tissue,{kVp:125,mAs:2,sidCm:180,view:'PA',seed:17,collimation:{left:0,right:0,top:0,bottom:0},sourceCentreVoxel:[58,45,75]});
 let changed=0,totalDelta=0;for(let i=0;i<targetA.pixels.length;i++){const d=Math.abs(targetA.pixels[i]-targetB.pixels[i]);totalDelta+=d;if(d>8)changed++}
 if(changed/targetA.pixels.length<.08||totalDelta/targetA.pixels.length<3)throw new Error('DRR sourceCentreVoxel regression: moving the mapped anatomical target must materially change the radiograph');
+
+// Short SID must not be silently clamped to the old 90 cm floor.
+const sid70=detectorGeometry(volume,{view:'PA',kVp:60,mAs:2,sidCm:70});
+const sid90=detectorGeometry(volume,{view:'PA',kVp:60,mAs:2,sidCm:90});
+if(sid70.sidMm!==700||sid70.inverseSquare<=sid90.inverseSquare)throw new Error('Short SID geometry regression');
+// Verify patient translation along the horizontal axis of a lateral detector.
+const lateralBase=projectVolume(tissue,{view:'LATERAL',kVp:125,mAs:2,sidCm:180,seed:17});
+const lateralShift=projectVolume(tissue,{view:'LATERAL',kVp:125,mAs:2,sidCm:180,seed:17,patientXPercent:15});
+if(!lateralBase.anatomyBounds||!lateralShift.anatomyBounds||Math.abs(lateralBase.anatomyBounds.left-lateralShift.anatomyBounds.left)<3)throw new Error('Lateral detector translation regression');
