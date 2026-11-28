@@ -65,13 +65,14 @@ for(const region of MESH_REGIONS){
  await writeFile('public/anatomy/regional/'+meshSlug(region)+'.bin',new Uint8Array(buffer));
  const frame=(v:THREE.Vector3)=>region==='Hand'||region==='Wrist'?new THREE.Vector3(v.dot(transverse),v.dot(longitudinal),v.dot(dorsal)):c.axis==='foot'?new THREE.Vector3(v.x,v.z,v.y):v;
  const point=(key:string)=>{const l=index.landmarks[key];if(!l)throw Error('Missing joint landmark '+key);return new THREE.Vector3(...l.p as [number,number,number]);};
- let hinge:undefined|{pivot:number[];axis:number[];distalLayers:number[]};
+ let hinge:undefined|{pivot:number[];axis:number[];distalLayers:number[];distalDirection:number[]};
  const jointConfig=region==='Knee'?{a:'1398',b:'1409',pick:(id:string)=>leg(id)}:region==='Wrist'||region==='Hand'?{a:'1225',b:'1245',pick:hand}:region==='Ankle'?{a:'1423',b:'1440',pick:foot}:null;
  if(jointConfig){
   const a=point(jointConfig.a),b=point(jointConfig.b),pivot=a.clone().add(b).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000);
   const axis=frame(b.clone().sub(a)).normalize(),distalLayers=names.flatMap((id,i)=>i<boneCount&&jointConfig.pick(id)?[i]:[]);
   if(!distalLayers.length)throw Error('Joint has no distal bone geometry');
-  hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers};
+  const direction=frame(region==='Hand'||region==='Wrist'?longitudinal.clone():region==='Ankle'?new THREE.Vector3(0,-1,.5):new THREE.Vector3(0,-1,0)).normalize();
+  hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers,distalDirection:direction.toArray()};
  }
  await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
  console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+layers.length+' triangles');
