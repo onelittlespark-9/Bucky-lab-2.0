@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 type Point=[number,number,number];
 export type BoneTriangle={bone:number;points:[Point,Point,Point]};
@@ -9,7 +9,9 @@ export async function loadElbowMesh():Promise<ElbowModel>{
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  const [gltf,response]=await Promise.all([loader.loadAsync(asset+'bones.glb'),fetch(asset+'index.json')]);
  if(!response.ok)throw Error('Anatomical landmarks unavailable');
- const index=await response.json();
+ return decodeElbowMesh(gltf,await response.json());
+}
+export async function decodeElbowMesh(gltf:GLTF,index:{landmarks:Record<string,{p:Point}>}):Promise<ElbowModel>{
  const names=['ta2-1180.l','ta2-1210.l','ta2-1230.l'],triangles:BoneTriangle[]=[];
  gltf.scene.updateMatrixWorld(true);
  for(let bone=0;bone<names.length;bone++){
