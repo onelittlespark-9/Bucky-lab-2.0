@@ -182,5 +182,21 @@
     "licence": "CC0 1.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_a_normal_hip.jpg",
     "markers": []
+  },
+  "cspine-lateral": {
+    "file": "Cervical Xray Lateral View.jpg",
+    "note": "Lateral cervical spine with C5–6 degenerative changes; not a normal reference.",
+    "author": "Stillwaterising",
+    "licence": "CC0 1.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cervical_Xray_Lateral_View.jpg",
+    "markers": []
+  },
+  "pelvis-ap": {
+    "file": "Normal-pelvis-001.jpg",
+    "note": "Pelvis radiograph with minor inferior pubic ramus enthesophytes; evaluate projection and coverage.",
+    "author": "RadsWiki (radswiki.net)",
+    "licence": "CC BY-SA 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Normal-pelvis-001.jpg",
+    "markers": []
   }
 }
