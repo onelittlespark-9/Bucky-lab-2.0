@@ -46,7 +46,8 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  const span=cam.focus?Math.max(g.detectorWidthMm,g.detectorHeightMm)*1.85:Math.max(g.sidMm*1.38,g.detectorWidthMm*2,g.detectorHeightMm*2);
  const scale=Math.min(W,H)/span*cam.zoom;
  const project=(p:V):V=>{const v=sub(world(p),target);return [W*.5+dot(v,right)*scale,H*.50-dot(v,up)*scale,dot(v,view)]};
- const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean)=>{
+ const skinDepth=new Float32Array(n).fill(-Infinity),skinPixels=new Uint8ClampedArray(n*3);
+ const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean,isSkin=false)=>{
   const A=project(a),B=project(b),C=project(c),det=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(det)<.0001)return;
   const x0=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),x1=Math.min(W-1,Math.ceil(Math.max(A[0],B[0],C[0]))),y0=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),y1=Math.min(H-1,Math.ceil(Math.max(A[1],B[1],C[1])));
   const normal=unit(cross(sub(world(b),world(a)),sub(world(c),world(a)))),shade=.48+.52*Math.abs(dot(normal,unit([-.3,.8,.6])));
@@ -54,6 +55,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const u=((x+.5-A[0])*(C[1]-A[1])-(y+.5-A[1])*(C[0]-A[0]))/det,v=((B[0]-A[0])*(y+.5-A[1])-(B[1]-A[1])*(x+.5-A[0]))/det;
    if(u<0||v<0||u+v>1)continue;const z=A[2]+u*(B[2]-A[2])+v*(C[2]-A[2]),i=y*W+x;
+   if(isSkin){if(z>skinDepth[i]){skinDepth[i]=z;skinPixels[i*3]=red;skinPixels[i*3+1]=green;skinPixels[i*3+2]=blue;}continue;}
    if(z<=depth[i])continue;depth[i]=z;tags[i]=isAnatomy?1:0;pixels[i*4]=red;pixels[i*4+1]=green;pixels[i*4+2]=blue;
   }
  };
@@ -62,6 +64,11 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  if(anatomy?.kind==='triangles'){
   const p=anatomy.positions,c=anatomy.colours;
   for(let i=0;i+8<p.length;i+=9)tri([p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]],[p[i+6],p[i+7],p[i+8]],[c[i],c[i+1],c[i+2]],true);
+ }
+ if(anatomy?.skin&&anatomy.skin.opacity>0){
+  const {positions:p,colours:c,opacity}=anatomy.skin;
+  for(let i=0;i+8<p.length;i+=9)tri([p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]],[p[i+6],p[i+7],p[i+8]],[c[i],c[i+1],c[i+2]],true,true);
+  for(let i=0;i<n;i++)if(Number.isFinite(skinDepth[i])&&skinDepth[i]>=depth[i]){tags[i]=1;for(let j=0;j<3;j++)pixels[i*4+j]=Math.round(pixels[i*4+j]*(1-opacity)+skinPixels[i*3+j]*opacity);}
  }
  ctx.putImageData(image,0,0);
  if(light){
