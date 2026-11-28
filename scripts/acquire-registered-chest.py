@@ -57,7 +57,7 @@ def main():
     # Threshold-based outer body contour, exclude detached table and fill enclosed air.
     body=largest(raw>-350)
     body=np.stack([ndi.binary_fill_holes(ndi.binary_closing(s,iterations=2)) for s in body])
-    if not np.all(body[(left|right|heart)[sl]].mean()>.94):raise ValueError("Body envelope does not contain source organs")
+    if body[(left|right|heart)[sl]].mean()<=.94:raise ValueError("Body envelope does not contain source organs")
     fat=(raw>=-190)&(raw<=-30)&body
     records=[];triangles=[];names=[];materials=[]
     def emit(name,material,m,provenance,step=1):
@@ -68,7 +68,7 @@ def main():
         # Convert array z,y,x to physical x, superior y, anterior z.
         xyz=(verts[:,::-1]-1+np.array([0,0,lo])-centre_xyz)*spacing
         coords=xyz[:,[0,2,1]]*np.array([sx,sz,sy])
-        if -sx*sz*sy<0:faces=faces[:,::-1]
+        if sx*sz*sy<0:faces=faces[:,::-1]
         layer=len(names);points=coords[faces].astype("<f4")
         arr=np.empty(len(points),dtype=[("layer","<u4"),("points","<f4",(9,))])
         arr["layer"]=layer;arr["points"]=points.reshape(-1,9)

@@ -2,7 +2,7 @@ import {meshSlug,type MeshRegion} from './mesh-regions';
 import {buildSoftTissueEnvelope} from './soft-tissue-envelope';
 import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
@@ -60,4 +60,16 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
  const layers=new Uint16Array(mesh.layers.length+skin.length/9);layers.set(mesh.layers);layers.fill(mesh.structures,mesh.layers.length);
  return {...mesh,positions,layers,structures:mesh.structures+1,registration:{...reg,muscles:[...reg.muscles,'synthetic_soft_tissue_envelope'],materials:[...Array.from({length:mesh.structures},(_,i)=>i<mesh.boneCount?'bone' as const:'soft' as const),'envelope']}};
+}
+
+/** Explicitly opt in to a single-source scan candidate; no silent atlas fallback. */
+export async function loadRegisteredChestCandidate(binary:File,metadata:File):Promise<RegionalMesh>{
+ if(binary.size>25*1024*1024||metadata.size>1024*1024)throw Error('Candidate exceeds review asset limits');
+ const buffer=await binary.arrayBuffer(),meta=JSON.parse(await metadata.text()) as RegionalRegistration&{binarySha256?:string;sourceDOI?:string;registrationStatus?:string};
+ if(meta.sourceKind!=='registered-ct-candidate'||meta.region!=='Chest'||meta.licence!=='CC BY 4.0'||meta.sourceDOI!=='10.5281/zenodo.10047292')throw Error('Unsupported candidate provenance');
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(digest!==meta.binarySha256)throw Error('Candidate geometry and metadata hash mismatch');
+ const mesh=decodeRegionalMesh(buffer),names=[...meta.bones,...meta.muscles];
+ if(meta.bones.length!==mesh.boneCount||names.length!==mesh.structures||new Set(names).size!==names.length||meta.materials?.length!==mesh.structures||!['skin','lung_l','lung_r','heart'].every(n=>names.includes(n))||meta.materials[names.indexOf('skin')]!=='envelope'||!['lung_l','lung_r'].every(n=>meta.materials![names.indexOf(n)]==='lung'))throw Error('Incomplete candidate structure registration');
+ return {...mesh,registration:meta};
 }

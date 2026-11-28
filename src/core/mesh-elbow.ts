@@ -121,7 +121,8 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    let bone=0;for(let l=0;l<boneCount;l++)bone+=length(l);
    const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0),airway=airwayLayers.reduce((sum,l)=>sum+length(l),0);
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
-   lineIntegral[i]=chestRay({envelope,lung,bone,vessel,airway},spectrum,obliquity);
+   const fatLayer=chestNames?.indexOf('ct_hu_fat')??-1,fat=fatLayer>=0?length(fatLayer):0;
+   lineIntegral[i]=chestRay({envelope,lung,bone,vessel,airway,fat},spectrum,obliquity);
   }
   if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   if(inside&&spectrum&&regionalLayer!==undefined){
