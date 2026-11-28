@@ -24,7 +24,7 @@ export function ExamSelection({sex, patient, onSelect}: {
     {region ? <>
       <button onClick={() => setRegion(null)}>← All examinations</button>
       {region==='Elbow'&&<p className="availability-note">Articulated left musculoskeletal teaching model (not patient-specific soft tissue).</p>}
-      {meshRegion(region)&&<p className="availability-note">Source-derived regional skeletal practice and approximate exposure (fixed joints; no patient-specific soft tissue).</p>}
+      {meshRegion(region)&&<p className="availability-note">Atlas-derived regional bone and muscle anatomy, shared with the simulated exposure. Reference adult model; joint controls where registered.</p>}
       {region!=='Elbow'&&!meshRegion(region)&&!canExposeExamination(sex, region) && <p className="availability-note">Positioning practice is available. Exposure is unavailable for this patient and anatomical area.</p>}
       <div className="area-grid">{RADIOGRAPHIC_POSITIONS.filter(p => p.region === region).map(p =>
         <button className="area-card" key={p.id} onClick={() => onSelect(p.id)}>
