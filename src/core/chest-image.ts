@@ -18,9 +18,9 @@ export function processChestImage(line:Float32Array,mask:Uint8Array,w:number,h:n
  for(let i=0;i<line.length;i++){
   let gray=8;
   if(mask[i]){
-   const a=Math.max(0,line[i]),base=8+218*(a/(a+1.55));
-   const local=clamp((fine[i]-medium[i])*45,-22,22)+clamp((medium[i]-broad[i])*24,-20,20);
-   const high=clamp((a-fine[i])*17,-9,9);
+   const a=Math.max(0,line[i]),base=8+232*Math.pow(a,1.45)/(Math.pow(a,1.45)+Math.pow(1.05,1.45));
+   const local=clamp((fine[i]-medium[i])*28,-12,12)+clamp((medium[i]-broad[i])*14,-10,10);
+   const high=clamp((a-fine[i])*12,-6,6);
    // Limit enhancement at strong boundaries; never invent vascular texture.
    const gate=clamp(a/.24,0,1)/(1+Math.abs(a-broad[i])*.7);
    gray=clamp(108+(base-108)*contrast+brightness+detail*gate*(local+high),8,245);
