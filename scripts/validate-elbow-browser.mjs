@@ -1,8 +1,8 @@
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
-const port=4173,url='http://127.0.0.1:'+port;
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'inherit'});
+const port=4173,url=process.env.BUCKY_BASE_URL||'http://127.0.0.1:'+port;
+const server=process.env.BUCKY_BASE_URL?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'inherit'});
 let browser;
 try{
  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250));}
@@ -10,6 +10,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);
+ await page.getByTestId('release-revision').waitFor();
  await page.getByRole('button',{name:'Radiography',exact:true}).click();
  await page.locator('.area-card').filter({hasText:'Elbow'}).first().click();
  await page.locator('.area-card').filter({hasText:'Lateral'}).click();
@@ -26,6 +27,7 @@ try{
  await room.getByRole('button',{name:'Focus anatomy'}).click();
  await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,overview);
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>200);
+ await page.getByText('Positioning adjustments',{exact:true}).click();
  const beforePose=await roomRead(),eyeBefore=await read();
  await page.getByLabel(/Elbow flexion/).fill('30');
  await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,beforePose);
@@ -83,6 +85,7 @@ try{
  if(await chest.getAttribute('data-beam')!=='horizontal')throw Error('PA chest must use upright room');
  await chest.getByTestId('room-3d-canvas').waitFor({timeout:30000});
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
+ await chest.getByText('Tube’s-eye positioning and collimation',{exact:true}).click();
  await page.getByTestId('registered-detector').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
  await page.getByTestId('physical-receptor').waitFor();
@@ -102,10 +105,17 @@ try{
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.screenshot({path:'browser-artifacts/chest-upright-room.png',fullPage:true});
  await page.getByTestId('registered-detector').screenshot({path:'browser-artifacts/chest-tube-eye-context.png'});
- const expose=page.getByRole('button',{name:'Expose',exact:true}).filter({visible:true}).first();
- await page.getByRole('button',{name:'Expose',exact:true}).filter({visible:true}).last().click();
+ await page.getByTestId('sim-expose').click();
  await page.waitForFunction(()=>{const c=document.querySelector('.radiograph-stage canvas');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<p.length;i+=4){min=Math.min(min,p[i]);max=Math.max(max,p[i]);}return max-min>40;},{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
+ await page.getByRole('button',{name:'← Change examination'}).click();
+ await page.locator('.area-card').filter({hasText:'Hand'}).first().click();
+ await page.locator('.area-card').filter({hasText:'PA'}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
+ await page.screenshot({path:'browser-artifacts/hand-room.png',fullPage:true});
+ await page.getByTestId('sim-expose').click();
+ await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return p.some((v,i)=>i%4===0&&v>60)},{},{timeout:45000});
+ await page.screenshot({path:'browser-artifacts/hand-exposure.png',fullPage:true});
  if(errors.length)throw Error(errors.join('\n'));
  console.log('Mobile '+(process.env.BROWSER||'chromium')+': nonblank 3D anatomy, orbit, shared pose changes, tube-eye and both regional exposures passed without WebGL.');
-}finally{await browser?.close();server.kill();}
+}finally{await browser?.close();server?.kill();}
