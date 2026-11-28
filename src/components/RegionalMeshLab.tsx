@@ -16,7 +16,7 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  const [model,setModel]=useState<RegionalMesh|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[exposed,setExposed]=useState(false);
  const [flexion,setFlexion]=useState(position.region==='Knee'&&/lateral/i.test(position.projection)?25:0),[showMuscles,setShowMuscles]=useState(!torso),[skinOpacity,setSkinOpacity]=useState(.32),[rotation,setRotation]=useState(0),[x,setX]=useState(0),[y,setY]=useState(0),[kvp,setKvp]=useState(position.exposure.kVp),[mas,setMas]=useState(position.exposure.mAs),[angle,setAngle]=useState(position.tubeAngleDeg),[sid,setSid]=useState(position.exposure.sidCm);
  const [brightness,setBrightness]=useState(0),[contrast,setContrast]=useState(1),[detail,setDetail]=useState(1);
- const [field,setField]=useState({x:10,y:10,width:80,height:80});
+ const [field,setField]=useState(region==='Chest'?{x:0,y:0,width:100,height:100}:{x:10,y:10,width:80,height:80});
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;field:typeof field;resize:boolean}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);if(!meshRegion(region))return;loadRegionalMesh(region).then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[region,retry]);
  const posed=useMemo(()=>model?poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,model.registration?.hinge?.distalLayers,model.registration?.hinge?.pivot,model.registration?.hinge?.axis,model.registration?.hinge?.distalDirection):null,[model,region,position.projection,rotation,x,y,flexion]);
