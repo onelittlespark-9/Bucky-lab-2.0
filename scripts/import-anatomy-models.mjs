@@ -4,6 +4,7 @@ const revision='ac52bab01f467660d90e9d846398cba278dae59f';
 const root='public/anatomy/radregistry-source';
 const files={
  'bones.glb':'13b0531c0cb0a0fe964a596e100c12d5c5949031',
+ 'muscles.glb':'add8a9ee7fdf07b5e0af563be7851d00abd01afb',
  'index.json':'0dd567ae92268daa59fb232b07467de93e9011d4',
  'credits.json':'f92f9a42be2d74ba68e619a5d59f7f0b6a58f854',
  'LICENSE':'05065fb6f71d46835d5de2692edbebf7e83d6f41',
