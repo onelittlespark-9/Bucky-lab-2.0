@@ -14,8 +14,8 @@ export async function loadRegionalMesh(region:MeshRegion){const r=await fetch('/
 export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number):PosedElbow{
  const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection),a=(rotation+(lateral?90:oblique?45:mortise?15:0))*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
  const positions=new Float32Array(mesh.positions.length),colours=new Float32Array(positions.length);
- let minZ=Infinity;for(let i=0;i<positions.length;i+=3){const px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);colours.set([.91,.83,.68],i);}
+ let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){const px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);colours.set([.91,.83,.68],i);}
  // Position the selected rigid regional anatomy above the receptor without changing shape.
- for(let i=2;i<positions.length;i+=3)positions[i]+=12-minZ;
+ for(let i=2;i<positions.length;i+=3)positions[i]+=8-(Number.isFinite(contactZ)?contactZ:minZ);
  return {positions,colours,layers:mesh.layers,boneOnly:true};
 }
