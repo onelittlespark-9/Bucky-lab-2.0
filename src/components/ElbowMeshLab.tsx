@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {elbowRoomAnatomy} from '../core/room-anatomy';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 const {width:w,height:h}=ELBOW_PIXELS;
@@ -10,6 +11,7 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'size';x:number;y:number;field:ElbowSettings['field']}|null>(null);
  useEffect(()=>{let alive=true;loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[]);
+ const anatomy=useMemo(()=>model?elbowRoomAnatomy(model,settings):null,[model,settings]);
  const result=useMemo(()=>model?projectElbow(model,settings):null,[model,settings]);
  useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const img=ctx.createImageData(w,h);img.data.set(exposed?result.radiograph:result.surface);ctx.putImageData(img,0,0)},[result,exposed]);
  function update(p:Partial<ElbowSettings>){setExposed(false);setSettings(s=>({...s,...p}))}
@@ -18,14 +20,14 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  function moveField(e:React.PointerEvent){const d=drag.current,r=frame.current?.getBoundingClientRect();if(!d||!r)return;const dx=(e.clientX-d.x)*w/r.width,dy=(e.clientY-d.y)*h/r.height;if(d.mode==='move')field({x:Math.max(-w,Math.min(w,d.field.x+dx)),y:Math.max(-h,Math.min(h,d.field.y+dy))});else field({width:Math.max(30,Math.min(w,d.field.width+dx)),height:Math.max(30,Math.min(h,d.field.height+dy))});}
  const sliders:[string,keyof Pick<ElbowSettings,'flexion'|'rotation'|'patientX'|'patientY'|'kVp'|'mAs'>,number,number,number][]=[
  ['Elbow flexion (°)','flexion',0,130,1],['Axial rotation relative to projection (°)','rotation',-45,45,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1],['kVp','kVp',45,90,1],['mAs','mAs',.5,12,.5]];
- return <section className="lab-shell"><div className="lab-heading"><div><p className="eyebrow">RADIOGRAPHY LAB · SKELETAL PILOT</p><h1>Elbow · {view}</h1><button onClick={onBack}>← Change examination</button></div></div>
- <article><p>Articulated left humerus, radius and ulna from the RadRegistry-credited model. Bone-only educational projection: soft tissues, scatter, beam divergence and clinical pose validation are not yet represented.</p>
+ return <section className="lab-shell"><div className="lab-heading"><div><p className="eyebrow">RADIOGRAPHY LAB · MUSCULOSKELETAL PILOT</p><h1>Elbow · {view}</h1><button onClick={onBack}>← Change examination</button></div></div>
+ <article><p>Articulated left humerus, radius, ulna and 27 source muscle structures. Educational musculoskeletal projection: muscle deformation and attenuation are approximate; skin, fat, scatter, beam divergence and clinical pose validation are not yet represented.</p>
  {error?<p role="alert">{error}</p>:!model?<p role="status">Loading anatomical model…</p>:null}
- <RegionalXrayRoom region={position.region} projection={position.projection} available={!!model&&!exposed} onAngle={v=>update({tubeAngleDeg:v})} geometry={{sidMm:position.exposure.sidCm*10,sourceDistanceMm:position.exposure.sidCm*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,parallel:true,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}}}>{light=><div ref={frame} onPointerMove={moveField} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} style={{touchAction:'none',position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
+ <RegionalXrayRoom region={position.region} projection={position.projection} available={!!model&&!exposed} anatomy={anatomy} onAngle={v=>update({tubeAngleDeg:v})} geometry={{sidMm:position.exposure.sidCm*10,sourceDistanceMm:position.exposure.sidCm*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,parallel:true,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}}}>{light=><div ref={frame} onPointerMove={moveField} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} style={{touchAction:'none',position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>
  {!exposed&&model&&light&&<div className="light-field" style={{left:settings.field.x/w*100+'%',top:settings.field.y/h*100+'%',width:settings.field.width/w*100+'%',height:settings.field.height/h*100+'%',minWidth:0,minHeight:0,boxSizing:'border-box'}} onPointerDown={e=>startField(e,'move')} data-testid="elbow-light-field"><span className="field-centre"/><span className="field-label">LIGHT FIELD</span><button type="button" className="field-handle" aria-label="Resize elbow collimation" style={{right:0,bottom:0}} onPointerDown={e=>startField(e,'size')}/></div>}
  </div>}</RegionalXrayRoom>
- <p>Left · tabletop image receptor 30 × 24 cm · approximate parallel-beam projection</p>
+ <p>Left · tabletop image receptor 30 × 24 cm · approximate musculoskeletal parallel-beam projection</p>
  <div style={{display:'grid',gap:8}}>{sliders.map(([label,key,min,max,step])=><label key={key}>{label}: <b>{settings[key]}</b><input type="range" min={min} max={max} step={step} value={settings[key]} onChange={e=>update({[key]:Number(e.target.value)})}/></label>)}
  <label>Field horizontal offset (mm): {settings.field.x}<input type="range" min="-100" max="250" value={settings.field.x} onChange={e=>field({x:+e.target.value})}/></label>
  <label>Field vertical offset (mm): {settings.field.y}<input type="range" min="-100" max="200" value={settings.field.y} onChange={e=>field({y:+e.target.value})}/></label>
