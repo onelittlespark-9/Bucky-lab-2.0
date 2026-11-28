@@ -24,16 +24,24 @@ function ClinicalRadiograph({examId,title,record}: {examId:string;title:string;r
  const[error,setError]=useState(false);
  const [showLabels,setShowLabels]=useState(true);
  const [selected,setSelected]=useState<string | null>(null);
+ const [zoom,setZoom]=useState(100);
+ const [invert,setInvert]=useState(false);
+ const [contrast,setContrast]=useState(100);
  return <figure className="reference-real-figure">
   <p className="reference-image-kind">Real radiograph · {title}</p>
-  {error?<p role="alert">The verified clinical radiograph could not be loaded. Refer to written projection guidance.</p>:
-   <div className="reference-real-image-wrap">
-    <img key={examId} className="reference-real-image" data-clinical-reference={examId} src={record.src ?? `/clinical-reference/${examId}.jpg`} alt={`Clinical radiograph of ${title.toLowerCase()}, as acquired. ${record.note}`} loading="eager" decoding="async" onError={()=>setError(true)}/>
+  {error?<p role="alert">The verified clinical radiograph could not be loaded. Refer to written projection guidance.</p>:<>
+   <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}} role="group" aria-label="Radiograph viewer controls">
+    <label>Zoom <input aria-label="Radiograph zoom" type="range" min={100} max={250} step={25} value={zoom} onChange={e=>setZoom(Number(e.target.value))}/>{zoom}%</label>
+    <label>Contrast <input aria-label="Radiograph contrast" type="range" min={50} max={200} value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label>
+    <button type="button" aria-pressed={invert} onClick={()=>setInvert(v=>!v)}>Invert</button>
+    <button type="button" onClick={()=>{setZoom(100);setContrast(100);setInvert(false);setSelected(null);setShowLabels(true)}}>Reset viewer</button>
+   </div><div style={{overflow:"auto",maxHeight:"70vh"}}><div className="reference-real-image-wrap" style={{width:`${zoom}%`,maxWidth:"none"}}>
+    <img key={examId} className="reference-real-image" style={{filter:`contrast(${contrast}%) invert(${invert?100:0}%)`}} data-clinical-reference={examId} src={record.src ?? `/clinical-reference/${examId}.jpg`} alt={`Clinical radiograph of ${title.toLowerCase()}, as acquired. ${record.note}`} loading="eager" decoding="async" onError={()=>setError(true)}/>
     {showLabels && record.markers.map((m,i)=>(!selected || selected === m.label) && <span key={m.label} className="reference-anatomy-pin" style={{left:`${m.x}%`,top:`${m.y}%`}} title={m.label} aria-label={`${i+1}: ${m.label}`}>{i+1}</span>)}
-   </div>}
+   </div></div></>}
   <figcaption>
    <strong>Expected radiographic anatomy — not a photograph of patient positioning.</strong>
-   <p>{record.note}</p>
+   <p>{record.note}</p><p>Display adjustments are for learning only and do not alter the source image. Anatomical pointers, where available, are illustrative and require clinical review.</p>
    {record.markers.length>0&&<><button className="reference-toggle-labels" type="button" aria-pressed={showLabels} onClick={()=>{setSelected(null);setShowLabels(v=>!v)}}>{showLabels?'Hide':'Show'} anatomical labels</button>
    <ol className="reference-anatomy-key">{record.markers.map(m=><li key={m.label}><button type="button" aria-pressed={showLabels && selected===m.label} onClick={()=>{setSelected(selected===m.label?null:m.label);setShowLabels(true)}}>{m.label}</button></li>)}</ol></>}
    <p>Image by {record.author}. <a href={record.sourceUrl} target="_blank" rel="noopener noreferrer">Original and attribution</a> · {record.licence.startsWith('CC BY') ? <a href={'https://creativecommons.org/licenses/'+(record.licence.includes('SA')?'by-sa':'by')+'/'+record.licence.split(' ').at(-1)+'/'}>{record.licence}</a> : record.licence}. No clinical positioning photograph is claimed.</p>
