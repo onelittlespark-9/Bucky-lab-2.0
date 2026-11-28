@@ -32,7 +32,7 @@ let mismatch=false;
 Object.defineProperty(globalThis,'location',{configurable:true,value:{href:'http://localhost:4173/'}});
 globalThis.fetch=async (input:RequestInfo|URL)=>{
  const path=String(input);requests.push(path);
- if(path==='/cases/regional/male/chest/manifest.json')
+ if(path==='/cases/regional/male/chest-context/manifest.json')
   return Response.json({...manifest,coverage:{...manifest.coverage,sourcePatient:{
    ...manifest.coverage!.sourcePatient,dimensions:mismatch?[28,160,273]:sourceDimensions
   }}});

@@ -28,3 +28,10 @@ b.writeInt16LE(Math.max(-1024,Math.min(3071,Math.round(hu))),((z*ny+y)*nx+x)*2)}
 const dir='public/cases/bucky-adult-normal-01';await mkdir(dir,{recursive:true});const gz=gzipSync(b,{level:9});await writeFile(`${dir}/volume.i16.gz`,gz);const manifest={version:1,caseId:'bucky-adult-normal-01',encoding:'int16-le',compression:'gzip',dimensions:[nx,ny,nz],spacingMm:[sp,sp,sp],volumeUrl:'/cases/bucky-adult-normal-01/volume.i16.gz',huRange:[-1000,780],source:{name:'Bucky Lab Patient Anatomy',record:'Build-generated anatomical teaching volume',doi:'',case:'bucky-adult-normal-01',patientType:'synthetic',licence:'Bucky Lab generated asset'},canonical:{orientation:'RAS+',voxelOrder:'x-fastest',sourceAffine:[[sp,0,0,-318.75],[0,sp,0,-318.75],[0,0,sp,-638.75],[0,0,0,1]],affine:[[sp,0,0,-318.75],[0,sp,0,-318.75],[0,0,sp,-638.75],[0,0,0,1]]},provenance:{kind:'bucky-lab-synthetic',method:'volumetric-hu-anatomy-v2',clinicalSource:false,qualityReferences:['VSDFullBody','TCIA Healthy-Total-Body-CTs'],notes:'Synthetic educational thorax with lungs, airways, mediastinum, heart, great vessels, diaphragm, upper abdominal organs, vertebral cortical/cancellous structure, ribs, sternum, clavicles and scapulae. Not a clinical patient scan.'}};await writeFile(`${dir}/manifest.json`,JSON.stringify(manifest,null,2));console.log(`Generated ${dir}: ${gz.length} compressed bytes`);
 
 await import('./import-anatomy-models.mjs');
+
+await import('./build-chest-context.mjs');
+
+const {execFileSync}=await import('node:child_process');
+execFileSync(process.execPath,['--import','tsx','scripts/pack-elbow.ts'],{stdio:'inherit'});
+
+execFileSync(process.execPath,['--import','tsx','scripts/pack-regional-meshes.ts'],{stdio:'inherit'});
