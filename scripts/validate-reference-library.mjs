@@ -80,19 +80,9 @@ try{
     await projection.selectOption('elbow-ap');
     await atlas.getByRole('button',{name:'Radial head',exact:true}).click();
     assert.equal(await atlas.locator('.reference-anatomy-pin').count(),1);
-    const imgs=hub.locator('.learning-example-image');
-    assert.deepEqual(await imgs.evaluateAll(nodes=>nodes.map(n=>new URL(n.src).pathname)),
-      ['/clinical-reference/chest-pa-normal.jpg','/clinical-reference/abdomen-axial-normal.png']);
-    assert.equal(await hub.locator('.learning-example--clinical').count(),2);
-    const toggle=hub.getByRole('button',{name:'Hide anatomy pointers'});
-    assert.equal(await hub.locator('.learning-clinical-marker').count(),5);
-    await toggle.click();
-    assert.equal(await hub.locator('.learning-clinical-marker').count(),0);
-    await hub.getByRole('button',{name:'Show anatomy pointers'}).click();
-    assert.equal(await hub.locator('.learning-clinical-marker').count(),5);
-    assert.equal(await hub.locator('.learning-clinical-credit a').count(),2);
+    assert.equal(await hub.locator('.learning-example-image').count(),0,'Keep unrelated chest and CT examples out of the selected atlas region');
    }
-   if(title!=='Pathology search strategy'&&title!=='Examination reference'){
+   if(title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
     const examples=hub.locator('.learning-example-image');
     assert.equal(await examples.count(),2,`Expected two examples for ${title}`);
     for(const image of await examples.all()){
@@ -226,6 +216,13 @@ try{
   await hub.getByRole('heading',{name:'Choose a learning area'}).waitFor();
   // The Learning view remounts at the home screen, so no back link is rendered.
 
+  // The atlas must open the exact projection, including positioning-only exams.
+  await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
+  await hub.getByLabel('Anatomical region').selectOption('Hand');
+  await hub.getByLabel('Projection',{exact:true}).selectOption('hand-oblique');
+  await hub.getByRole('button',{name:/^Practise Hand/}).click();
+  assert.match(await page.locator('.lab-heading h1').innerText(),/Hand.*oblique/i);
+  await page.getByRole('button',{name:'Learning',exact:true}).click();
   // The anatomy practice link must enter examination selection as well.
   await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
   await hub.getByRole('button',{name:'Choose an X-ray examination'}).click();
