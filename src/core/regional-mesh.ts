@@ -37,12 +37,14 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
 }
 
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
-export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number){
+export function atlasTorsoDisplay(pose:PosedElbow,atlasPositions:Float32Array,registration:RegionalRegistration,showMuscles:boolean,opacity:number){
  const positions:number[]=[],colours:number[]=[],skinPositions:number[]=[],skinColours:number[]=[],limit=registration.displayY??[-300,300];
  const names=[...registration.bones,...registration.muscles];
  for(let i=0;i<pose.layers.length;i++){
   const l=pose.layers[i],o=i*9,material=registration.materials?.[l],p=pose.positions.subarray(o,o+9),c=pose.colours.subarray(o,o+9);
-  const y=(p[1]+p[4]+p[7])/3;
+  // The regional display bounds are defined in the atlas patient frame.
+  // Select triangles in that frame, then display their acquisition coordinates.
+  const y=(atlasPositions[o+1]+atlasPositions[o+4]+atlasPositions[o+7])/3;
   if(y<limit[0]||y>limit[1])continue;
   if(material==='envelope'){skinPositions.push(...p);skinColours.push(...c);continue;}
   if(!showMuscles&&/muscles|intercostals|deltoid/.test(names[l]??''))continue;

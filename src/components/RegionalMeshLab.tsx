@@ -20,7 +20,7 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;field:typeof field;resize:boolean}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);if(!meshRegion(region))return;loadRegionalMesh(region).then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[region,retry]);
  const posed=useMemo(()=>model?poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,model.registration?.hinge?.distalLayers,model.registration?.hinge?.pivot,model.registration?.hinge?.axis,model.registration?.hinge?.distalDirection):null,[model,region,position.projection,rotation,x,y,flexion]);
- const anatomy=useMemo(()=>posed?torso&&model?.registration?atlasTorsoDisplay(posed,model.registration,showMuscles,skinOpacity):regionalDisplayMesh(posed,showMuscles):null,[posed,showMuscles,skinOpacity,model,torso]);
+ const anatomy=useMemo(()=>posed?torso&&model?.registration?atlasTorsoDisplay(posed,model.positions,model.registration,showMuscles,skinOpacity):regionalDisplayMesh(posed,showMuscles):null,[posed,showMuscles,skinOpacity,model,torso]);
  const viewport=positioningViewport(position,h),displayField=torso?viewport.toViewport(field):field;
  const geometry={sidMm:sid*10,sourceDistanceMm:sid*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:angle,beam:position.beam,field};
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
