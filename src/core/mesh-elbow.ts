@@ -1,4 +1,5 @@
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
+import {simulateDetector} from './detector-physics';
 import {processChestImage} from './chest-image';
 import {buildSoftTissueEnvelope} from './soft-tissue-envelope';
 import * as THREE from 'three';
@@ -30,7 +31,7 @@ export function hingePoint(p:Point,medial:Point,lateral:Point,flexion:number):Po
  return new THREE.Vector3(...p).sub(pivot).applyAxisAngle(axis,-flexion*Math.PI/180).add(pivot).toArray() as Point;
 }
 export type ElbowField={x:number;y:number;width:number;height:number};
-export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number;tubeAngleDeg?:number;sidCm?:number;showMuscles?:boolean};
+export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number;tubeAngleDeg?:number;sidCm?:number;showMuscles?:boolean;detector?:{grid:boolean;seed:number;scatterStrength?:number;quantumNoise?:boolean}};
 export const ELBOW_PIXELS={width:300,height:240};
 export const ELBOW_RECEPTOR_OFFSET_MM=100;
 export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Point,bone:number,muscle=false):Point{
@@ -131,7 +132,10 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   const gray=inside?regionalLayer!==undefined?8+232*lineIntegral[i]/(lineIntegral[i]+2.2):Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
   radiograph.set([gray,gray,gray,255],i*4);
  }
- return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(lineIntegral,fieldMask,w,h,{}):radiograph,lineIntegral,fieldMask,detectorSignal};
+ const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))}):null;
+ const displayLine=response?.displayLine??lineIntegral;
+ if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
+ return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
 const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();
