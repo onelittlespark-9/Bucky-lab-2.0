@@ -39,7 +39,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean}
+export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -48,7 +48,7 @@ export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
 }
 export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseElbow(model,settings),detector=ELBOW_PIXELS){
  const {width:w,height:h}=detector,n=w*h;
- const layerCount=Math.max(3,...new Set(Array.from(posed.layers,n=>n+1)));
+ const layerCount=Math.max(3,...new Set(Array.from(posed.layers,n=>n+1))),boneCount=posed.boneOnly?layerCount:posed.boneCount??3;
  const layers=Array.from({length:layerCount},()=>new Float32Array(n)),depth=new Float32Array(n).fill(-Infinity),shading=new Float32Array(n),isMuscle=new Uint8Array(n);
  const angleTan=Math.tan((settings.tubeAngleDeg??0)*Math.PI/180),sid=settings.sidCm?Math.max(700,settings.sidCm*10):null;
  function screen(i:number):Point{
@@ -70,14 +70,14 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    if(u<0||v<0||u+v>1)continue;
    const z=sid?sid-1/((1-u-v)/(sid-a[2])+u/(sid-b[2])+v/(sid-c[2])):a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=y*w+x;
    layers[bone][i]+=Math.sign(det)*z;
-   if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=!posed.boneOnly&&bone>=3?1:0;}
+   if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=bone>=boneCount?1:0;}
   }
  }
  const surface=new Uint8ClampedArray(n*4),radiograph=new Uint8ClampedArray(n*4);
  for(let i=0;i<n;i++){
   if(Number.isFinite(depth[i]))surface.set((isMuscle[i]?[194,105,93]:[242,226,194]).map(c=>c*shading[i]).concat(255),i*4);
   const x=i%w,y=Math.floor(i/w),f=settings.field,inside=x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height;
-  const mm=layers.reduce((sum,layer,index)=>sum+Math.abs(layer[i])*(posed.boneOnly||index<3?1:.22),0)*(sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180));
+  const mm=layers.reduce((sum,layer,index)=>sum+Math.abs(layer[i])*(index<boneCount?1:.22),0)*(sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180));
   const mu=.038*Math.pow(60/settings.kVp,1.3),signal=1-Math.exp(-mm*mu);
   const gray=inside?Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
   radiograph.set([gray,gray,gray,255],i*4);
