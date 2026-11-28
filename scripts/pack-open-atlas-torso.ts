@@ -35,6 +35,16 @@ const fitMin=new THREE.Vector3(ribBounds.min.x+.012,ribBounds.min.y+.028,ribBoun
 const fitMax=new THREE.Vector3(ribBounds.max.x-.012,ribBounds.max.y-.009,ribBounds.max.z-.014);
 const fit=(q:THREE.Vector3)=>q.sub(lungBounds.min).divide(lungBounds.getSize(new THREE.Vector3())).multiply(fitMax.clone().sub(fitMin)).add(fitMin);
 console.log('HRA lung registration: '+JSON.stringify({segments:[lungSegments.lung_l.length,lungSegments.lung_r.length],source:[lungBounds.min.toArray(),lungBounds.max.toArray()],target:[fitMin.toArray(),fitMax.toArray()]}));
+const heartURL='https://cdn.humanatlas.io/digital-objects/ref-organ/heart-male/v1.3/assets/3d-vh-m-heart.glb';
+const heartResponse=await fetch(heartURL,{signal:AbortSignal.timeout(90000)});
+if(!heartResponse.ok)throw Error('HRA heart source unavailable '+heartResponse.status);
+const heartBytes=await heartResponse.arrayBuffer();
+if(createHash('sha256').update(new Uint8Array(heartBytes)).digest('hex')!=='689df039c8bc264ea06a44cd926762976f0666c0ff2dc532d046409b185e6b0c')throw Error('HRA heart source hash mismatch');
+const heartGLTF=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(heartBytes,'');
+heartGLTF.scene.updateMatrixWorld(true);
+const heartSurfaces:THREE.Mesh[]=[];
+heartGLTF.scene.traverse(n=>{if(n instanceof THREE.Mesh&&/^VH_M_(left_cardiac_atrium|right_cardiac_atrium|heart_right_ventricle|heart_left_ventricle|interventricular_septum)$/.test(n.name))heartSurfaces.push(n)});
+if(heartSurfaces.length!==5)throw Error('HRA cardiac chamber surface set incomplete');
 const configs=[
  {region:'Chest',slug:'chest',centre:[0,1.29,0],bones:['ribs_l','ribs_r','spine_thoracic','spine_cervical','sternum','clavicle_l','clavicle_r','scapula_l','scapula_r','humerus_l','humerus_r'],tissues:['skin','lung_l','lung_r','heart','diaphragm','trachea','bronchi','aorta','pulmonary_vessels','chest_muscles_l','chest_muscles_r','back_muscles_l','back_muscles_r','intercostals_l','intercostals_r','deltoid_l','deltoid_r','liver']},
  {region:'Abdomen',slug:'abdomen',centre:[0,1.065,0],bones:['ribs_l','ribs_r','spine_thoracic','spine_lumbar','pelvis','femur_l','femur_r'],tissues:['skin','liver','kidney_l','kidney_r','spleen','stomach','colon','small_intestine','pancreas','bladder','diaphragm','abdominal_muscles','back_muscles_l','back_muscles_r','aorta']}
@@ -42,6 +52,7 @@ const configs=[
 await mkdir('public/anatomy/regional',{recursive:true});await mkdir('public/anatomy/open-atlas',{recursive:true});
 await writeFile('public/anatomy/open-atlas/ATTRIBUTION.md',await get('ATTRIBUTION.md'));
 await writeFile('public/anatomy/open-atlas/LICENSE-MODELS.md',await get('LICENSE-MODELS.md'));
+await writeFile('public/anatomy/open-atlas/HRA-HEART.txt','Human Reference Atlas / HuBMAP, 3D Reference Organ Heart Male v1.3, CC BY 4.0. https://purl.humanatlas.io/ref-organ/heart-male/v1.3 ; '+heartURL+' . Chamber surfaces share the same approximate thoracic affine registration as HRA lung surfaces. Educational approximation.');
 await writeFile('public/anatomy/open-atlas/HRA-LUNG.txt','Human Reference Atlas / HuBMAP, 3D Reference Organ Lung Male v1.3, CC BY 4.0. https://purl.humanatlas.io/ref-organ/lung-male/v1.3 ; '+hraURL+' . Source bronchopulmonary segments affinely registered to reference atlas rib cage by Bucky Lab. Educational approximation.');
 for(const cfg of configs){
  const names=[...cfg.bones,...cfg.tissues],positions:number[]=[],layers:number[]=[];
@@ -50,7 +61,7 @@ for(const cfg of configs){
   const key=names[layer],node=gltf.scene.getObjectByName(key);
   if(!node||!catalog.some(c=>c.key===key))throw Error('Missing atlas structure '+key);
   const before=layers.length;
-  const replacement=cfg.region==='Chest'&&(key==='lung_l'||key==='lung_r')?lungSegments[key]:null;
+  const replacement=cfg.region==='Chest'?(key==='lung_l'||key==='lung_r'?lungSegments[key]:key==='heart'?heartSurfaces:null):null;
   const emit=(o:THREE.Object3D)=>{if(!(o instanceof THREE.Mesh))return;const g=o.geometry as THREE.BufferGeometry,p=g.getAttribute('position'),ix=g.getIndex();
    for(let i=0;i<(ix?ix.count:p.count);i+=3){
     for(let j=0;j<3;j++){const q=new THREE.Vector3().fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld);
@@ -67,6 +78,6 @@ for(const cfg of configs){
  for(let i=0;i<layers.length;i++){const o=16+i*40;v.setUint32(o,layers[i],true);for(let j=0;j<9;j++)v.setFloat32(o+4+j*4,positions[i*9+j],true);}
  if(buffer.byteLength>25*1024*1024)throw Error('Torso regional asset exceeds Workers limit');
  await writeFile('public/anatomy/regional/'+cfg.slug+'.bin',new Uint8Array(buffer));
- await writeFile('public/anatomy/regional/'+cfg.slug+'.json',JSON.stringify({region:cfg.region,bones:cfg.bones,muscles:cfg.tissues,materials,source:cfg.region==='Chest'?'Open Anatomy 3D / BodyParts3D 4.0 + HRA lung male v1.3 (approximate affine registration)':'Open Anatomy 3D / BodyParts3D 4.0',licence:'CC BY 4.0',revision,referenceSex:'male',displayY:cfg.region==='Chest'?[-235,330]:[-260,255]}));
+ await writeFile('public/anatomy/regional/'+cfg.slug+'.json',JSON.stringify({region:cfg.region,bones:cfg.bones,muscles:cfg.tissues,materials,source:cfg.region==='Chest'?'Open Anatomy 3D / BodyParts3D 4.0 + HRA lung and heart male v1.3 (approximate affine registration)':'Open Anatomy 3D / BodyParts3D 4.0',licence:'CC BY 4.0',revision,referenceSex:'male',displayY:cfg.region==='Chest'?[-235,330]:[-260,255]}));
  console.log('Packed Open Anatomy '+cfg.region+': '+names.length+' structures, '+layers.length+' triangles, '+buffer.byteLength+' bytes');
 }
