@@ -27,7 +27,7 @@ function localExterior(v:TeachingVolume):Float32Array{
  const [nx,ny,nz]=v.source.manifest.dimensions,step=Math.max(1,Math.ceil(Math.max(nx,ny,nz)/120));
  const a=Math.ceil(nx/step)+2,b=Math.ceil(ny/step)+2,c=Math.ceil(nz/step)+2,n=a*b*c,plane=a*b;
  const at=(x:number,y:number,z:number)=>(z*b+y)*a+x,valid=(x:number,y:number,z:number)=>x>=0&&x<a&&y>=0&&y<b&&z>=0&&z<c;
- let mask=new Uint8Array(n);
+ let mask:Uint8Array=new Uint8Array(n);
  for(let z=1;z<c-1;z++)for(let y=1;y<b-1;y++)for(let x=1;x<a-1;x++){
   const xx=Math.min(nx-1,(x-1)*step),yy=Math.min(ny-1,(y-1)*step),zz=Math.min(nz-1,(z-1)*step);
   mask[at(x,y,z)]=v.huAt(xx,yy,zz)>-500?1:0;
