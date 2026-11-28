@@ -13,3 +13,10 @@ console.log('ATLAS_SYSTEMS '+JSON.stringify([...new Set(atlas.parts.map(p=>p.sys
 console.log('ATLAS_CANDIDATES '+JSON.stringify(atlas.parts.filter(p=>/^(skin|skin of body|entire skin|right lung|left lung|lung|heart|liver|spleen|stomach|kidney|right kidney|left kidney|diaphragm|small intestine|large intestine|colon|pancreas|urinary bladder|trachea|esophagus|aorta)$/i.test(p.name)).map(p=>({id:p.id,name:p.name,system:p.system,bounds:p.bounds,chunk:p.chunk,indexCount:p.indexCount}))));
 console.log('ATLAS_SKIN '+JSON.stringify(atlas.parts.filter(p=>/skin|integument/i.test(p.system)||/^(skin|skin of body|entire skin)$/i.test(p.name)).map(p=>({id:p.id,name:p.name,system:p.system,bounds:p.bounds})).slice(0,40)));
 console.log('ATLAS_CHUNKS '+JSON.stringify(atlas.chunks));
+
+for(const name of ['right lung','left lung','heart','liver','small intestine','large intestine']){
+ const c=atlas.concepts.find(c=>c.name===name),ids=new Set(c?.elements??[]);
+ const selected=atlas.parts.filter(p=>ids.has(p.id)&&['respiratory','cardiac','digestive'].includes(p.system));
+ console.log('ATLAS_ORGAN '+name+' '+JSON.stringify(selected.map(p=>[p.id,p.name,p.system,p.bounds,p.indexCount])));
+}
+console.log('ATLAS_AXIAL '+JSON.stringify(atlas.parts.filter(p=>p.system==='skeletal'&&p.bounds[0][1]<1.48&&p.bounds[1][1]>.82&&Math.min(Math.abs(p.bounds[0][0]),Math.abs(p.bounds[1][0]))<.20).map(p=>[p.id,p.name,p.bounds])));
