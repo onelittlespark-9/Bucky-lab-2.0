@@ -48,6 +48,36 @@ export function ProjectionExposureDetails({guide,compact=false}: {guide:Projecti
  </section>;
 }
 
+
+function TechniquePractice({guide}:{guide:ProjectionExposureGuide}){
+ const [kv,setKv]=useState(guide.preset.kVp),[mas,setMas]=useState(guide.preset.mAs),[ma,setMa]=useState(200),[sid,setSid]=useState(guide.preset.sidCm),[grid,setGrid]=useState(guide.preset.grid);
+ const [result,setResult]=useState<{ratio:number;kv:number;time:number;grid:boolean;noise:number}|null>(null);
+ const [decision,setDecision]=useState<'accepted'|'repeat'|null>(null);
+ const record=radiographs[guide.id],chest=guide.id==='chest-pa-erect';
+ const src=chest?'/clinical-reference/chest-pa-normal.jpg':record?'/clinical-reference/'+guide.id+'.jpg':null;
+ const ratio=(mas/guide.preset.mAs)*Math.pow(kv/guide.preset.kVp,2)*Math.pow(guide.preset.sidCm/sid,2)*(grid===guide.preset.grid?1:grid?0.4:2.5);
+ function expose(){setResult({ratio,kv,time:1000*mas/ma,grid,noise:Math.min(0.55,0.08/Math.sqrt(Math.max(0.02,ratio)))});setDecision(null)}
+ function reset(){setKv(guide.preset.kVp);setMas(guide.preset.mAs);setMa(200);setSid(guide.preset.sidCm);setGrid(guide.preset.grid);setResult(null);setDecision(null)}
+ const controls=[{label:'Tube potential (kVp)',value:kv,min:40,max:150,step:1,set:setKv},{label:'Tube charge (mAs)',value:mas,min:0.1,max:Math.max(100,guide.preset.mAs*2),step:0.1,set:setMas},{label:'Tube current (mA)',value:ma,min:25,max:800,step:25,set:setMa},{label:'Source–image distance (cm)',value:sid,min:70,max:200,step:5,set:setSid}];
+ return <section className="technique-practice" aria-label="Interactive technique practice" style={{border:'1px solid #365b74',borderRadius:12,padding:16,margin:'16px 0'}}>
+ <h3>Technique simulator · {guide.title}</h3>
+ <p>Manual exposure exercise. Adjust the technique, expose and evaluate the result. This is a reference-image demonstration, not a patient-specific physics simulation.</p>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:16}}>
+ <div style={{display:'grid',gap:12,alignContent:'start',minWidth:0}}>
+ {controls.map(c=><label key={c.label} style={{display:'grid',gap:4,minWidth:0}}>{c.label}: <strong>{Number(c.value.toFixed(2))}</strong><input type="range" aria-label={c.label} min={c.min} max={c.max} step={c.step} value={c.value} onChange={e=>c.set(Number(e.target.value))} style={{width:'100%',minWidth:0}}/></label>)}
+ <label><input type="checkbox" checked={grid} onChange={e=>setGrid(e.target.checked)}/> Anti-scatter grid</label>
+ <p>Exposure time: {(1000*mas/ma).toFixed(1)} ms</p>
+ <div className="projection-exposure-actions"><button type="button" onClick={expose} disabled={!src}>Expose teaching image</button><button type="button" onClick={reset}>Reset technique</button></div>
+ {!src&&<p>Clinical reference unavailable for this projection. Technique controls remain available; image exposure is disabled rather than showing unrelated anatomy.</p>}
+ </div>
+ <div style={{minWidth:0,background:'#050e19',padding:12,borderRadius:8}}>
+ <h4>{result?'Teaching exposure':'Reference radiograph'}</h4>
+ {src&&<div style={{position:'relative',overflow:'hidden'}}><img src={src} alt={guide.title+' clinical reference'} style={{display:'block',width:'100%',height:'auto',filter:result?'contrast('+Math.max(0.65,Math.min(1.65,guide.preset.kVp/result.kv*(result.grid===guide.preset.grid?1:result.grid?1.1:0.85)))+')':'none'}}/>{result&&<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',opacity:result.noise,pointerEvents:'none',mixBlendMode:'soft-light'}}><filter id={'noise-'+guide.id}><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="42"/></filter><rect width="100" height="100" filter={'url(#noise-'+guide.id+')'}/></svg>}</div>}
+ {result&&<div aria-live="polite"><p>Relative receptor exposure estimate: <strong>{result.ratio.toFixed(2)} × preset</strong></p><p>Illustrative deviation: {(10*Math.log10(result.ratio)).toFixed(1)}</p><p>Exposure time: {result.time.toFixed(1)} ms</p><p>{result.ratio<0.8?'Reduced receptor exposure may increase quantum noise.':result.ratio>1.25?'Increased receptor exposure may represent unnecessary radiation exposure.':'Relative exposure is near the teaching preset.'}</p><p>These are approximate relative teaching estimates, not calibrated EI, DI or patient dose. Digital brightness is not a reliable indicator of exposure.</p><div className="projection-exposure-actions"><button type="button" onClick={()=>setDecision('accepted')} aria-pressed={decision==='accepted'}>Accept</button><button type="button" onClick={()=>setDecision('repeat')} aria-pressed={decision==='repeat'}>Repeat</button></div>{decision&&<p>{decision==='accepted'?'Accepted for this exercise; review anatomical coverage and image quality before clinical acceptance.':'Adjust the settings and expose again.'}</p>}</div>}
+ </div></div>
+ </section>;
+}
+
 export function ProjectionExposureGuide({onReference,onPractise}:{onReference:(id:string)=>void;onPractise:(id:string)=>void}){
  const [region,setRegion]=useState(regions[0]);
  const options=PROJECTION_EXPOSURE_GUIDES.filter(g=>g.region===region);
@@ -59,7 +89,7 @@ export function ProjectionExposureGuide({onReference,onPractise}:{onReference:(i
  }
  return <section className="projection-exposure-guide" aria-labelledby="projection-exposure-heading">
   <div className="projection-exposure-intro"><span className="panel-kicker">PROJECTION EXPOSURES</span>
-   <h2 id="projection-exposure-heading">Exposure guidance by examination</h2>
+   <h2 id="projection-exposure-heading">Technique simulator by examination</h2>
    <p>Explore the stored teaching technique for all {PROJECTION_EXPOSURE_GUIDES.length} projections. Each projection has its own values, centring details and image evaluation notes.</p>
   </div>
   <div className="projection-exposure-selectors">
@@ -71,6 +101,7 @@ export function ProjectionExposureGuide({onReference,onPractise}:{onReference:(i
   </div>
   <div className="projection-exposure-selected" data-exposure-id={guide.id}>
    <h3>{guide.title}</h3>
+   <TechniquePractice key={guide.id} guide={guide}/>
    <ProjectionExposureDetails key={guide.id} guide={guide}/>
    <div className="projection-exposure-example"><h3>Projection-specific radiograph</h3><ProjectionExample key={guide.id} guide={guide}/></div>
    <div className="projection-exposure-actions">
