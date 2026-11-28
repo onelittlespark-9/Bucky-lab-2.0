@@ -14,7 +14,7 @@ const crop=raw.subarray(bounds.z0*nx*ny*2,(bounds.z1+1)*nx*ny*2);
 const centre=[(target.x0+target.x1)/2,(target.y0+target.y1)/2,(target.z0+target.z1)/2];
 const affine=source.canonical.sourceAffine.map((row,i)=>i===3?row:[row[0],row[1],row[2],row[3]+row[2]*bounds.z0]);
 const dir='public/cases/regional/male/chest-context';await mkdir(dir,{recursive:true});
-const result={...chest,caseId:chest.caseId+'-context',dimensions,volumeUrl:'/cases/regional/male/chest-context/volume.i16.gz',regionsUrl:source.segmentations.regionsUrl,canonical:{...source.canonical,affine},coverage:{...chest.coverage,sourceBounds:bounds,targetCentreVoxel:centre,method:'same-source expanded thoracic positioning context; original examination centre retained'}};
+const result={...chest,caseId:chest.caseId+'-context',dimensions,volumeUrl:'/cases/regional/male/chest-context/volume.i16.gz',regionsUrl:source.segmentations.regionsUrl,canonical:{...source.canonical,affine},coverage:{...chest.coverage,sourceBounds:bounds,targetCentreVoxel:centre,posteriorAxis:'negative-y',detectorDepthMm:(target.y1-target.y0+1)*source.spacingMm[1],method:'same-source expanded thoracic positioning context; original examination centre retained'}};
 const gz=gzipSync(crop,{level:6});
 if(gz.length>25*1024*1024)throw Error('Expanded chest context exceeds static asset limit');
 await writeFile(dir+'/volume.i16.gz',gz);
