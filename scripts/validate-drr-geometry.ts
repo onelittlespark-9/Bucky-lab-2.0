@@ -216,3 +216,8 @@ if(Math.abs(p1[0]-20*1800/1660)>1e-6||Math.abs(p1[1]-30*1800/1660)>1e-6)throw Er
 const previewMesh=renderRoomSurface(ctSurface,surfaceGeometry,1.65,80);
 if(previewMesh.visible<100||!previewMesh.data.some((v,i)=>i%4===3&&v===255))throw Error('Reconstructed surface must project nonblank through the same focal geometry');
 console.log('Validated reconstructed surface and focal-spot receptor projection.');
+
+const perspectiveNear=projectElbow(musculoskeletal,{...musclePose,sidCm:100},sharedPose);
+const perspectiveFar=projectElbow(musculoskeletal,{...musclePose,sidCm:180},sharedPose);
+if(perspectiveNear.surface.every((v,i)=>v===perspectiveFar.surface[i])||perspectiveNear.radiograph.every((v,i)=>v===perspectiveFar.radiograph[i]))throw Error('Mesh SID must affect both projected positioning and exposure');
+console.log('Validated divergent mesh positioning/exposure changes with SID.');
