@@ -1,3 +1,4 @@
+import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,poseElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import {elbowRoomAnatomy} from '../core/room-anatomy';
@@ -8,9 +9,10 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  const view=position.projection==='Lateral'?'Lateral':'AP';
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
  const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:{x:20,y:20,width:260,height:200},kVp:57,mAs:3,tubeAngleDeg:position.tubeAngleDeg});
+ const [retry,setRetry]=useState(0);
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'size';x:number;y:number;field:ElbowSettings['field']}|null>(null);
- useEffect(()=>{let alive=true;loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[]);
+ useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);
  const posed=useMemo(()=>model?poseElbow(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
  const anatomy=useMemo(()=>model&&posed?elbowRoomAnatomy(model,settings,posed):null,[model,posed]);
  const result=useMemo(()=>model&&posed?projectElbow(model,settings,posed):null,[model,settings,posed]);
@@ -23,7 +25,7 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  ['Elbow flexion (°)','flexion',0,130,1],['Axial rotation relative to projection (°)','rotation',-45,45,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1],['kVp','kVp',45,90,1],['mAs','mAs',.5,12,.5]];
  return <section className="lab-shell"><div className="lab-heading"><div><p className="eyebrow">RADIOGRAPHY LAB · MUSCULOSKELETAL PILOT</p><h1>Elbow · {view}</h1><button onClick={onBack}>← Change examination</button></div></div>
  <article><p>Articulated left humerus, radius, ulna and 27 source muscle structures. Educational musculoskeletal projection: muscle deformation and attenuation are approximate; skin, fat, scatter, beam divergence and clinical pose validation are not yet represented.</p>
- {error?<p role="alert">{error}</p>:!model?<p role="status">Loading anatomical model…</p>:null}
+ {error?<div role="alert"><p>{error}</p><button onClick={()=>setRetry(v=>v+1)}>Retry anatomy loading</button></div>:!model?<p role="status">Loading regional anatomical model…</p>:null}
  <RegionalXrayRoom region={position.region} projection={position.projection} available={!!model&&!exposed} anatomy={anatomy} onAngle={v=>update({tubeAngleDeg:v})} geometry={{sidMm:position.exposure.sidCm*10,sourceDistanceMm:position.exposure.sidCm*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,parallel:true,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}}}>{light=><div ref={frame} onPointerMove={moveField} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} style={{touchAction:'none',position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>
  {!exposed&&model&&light&&<div className="light-field" style={{left:settings.field.x/w*100+'%',top:settings.field.y/h*100+'%',width:settings.field.width/w*100+'%',height:settings.field.height/h*100+'%',minWidth:0,minHeight:0,boxSizing:'border-box'}} onPointerDown={e=>startField(e,'move')} data-testid="elbow-light-field"><span className="field-centre"/><span className="field-label">LIGHT FIELD</span><button type="button" className="field-handle" aria-label="Resize elbow collimation" style={{right:0,bottom:0}} onPointerDown={e=>startField(e,'size')}/></div>}
@@ -35,6 +37,7 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  <label>Field width (mm): {settings.field.width}<input type="range" min="30" max="300" value={settings.field.width} onChange={e=>field({width:+e.target.value})}/></label>
  <label>Field height (mm): {settings.field.height}<input type="range" min="30" max="240" value={settings.field.height} onChange={e=>field({height:+e.target.value})}/></label></div>
  <div className="stage-actions"><button onClick={()=>setExposed(false)}>Position</button><button className="expose-button" disabled={!model||!!error} onClick={()=>setExposed(true)}>Expose skeletal model</button></div>
+ {exposed&&<ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/>}
  <details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>
  <small>Source: <a href="https://github.com/lucgrn3/anatomy-models">Anatomy 3D models / Data Value Consulting</a>, CC BY-SA 4.0. <a href="/anatomy/radregistry-source/SOURCE.txt">Attribution</a> · <a href="/anatomy/radregistry-source/credits.json">Per-structure credits</a> · <a href="/anatomy/radregistry-source/LICENSE">Licence</a>.</small>
  </article></section>;
