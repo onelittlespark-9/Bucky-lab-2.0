@@ -1,3 +1,4 @@
+import {chestRay,chestSpectrum,relativeDetectorFluence} from './chest-physics';
 import {processChestImage} from './chest-image';
 import * as THREE from 'three';
 type Point=[number,number,number];
@@ -40,7 +41,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number}
+export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -60,6 +61,8 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  // Atlas torso surfaces can have inconsistent winding. For the skin and solid
  // organ envelopes use the entry/exit chord, independent of triangle orientation.
  const chords=Array.from({length:layerCount},(_,i)=>posed.chordLayers?.[i]?{entry:new Float32Array(n).fill(Infinity),exit:new Float32Array(n).fill(-Infinity)}:null);
+ const chestNames=posed.chestLayerNames,spectrum=chestNames?chestSpectrum(settings.kVp):null;
+ const skinLayer=chestNames?.indexOf('skin')??-1,vesselLayers=chestNames?.flatMap((name,i)=>/^(pulmonary_vessels|synthetic_pulmonary_vessels)$/.test(name)?[i]:[])??[],airwayLayers=chestNames?.flatMap((name,i)=>/^(trachea|bronchi)$/.test(name)?[i]:[])??[];
  const heartChord=posed.heartChordLayer===undefined?null:chords[posed.heartChordLayer];
  const heartWeight=posed.heartChordLayer===undefined?0:posed.materialWeights?.[posed.heartChordLayer]??0;
  const lungChordLayers=posed.lungChordLayers??[];
@@ -88,7 +91,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=bone>=boneCount?1:0;}
   }
  }
- const surface=new Uint8ClampedArray(n*4),radiograph=new Uint8ClampedArray(n*4),lineIntegral=new Float32Array(n),fieldMask=new Uint8Array(n);
+ const surface=new Uint8ClampedArray(n*4),radiograph=new Uint8ClampedArray(n*4),lineIntegral=new Float32Array(n),fieldMask=new Uint8Array(n),detectorSignal=new Float32Array(n);
  for(let i=0;i<n;i++){
   if(Number.isFinite(depth[i]))surface.set((isMuscle[i]?[194,105,93]:[242,226,194]).map(c=>c*shading[i]).concat(255),i*4);
   const x=i%w,y=Math.floor(i/w),f=settings.field,inside=x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height;
@@ -103,8 +106,22 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   const mm=weighted*(sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180));
   const mu=.038*Math.pow(60/settings.kVp,1.3),signal=1-Math.exp(-Math.max(0,mm)*mu);
   if(inside){fieldMask[i]=1;lineIntegral[i]=Math.max(0,mm)*mu; }
+  if(inside&&spectrum&&skinLayer>=0){
+   const skin=chords[skinLayer],envelope=skin?Math.max(0,skin.exit[i]-skin.entry[i]):0;
+   let lung=0;
+   for(const l of lungChordLayers){const c=chords[l];if(!c||!skin)continue;
+    const lo=Math.max(c.entry[i],skin.entry[i]),hi=Math.min(c.exit[i],skin.exit[i]);
+    if(hi>lo)lung+=hi-lo-(heartChord?chordOverlap(lo,hi,heartChord.entry[i],heartChord.exit[i]):0);
+   }
+   const length=(l:number)=>Math.abs(layers[l][i]);
+   let bone=0;for(let l=0;l<boneCount;l++)bone+=length(l);
+   const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0),airway=airwayLayers.reduce((sum,l)=>sum+length(l),0);
+   const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
+   lineIntegral[i]=chestRay({envelope,lung,bone,vessel,airway},spectrum,obliquity);
+  }
+  if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   const gray=inside?Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
   radiograph.set([gray,gray,gray,255],i*4);
  }
- return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(lineIntegral,fieldMask,w,h,{brightness:-6*Math.log(Math.max(.1,settings.mAs/3))}):radiograph,lineIntegral,fieldMask};
+ return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(lineIntegral,fieldMask,w,h,{}):radiograph,lineIntegral,fieldMask,detectorSignal};
 }

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {chestRay,chestSpectrum,relativeDetectorFluence} from '../src/core/chest-physics';
+import {processChestImage} from '../src/core/chest-image';
+const path={envelope:220,lung:150,bone:0,vessel:0,airway:0},s=chestSpectrum(120);
+const lung=chestRay(path,s),soft=chestRay({...path,lung:0},s);
+assert.ok(lung>0&&soft>lung);
+assert.ok(chestRay({...path,vessel:5},s)>lung);
+assert.ok(chestRay({...path,bone:12},s)>lung);
+assert.ok(chestRay({...path,airway:10},s)<lung);
+assert.ok(chestRay(path,chestSpectrum(70))>lung);
+assert.equal(chestRay({...path,envelope:0},s),0);
+assert.ok(relativeDetectorFluence(lung,6,180)>relativeDetectorFluence(lung,3,180));
+assert.ok(relativeDetectorFluence(lung,3,180)>relativeDetectorFluence(lung,3,200));
+const px=processChestImage(new Float32Array([lung,soft,100]),new Uint8Array([1,1,0]),3,1,{detail:0});
+assert.ok(px[4]>px[0]&&px[8]===8);
+console.log('Chest attenuation, tissue substitution, vessel contrast, kVp, fluence and collimation processing passed.');
