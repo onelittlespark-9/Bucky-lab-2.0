@@ -50,8 +50,8 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='refe
  const choices = mode==='atlas' ? EXPOSURE_REFERENCE_LIBRARY.filter(item => item.region===entry.region) : EXPOSURE_REFERENCE_LIBRARY;
  return <section className="exposure-library">
   <div className="reference-library-head"><div><h2>{mode==='atlas'?'Anatomy atlas':mode==='review'?'Reference for '+entry.title:'Examination guidance'}</h2></div>
-   {mode==='atlas' && <label>Anatomical region<select value={entry.region} onChange={e=>{const first=EXPOSURE_REFERENCE_LIBRARY.find(item=>item.region===e.target.value);if(first)setStart(first.id)}}>{regions.map(region=><option key={region}>{region}</option>)}</select></label>}
-   {mode!=='review' && <label>Projection<select value={entry.id} onChange={e=>setStart(e.target.value)}>{choices.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
+   {mode==='atlas' && <label>Anatomical region<select aria-label="Anatomical region" value={entry.region} onChange={e=>{const first=EXPOSURE_REFERENCE_LIBRARY.find(item=>item.region===e.target.value);if(first)setStart(first.id)}}>{regions.map(region=><option key={region}>{region}</option>)}</select></label>}
+   {mode!=='review' && <label>Projection<select aria-label="Projection" value={entry.id} onChange={e=>setStart(e.target.value)}>{choices.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
   </div>
   {onPractise && <button type="button" onClick={()=>onPractise(entry.id)}>Practise {entry.title}</button>}
   <section className="reference-images-section" aria-label="Projection-specific examples">
