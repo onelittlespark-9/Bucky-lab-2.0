@@ -73,3 +73,13 @@ if(sid70.sidMm!==700||sid70.inverseSquare<=sid90.inverseSquare)throw new Error('
 const lateralBase=projectVolume(tissue,{view:'LATERAL',kVp:125,mAs:2,sidCm:180,seed:17});
 const lateralShift=projectVolume(tissue,{view:'LATERAL',kVp:125,mAs:2,sidCm:180,seed:17,patientXPercent:15});
 if(!lateralBase.anatomyBounds||!lateralShift.anatomyBounds||Math.abs(lateralBase.anatomyBounds.left-lateralShift.anatomyBounds.left)<3)throw new Error('Lateral detector translation regression');
+
+import {registeredSegmentSampler,inverseJointPoint} from '../src/core/articulated-patient';
+const segment={id:'test-distal-limb',joint:'leftElbow' as const,pivotMm:[0,0,0] as const,boundsMm:{min:[0,0,0] as const,max:[0,0,20] as const}};
+const sourceSample=(x:number,y:number,z:number)=>x===0&&y===0&&z>=0&&z<=10?1000:-1000;
+const extendedSampler=registeredSegmentSampler(segment,[0,0,0],[1,1,2],sourceSample);
+const flexedSampler=registeredSegmentSampler(segment,[90,0,0],[1,1,2],sourceSample);
+if(extendedSampler(0,0,8)!==1000||flexedSampler(0,0,8)!==-1000||flexedSampler(0,-16,0)!==1000)throw Error('Physical joint attenuation transformation regression');
+const p=inverseJointPoint([0,-16,0],[0,0,0],[90,0,0]);
+if(Math.abs(p[2]-16)>1e-6)throw Error('Physical joint inverse mapping regression');
+console.log('Validated registered segment inverse sampling with anisotropic voxels.');
