@@ -249,7 +249,18 @@ for(const region of ['Chest','Abdomen'] as const){
  const b=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8')) as RegionalRegistration;
  const m={...decodeRegionalMesh(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer),registration};
  if(!registration.materials?.includes('envelope')||region==='Chest'&&registration.materials.filter(t=>t==='lung').length!==2)throw Error('Torso tissue registration incomplete');
- const posed=poseRegionalMesh(m,region,region==='Chest'?'PA erect':'AP supine',0,0,0),skin=atlasTorsoDisplay(posed,registration,false,.35);
+ const posed=poseRegionalMesh(m,region,region==='Chest'?'PA erect':'AP supine',0,0,0),skin=atlasTorsoDisplay(posed,m.positions,registration,false,.35);
+ for(const shift of [-80,80]){
+  const translated=poseRegionalMesh(m,region,region==='Chest'?'PA erect':'AP supine',0,0,shift);
+  const display=atlasTorsoDisplay(translated,m.positions,registration,false,.35);
+  for(const [before,after] of [[skin.positions,display.positions],[skin.skin.positions,display.skin.positions]]){
+   if(before.length!==after.length)throw Error(region+' translation changed visible triangle membership');
+   for(let i=0;i<before.length;i++){
+    const expected=before[i]+(i%3===1?shift:0);
+    if(Math.abs(after[i]-expected)>.001)throw Error(region+' display vertex did not follow acquisition translation');
+   }
+  }
+ }
  if(!skin.skin.positions.length||!skin.positions.length||!posed.materialWeights?.length)throw Error('Missing shared skin/organ geometry');
  const e=renderRoomSurface(skin,surfaceGeometry,1.65,80);
  if(e.visible<100)throw Error('Blank atlas torso view');

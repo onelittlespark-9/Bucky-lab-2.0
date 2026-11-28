@@ -68,6 +68,13 @@ jobs:
           npm run validate:reference
           node scripts/validate-xray-browser.mjs
 
+      - name: Retain PA chest translation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: pa-chest-translation-evidence
+          path: browser-artifacts/chest-*.png
+          if-no-files-found: error
+
       - name: Verify Cloudflare credentials
         shell: bash
         env:
