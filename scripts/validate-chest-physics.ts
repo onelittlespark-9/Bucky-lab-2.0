@@ -14,3 +14,38 @@ assert.ok(relativeDetectorFluence(lung,3,180)>relativeDetectorFluence(lung,3,200
 const px=processChestImage(new Float32Array([lung,soft,100]),new Uint8Array([1,1,0]),3,1,{detail:0});
 assert.ok(px[4]>px[0]&&px[8]===8);
 console.log('Chest attenuation, tissue substitution, vessel contrast, kVp, fluence and collimation processing passed.');
+
+// Two synthetic closed lung envelopes exercise the augmentation and registration
+// without remote files. This is a geometry regression, not clinical anatomy.
+import * as THREE from 'three';
+import {addChestVessels} from '../src/core/chest-vessels';
+import {poseRegionalMesh,atlasTorsoDisplay,type RegionalMesh} from '../src/core/regional-mesh';
+import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
+const coordinates:number[]=[],labels:number[]=[];
+function box(layer:number,x:number,y:number,z:number,w:number,h:number,d:number){
+ const indexed=new THREE.BoxGeometry(w,h,d);indexed.translate(x,y,z);
+ const g=indexed.toNonIndexed(),p=g.getAttribute('position');
+ for(let j=0;j<p.count;j++){coordinates.push(p.getX(j),p.getY(j),p.getZ(j));if(j%3===0)labels.push(layer);}
+ indexed.dispose();g.dispose();
+}
+box(0,0,0,0,12,180,15);box(1,0,0,-40,20,100,8);
+box(2,0,0,0,240,250,150);box(3,-60,0,0,100,200,100);box(4,60,0,0,100,200,100);
+const mesh:RegionalMesh={positions:new Float32Array(coordinates),layers:new Uint16Array(labels),structures:5,boneCount:2,registration:{region:'Chest',bones:['spine','sternum'],muscles:['skin','lung_l','lung_r'],materials:['bone','bone','envelope','lung','lung'],displayY:[-200,200]}};
+const augmented=addChestVessels(mesh);
+assert.equal(augmented.structures,6);
+assert.ok(augmented.positions.length>mesh.positions.length);
+assert.equal(augmented.registration?.muscles.at(-1),'synthetic_pulmonary_vessels');
+assert.equal(addChestVessels(augmented),augmented);
+const before=poseRegionalMesh(mesh,'Chest','PA erect',0,0,0),after=poseRegionalMesh(augmented,'Chest','PA erect',0,0,0);
+const moved=poseRegionalMesh(augmented,'Chest','PA erect',0,15,0);
+assert.equal(moved.positions.length,after.positions.length);
+assert.ok(Math.abs(moved.positions.at(-3)!-after.positions.at(-3)!-15)<.001);
+const display=atlasTorsoDisplay(after,augmented.registration!,false,.32);
+assert.ok(display.positions.length>atlasTorsoDisplay(before,mesh.registration!,false,.32).positions.length);
+const model={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
+const settings:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:120,mAs:3,sidCm:180,field:{x:20,y:20,width:180,height:180}};
+const detector={width:220,height:220};
+const plain=projectElbow(model,settings,before,detector),vascular=projectElbow(model,settings,after,detector);
+assert.ok(vascular.lineIntegral.some((v,i)=>v>plain.lineIntegral[i]+.005));
+assert.equal(vascular.fieldMask[0],0);assert.equal(vascular.detectorSignal[0],0);
+console.log('Shared vessel geometry, pose, exposure contribution and field mask regression passed.');

@@ -31,7 +31,7 @@ export function chestRay(path:ChestPath,spectrum:ReturnType<typeof chestSpectrum
   const tau=obliquity*(s.soft*(soft+.25*aerated)+s.bone*bone);
   transmission+=s.weight*Math.exp(-tau);
  }
- return -Math.log(Math.max(1e-12,Math.min(1,transmission)));
+ return Math.max(0,-Math.log(Math.max(1e-12,Math.min(1,transmission))));
 }
 export function relativeDetectorFluence(logAttenuation:number,mAs:number,sidCm:number){
  return Math.max(0,mAs)/3*Math.pow(180/Math.max(1,sidCm),2)*Math.exp(-Math.max(0,logAttenuation));

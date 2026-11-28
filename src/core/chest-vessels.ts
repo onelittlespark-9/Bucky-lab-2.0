@@ -45,7 +45,7 @@ export function addChestVessels(mesh:RegionalMesh):RegionalMesh{
    for(let j=0;j<=Math.ceil(length/4);j++){const t=j/Math.ceil(length/4);if(!inside(a.clone().lerp(b,t),r))return false;}
    const g=new THREE.CylinderGeometry(r*.65,r,length,8,1,false);
    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));
-   g.translate(...a.clone().add(b).multiplyScalar(.5).toArray());
+   const centre=a.clone().add(b).multiplyScalar(.5);g.translate(centre.x,centre.y,centre.z);
    const p=g.getAttribute('position'),ix=g.getIndex()!;
    for(let j=0;j<ix.count;j++){const k=ix.getX(j);extra.push(p.getX(k),p.getY(k),p.getZ(k));}
    g.dispose();return true;
