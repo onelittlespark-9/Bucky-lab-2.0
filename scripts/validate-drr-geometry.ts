@@ -274,6 +274,11 @@ import {processChestImage} from '../src/core/chest-image';
  const full=projectElbow(dummy,cfg,pose,detector);
  const isolated=(keys:string[])=>projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:names.map(n=>keys.includes(n)?1:0)},detector).lineIntegral;
  const lung=isolated(['lung_l','lung_r']),heart=isolated(['heart']),vessel=isolated(['pulmonary_vessels']),envelope=isolated(['skin']);
+ const {mkdir,writeFile}=await import('node:fs/promises');await mkdir('browser-artifacts',{recursive:true});
+ const pgm=(a:Uint8ClampedArray)=>Buffer.concat([Buffer.from('P5\n350 430\n255\n'),Buffer.from(a.filter((_,i)=>i%4===0))]);
+ await writeFile('browser-artifacts/chest-processed-pa.pgm',pgm(full.radiograph));
+ const baseline=projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:registration.materials!.map(m=>m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025)},detector);
+ await writeFile('browser-artifacts/chest-previous-pa.pgm',pgm(baseline.radiograph));
  const noVessels=projectElbow(dummy,cfg,{...pose,materialWeights:pose.materialWeights!.map((v,i)=>names[i]==='pulmonary_vessels'?0:v)},detector);
  let lungSum=0,lungN=0,heartSum=0,heartN=0,vesselSum=0,vesselN=0,clipped=0,bodyN=0;
  for(let i=0;i<lung.length;i++){
