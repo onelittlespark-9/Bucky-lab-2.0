@@ -145,3 +145,18 @@ if(shoulderRoom.detectorWidthCm!==shoulderW||shoulderRoom.detectorHeightCm!==sho
 const angledElbow=projectElbow(elbow,{...elbowSettings,flexion:90,tubeAngleDeg:20});
 if(angledElbow.surface.every((v,i)=>v===flexed.surface[i])||angledElbow.radiograph.every((v,i)=>v===flexed.radiograph[i]))throw Error('Tube angle must change both elbow view and exposure');
 console.log('Validated shared room geometry, regional receptor dimensions and skeletal tube angle.');
+
+import {addElbowMuscles,elbowPhysicalPoint} from '../src/core/mesh-elbow';
+import {elbowRoomAnatomy,volumeRoomAnatomy} from '../src/core/room-anatomy';
+const muscleBytes=await readFile('public/anatomy/radregistry-source/muscles.glb');
+const muscleGltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(muscleBytes.buffer.slice(muscleBytes.byteOffset,muscleBytes.byteOffset+muscleBytes.byteLength) as ArrayBuffer,'');
+const musculoskeletal=await addElbowMuscles(elbow,muscleGltf);
+if(new Set(musculoskeletal.triangles.filter(t=>t.tissue==='muscle').map(t=>t.bone)).size!==27)throw Error('Missing source muscle structures');
+const musclePose={...elbowSettings,flexion:90},muscleImage=projectElbow(musculoskeletal,musclePose),boneImage=projectElbow(musculoskeletal,{...musclePose,showMuscles:false});
+if(muscleImage.radiograph.every((v,i)=>v===boneImage.radiograph[i]))throw Error('Muscle geometry must contribute attenuation');
+const roomMesh=elbowRoomAnatomy(musculoskeletal,musclePose),firstTriangle=musculoskeletal.triangles[0];
+const firstPosition=elbowPhysicalPoint(musculoskeletal,musclePose,firstTriangle.points[0],firstTriangle.bone);
+if(roomMesh.positions.length!==musculoskeletal.triangles.length*9||firstPosition.some((v,i)=>Math.abs(v-roomMesh.positions[i])>1e-4))throw Error('3D room and projection must use identical posed mesh coordinates');
+const ctSurface=volumeRoomAnatomy(tissue,fixed);
+if(!ctSurface.positions.length||ctSurface.positions.length!==ctSurface.colours.length||!ctSurface.positions.every(Number.isFinite))throw Error('3D CT anatomy must come from real attenuation samples');
+console.log('Validated source muscle meshes, their attenuation, and physically shared 3D anatomy coordinates.');

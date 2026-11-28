@@ -1,7 +1,8 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import type {PatientVolume} from '../core/volume';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 import type {CollimatorEdges,ProjectionOptions} from '../core/drr';
+import {volumeRoomAnatomy} from '../core/room-anatomy';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {detectorGeometry,projectVolume} from '../core/drr';
 import {createTeachingVolume,createAcquisitionTeachingVolume} from '../core/teaching-volume';
@@ -21,6 +22,7 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
  // Light-field movement does not change the patient surface or detector centre.
  const geometryKey=JSON.stringify(options?{...options,collimation:undefined,kVp:undefined,mAs:undefined}:null);
  const current=useRef(options);current.current=options;
+ const anatomy=useMemo(()=>{const o=current.current;if(!volume||!o)return null;const base=createTeachingVolume(volume,'derived-from-real-source');return volumeRoomAnatomy(createAcquisitionTeachingVolume(base,position.pose,volume.articulation),o);},[volume,position,geometryKey]);
  useEffect(()=>{
   const c=canvas.current,o=current.current;if(!c)return;
   const ctx=c.getContext('2d');if(!ctx)return;
@@ -65,7 +67,7 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
  const distance=volume&&options?detectorGeometry(createTeachingVolume(volume,'derived-from-real-source'),options):null;
  const sidMm=distance?.sidMm??position.exposure.sidCm*10;
  return <article className="registered-positioner" style={{display:'grid',gap:12,padding:12}}>
-  <RegionalXrayRoom key={position.id} region={position.region} projection={position.projection} available={!!volume&&!!options} onAngle={onAngle} onSid={onSid} geometry={{sidMm,detectorWidthMm:dw*10,detectorHeightMm:dh*10,tubeAngleDeg:options?.tubeAngleDeg??position.tubeAngleDeg,sourceDistanceMm:sidMm-(distance?.depthMm??0)/2,beam:position.beam,field:f}}>{light=>
+  <RegionalXrayRoom key={position.id} region={position.region} projection={position.projection} available={!!volume&&!!options} anatomy={anatomy} onAngle={onAngle} onSid={onSid} geometry={{sidMm,detectorWidthMm:dw*10,detectorHeightMm:dh*10,tubeAngleDeg:options?.tubeAngleDeg??position.tubeAngleDeg,sourceDistanceMm:sidMm-(distance?.depthMm??0)/2,beam:position.beam,field:f}}>{light=>
   !volume||!options?<p role="status">Regional anatomy is loading or unavailable. No substitute patient is displayed.</p>:<div ref={frame} data-testid="registered-detector" style={{position:'relative',width:'100%',maxWidth:480,margin:'auto',aspectRatio:dw+'/'+dh,overflow:'hidden',border:'1px solid #70869a',borderRadius:5,background:'#111e2b',touchAction:'none'}} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
    <canvas ref={canvas} aria-label="Detector-plane surface of the selected attenuation anatomy" style={{width:'100%',height:'100%',display:'block'}}/>
    <div data-testid="registered-light-field" className="light-field" style={{left:f.x+'%',top:f.y+'%',width:f.width+'%',height:f.height+'%',minWidth:0,minHeight:0,boxSizing:'border-box',visibility:light?'visible':'hidden'}} onPointerDown={e=>start(e,'move')}>
