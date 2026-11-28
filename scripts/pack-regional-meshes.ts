@@ -25,6 +25,17 @@ const config:Record<MeshRegion,{pick:(id:string,v:NodeInfo)=>boolean;centre:numb
  'Foot':{pick:id=>leg(id)||foot(id),centre:[.09,.037,.025],axis:'foot',minY:0,maxY:.12},
  'Facial bones':{pick:(id,v)=>v.c[1]>1.49&&v.box[1]>1.46&&!id.includes('vertebra'),centre:[0,1.59,0],axis:'head'}
 };
+
+const centroid=(id:string)=>{const v=index.nodes[id];if(!v)throw Error('Missing frame landmark '+id);return new THREE.Vector3(...v.c as [number,number,number]);};
+const wrist=centroid('ta2-1250.l').add(centroid('ta2-1252.l')).add(centroid('ta2-1255.l')).multiplyScalar(1/3);
+const middle=centroid('ta2-x-distal-phalanx-of-middle-finger.l');
+const longitudinal=middle.clone().sub(wrist).normalize();
+const transverse=centroid('ta2-x-proximal-phalanx-of-index-finger.l').sub(centroid('ta2-x-proximal-phalanx-of-little-finger.l'));
+transverse.addScaledVector(longitudinal,-transverse.dot(longitudinal)).normalize();
+const dorsal=transverse.clone().cross(longitudinal).normalize();
+// Match the source dorsal direction rather than using the upright global body axes.
+if(dorsal.z>0){dorsal.negate();transverse.negate();}
+
 await mkdir('public/anatomy/regional',{recursive:true});
 for(const region of MESH_REGIONS){
  const c=config[region],names=Object.entries(index.nodes).filter(([id,v])=>v.layer==='bones'&&c.pick(id,v)).map(([id])=>id);
@@ -36,7 +47,7 @@ for(const region of MESH_REGIONS){
   node.traverse(obj=>{if(!(obj instanceof THREE.Mesh))return;const g=obj.geometry as THREE.BufferGeometry,p=g.getAttribute('position'),ix=g.getIndex();
    for(let i=0;i<(ix?ix.count:p.count);i+=3){const points=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(obj.matrixWorld));
     // Keep whole meshes for attenuation; do not discard triangles at arbitrary crop boundaries.
-    for(const q of points){const x=(q.x-c.centre[0])*1000,y=(q.y-c.centre[1])*1000,z=(q.z-c.centre[2])*1000;positions.push(...(c.axis==='foot'?[x,z,y]:[x,y,z]));}layers.push(layer);
+    for(const q of points){const x=(q.x-c.centre[0])*1000,y=(q.y-c.centre[1])*1000,z=(q.z-c.centre[2])*1000;const relative=new THREE.Vector3(x,y,z);positions.push(...(region==='Hand'||region==='Wrist'?[relative.dot(transverse),relative.dot(longitudinal),relative.dot(dorsal)]:c.axis==='foot'?[x,z,y]:[x,y,z]));}layers.push(layer);
    }
   });
  }
