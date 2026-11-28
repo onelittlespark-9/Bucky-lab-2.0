@@ -118,7 +118,8 @@ console.log('Validated fixed detector presets, collimator independence, row orie
 import {readFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {decodeElbowMesh,projectElbow,hingePoint,type ElbowSettings} from '../src/core/mesh-elbow';
+import {decodeElbowMesh,addElbowMuscles} from '../src/core/mesh-elbow-source';
+import {projectElbow,hingePoint,type ElbowSettings} from '../src/core/mesh-elbow';
 await MeshoptDecoder.ready;
 const meshBytes=await readFile('public/anatomy/radregistry-source/bones.glb');
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(meshBytes.buffer.slice(meshBytes.byteOffset,meshBytes.byteOffset+meshBytes.byteLength) as ArrayBuffer,'');
@@ -146,7 +147,7 @@ const angledElbow=projectElbow(elbow,{...elbowSettings,flexion:90,tubeAngleDeg:2
 if(angledElbow.surface.every((v,i)=>v===flexed.surface[i])||angledElbow.radiograph.every((v,i)=>v===flexed.radiograph[i]))throw Error('Tube angle must change both elbow view and exposure');
 console.log('Validated shared room geometry, regional receptor dimensions and skeletal tube angle.');
 
-import {addElbowMuscles,elbowPhysicalPoint} from '../src/core/mesh-elbow';
+import {elbowPhysicalPoint} from '../src/core/mesh-elbow';
 import {elbowRoomAnatomy,volumeRoomAnatomy} from '../src/core/room-anatomy';
 const muscleBytes=await readFile('public/anatomy/radregistry-source/muscles.glb');
 const muscleGltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(muscleBytes.buffer.slice(muscleBytes.byteOffset,muscleBytes.byteOffset+muscleBytes.byteLength) as ArrayBuffer,'');
