@@ -32,3 +32,26 @@
 .reference-position-steps{margin:0;padding:18px;background:#0c2334;border:1px solid #31556e;border-radius:12px}
 .reference-position-steps h4{margin:3px 0 12px;color:#f3f9fc}.reference-position-steps p,.reference-position-steps li{color:#bdd1de;line-height:1.55}.reference-position-steps li{margin:8px 0}
 @media(max-width:850px){.reference-real-grid{grid-template-columns:1fr}.reference-position-steps{padding:15px}}
+
+
+/* Projection atlas workspace: keep image and overlay in the same coordinate space. */
+.reference-region-nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px}
+.reference-region-nav button,.reference-projection-nav button{border:1px solid #34536b;background:#0b1927;color:#dceaf3;border-radius:9px;padding:10px 14px;text-align:left}
+.reference-region-nav button[aria-pressed="true"],.reference-projection-nav button[aria-pressed="true"]{background:#123949;border-color:#79cddd;color:#f4fcff}
+.reference-projection-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin:12px 0 20px}
+.reference-projection-nav button{display:grid;gap:4px;font-weight:700}
+.reference-projection-nav small{font-size:.75rem;font-weight:400;color:#b2c8d7}
+.reference-exam-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#102538;border:1px solid #31546f;border-radius:12px;padding:16px;margin-top:18px}
+.reference-exam-banner h3{margin:0;font-size:1.4rem}.reference-exam-banner p{margin:4px 0}
+.reference-exam-banner button{background:#13566a;border:1px solid #79cddd;color:white}
+.reference-viewer-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;background:#102538;border:1px solid #31546f;border-radius:9px;margin-bottom:12px}
+.reference-viewer-toolbar label{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:.8rem;min-width:0;color:#dceaf3}
+.reference-viewer-toolbar input[type="range"]{width:100px;max-width:100%;min-width:0;accent-color:#79cddd}
+.reference-viewer-toolbar button{font-size:.8rem;padding:8px 10px}
+.reference-viewer-toolbar button[aria-pressed="true"],.reference-anatomy-key button[aria-pressed="true"]{border-color:#ffe17a;color:#ffe17a}
+.reference-viewer-viewport{overflow:auto;max-height:70vh;max-width:100%;background:#000;border:1px solid #527187;border-radius:8px;overscroll-behavior:contain}
+.reference-viewer-viewport .reference-real-image-wrap{display:block;border:0;border-radius:0;margin:0;box-sizing:border-box}
+.reference-viewer-viewport .reference-real-image{display:block;width:100%;height:auto;max-height:none;max-width:none;object-fit:initial}
+.reference-anatomy-key button{text-align:left;max-width:100%}
+.reference-real-grid>*{min-width:0}
+@media(max-width:600px){.reference-region-nav{gap:6px}.reference-region-nav button{padding:8px 10px;font-size:.8rem}.reference-exam-banner button{width:100%}.reference-real-figure{padding:10px}.reference-viewer-toolbar{gap:6px}.reference-library-head label{width:100%}}
