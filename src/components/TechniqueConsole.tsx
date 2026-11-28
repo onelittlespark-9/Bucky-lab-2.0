@@ -4,8 +4,8 @@ import './TechniqueConsole.css';
 export function SimulatorCase({position,onBack,ready}:{position:RadiographicPosition;onBack:()=>void;ready:boolean}){
  return <div className="sim-case" data-testid="sim-case"><div className="sim-case-top"><span>IMAGE PRODUCTION</span><button onClick={onBack}>← Change examination</button></div><h1>Radiography <em>simulator</em></h1><div className="sim-case-detail"><span className="sim-tag">{ready?'READY':'CASE'}</span><strong>{position.region} · {position.projection}</strong><p>Average adult teaching case · {position.beam==='vertical'?'Tabletop':'Upright receptor'}</p><small>{position.patientInstructions[0]||'Position the selected anatomy, centre and collimate before exposure.'}</small></div></div>;
 }
-type Props={position:RadiographicPosition;kvp:number;mas:number;sid:number;grid:boolean;onKvp:(v:number)=>void;onMas:(v:number)=>void;onSid?:(v:number)=>void;onGrid?:(v:boolean)=>void;onExpose:()=>void;ready:boolean;busy?:boolean;exposeLabel?:string;exposed?:boolean;onRepeat?:()=>void};
-export function TechniqueConsole({position,kvp,mas,sid,grid,onKvp,onMas,onSid,onGrid,onExpose,ready,busy,exposeLabel='Expose',exposed=false,onRepeat}:Props){
+type Props={position:RadiographicPosition;kvp:number;mas:number;sid:number;grid:boolean;onKvp:(v:number)=>void;onMas:(v:number)=>void;onSid?:(v:number)=>void;onGrid?:(v:boolean)=>void;onExpose:()=>void;ready:boolean;busy?:boolean;exposeLabel?:string;exposed?:boolean;onRepeat?:()=>void;onAccept?:()=>void};
+export function TechniqueConsole({position,kvp,mas,sid,grid,onKvp,onMas,onSid,onGrid,onExpose,ready,busy,exposeLabel='Expose',exposed=false,onRepeat,onAccept}:Props){
  const [ma,setMa]=useState(200),[accepted,setAccepted]=useState(false);
  const consoleRef=useRef<HTMLElement>(null);
  useEffect(()=>{if(!exposed)setAccepted(false)},[exposed]);
@@ -18,7 +18,7 @@ export function TechniqueConsole({position,kvp,mas,sid,grid,onKvp,onMas,onSid,on
  <small>Educational technique settings only. mA calculates time; motion and calibrated patient dose are not modelled.</small>
  <div className="exposure-dock" data-testid="exposure-dock" aria-label="Exposure controls">
   <div className="exposure-dock-info"><div><b>{kvp} kVp</b><b>{mas} mAs</b><span>{sid} cm · {grid?'Grid':'No grid'}</span></div><button type="button" className="exposure-settings-link" onClick={()=>consoleRef.current?.scrollIntoView({block:'start',behavior:'instant'})}>Technique settings</button></div>
-  {exposed?<><div className="exposure-review-state" role="status">{accepted?'Image accepted for this session':'Exposure complete · review image'}</div><div className="exposure-dock-actions"><button type="button" onClick={()=>{setAccepted(false);onRepeat?.()}}>Repeat / reposition</button><button type="button" className="sim-expose" disabled={accepted} onClick={()=>setAccepted(true)}>{accepted?'Accepted':'Accept image'}</button></div></>:<button type="button" className="sim-expose" data-testid="sim-expose" aria-label={exposeLabel} disabled={!ready||busy} onClick={()=>{setAccepted(false);onExpose()}}>{busy?'Exposing…':ready?'Expose':'Loading anatomy…'}</button>}
+  {exposed?<><div className="exposure-review-state" role="status">{accepted?'Image accepted for this session':'Exposure complete · review image'}</div><div className="exposure-dock-actions"><button type="button" onClick={()=>{setAccepted(false);onRepeat?.()}}>Repeat / reposition</button><button type="button" className="sim-expose" disabled={accepted} onClick={()=>{setAccepted(true);onAccept?.()}}>{accepted?'Accepted':'Accept image'}</button></div></>:<button type="button" className="sim-expose" data-testid="sim-expose" aria-label={exposeLabel} disabled={!ready||busy} onClick={()=>{setAccepted(false);onExpose()}}>{busy?'Exposing…':ready?'Expose':'Loading anatomy…'}</button>}
  </div>
  </section>;
 }

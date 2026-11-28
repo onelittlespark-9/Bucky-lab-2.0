@@ -1,0 +1,15 @@
+import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
+import type {PracticeProgress} from '../core/practice-progress';
+import './PracticeDashboard.css';
+export function PracticeDashboard({progress,onExam,onXray,onTechnique,onLearn,onReset,storageAvailable}:{progress:PracticeProgress;onExam:(id:string)=>void;onXray:()=>void;onTechnique:()=>void;onLearn:()=>void;onReset:()=>void;storageAvailable:boolean}){
+ const recent=RADIOGRAPHIC_POSITIONS.find(p=>p.id===progress.lastProjection);
+ const completed=Object.keys(progress.accepted).length,total=RADIOGRAPHIC_POSITIONS.length,attempts=Object.values(progress.accepted).reduce((a,b)=>a+b,0);
+ return <section className="practice-dashboard" aria-label="Practice dashboard">
+  <p className="eyebrow">BUCKY LAB · UK RADIOGRAPHY</p><h1>Practice dashboard</h1><p className="page-intro">Choose a projection, position the anatomy, expose and review your image.</p>
+  <section className="practice-overview" aria-label="Local practice activity"><div><h2>Your practice</h2><div className="practice-metrics"><div><strong data-testid="accepted-projection-count">{completed}/{total}</strong><span>Distinct projections accepted</span></div><div><strong data-testid="accepted-image-count">{attempts}</strong><span>Images accepted</span></div></div><progress value={completed} max={total} aria-label="Projections accepted"/><small>{storageAvailable?'Saved on this device only.':'Device storage unavailable; this session only.'} Self-accepted practice, not a competency assessment.</small></div>
+  <div className="practice-resume"><span className="panel-kicker">CONTINUE PRACTICE</span><h3>{recent?recent.region+' · '+recent.projection:'Start a new examination'}</h3><p>{recent?'Reopen this projection using its starting settings.':'Select any supported radiographic projection.'}</p><button onClick={()=>recent?onExam(recent.id):onXray()}>{recent?'Resume projection':'Choose a projection'}</button></div></section>
+  <h2>Hands-on practice</h2><div className="practice-tiles"><article><span className="panel-kicker">POSITION &amp; EXPOSE</span><h3>Radiography lab</h3><p>3D positioning, collimation and simulated acquisition.</p><button onClick={onXray}>Enter X-ray room</button></article><article><span className="panel-kicker">IMAGE PRODUCTION</span><h3>Technique simulator</h3><p>Exposure factors, optimisation and clinical references.</p><button onClick={onTechnique}>Open technique simulator</button></article></div>
+  <h2>Learn and review</h2><div className="practice-tiles"><article><span className="panel-kicker">STUDY</span><h3>Learning library</h3><p>Anatomy atlas, positioning, pathology, physics and image review.</p><button onClick={onLearn}>Open learning hub</button></article></div>
+  {attempts>0&&<details className="practice-history"><summary>Accepted projection history</summary><ul>{RADIOGRAPHIC_POSITIONS.filter(p=>progress.accepted[p.id]).map(p=><li key={p.id}><button onClick={()=>onExam(p.id)}>{p.region} · {p.projection}</button><span>{progress.accepted[p.id]} accepted</span></li>)}</ul><button onClick={onReset}>Clear local practice history</button></details>}
+ </section>
+}
