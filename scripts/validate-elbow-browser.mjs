@@ -110,7 +110,7 @@ try{
  await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
  await page.getByRole('button',{name:'← Change examination'}).click();
  await page.locator('.area-card').filter({hasText:'Hand'}).first().click();
- await page.locator('.area-card').filter({hasText:'PA'}).click();
+ await page.locator('.area-card').filter({has:page.getByText('PA',{exact:true})}).click();
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/hand-room.png',fullPage:true});
  await page.getByTestId('sim-expose').click();
