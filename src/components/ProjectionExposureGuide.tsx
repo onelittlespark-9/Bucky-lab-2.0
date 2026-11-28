@@ -49,6 +49,26 @@ export function ProjectionExposureDetails({guide,compact=false}: {guide:Projecti
 }
 
 
+
+const UKHSA_NDRL:Record<string,number>={'abdomen-ap-supine':1.7,'chest-ap':0.092,'chest-lateral-erect':0.34,'chest-pa-erect':0.077,'cspine-ap':0.096,'cspine-lateral':0.11,'hand-pa':0.022,'knee-ap':0.054,'knee-lateral':0.056,'lspine-ap':1.4,'lspine-lateral':2.1,'pelvis-ap':1.6,'shoulder-ap':0.090,'tspine-ap':0.61,'tspine-lateral':0.95};
+const NDRL_URL='https://www.gov.uk/government/publications/diagnostic-radiology-national-diagnostic-reference-levels-ndrls/ndrl';
+function UKDoseLearning({guide}:{guide:ProjectionExposureGuide}){
+ const [kerma,setKerma]=useState(''),[area,setArea]=useState(''),[ei,setEi]=useState(''),[target,setTarget]=useState('');
+ const valid=(s:string)=>s.trim()!==''&&Number.isFinite(Number(s))&&Number(s)>0;
+ const kap=valid(kerma)&&valid(area)?Number(kerma)*Number(area)/1000:null;
+ const di=valid(ei)&&valid(target)?10*Math.log10(Number(ei)/Number(target)):null;
+ const drl=UKHSA_NDRL[guide.id];
+ return <section className="projection-exposure-details" aria-label="UK dose and exposure index learning">
+ <h3>UK dose and exposure index learning</h3>
+ <p>{drl===undefined?'No directly matching adult single-projection national reference level is mapped here. Consult the published table and local DRLs.':<>UKHSA adult single-projection NDRL: <strong>{drl} Gy·cm²</strong> (2025).</>} <a href={NDRL_URL} target="_blank" rel="noreferrer">UKHSA Table 4</a> · Crown copyright, Open Government Licence v3.0.</p>
+ <p>DRLs are optimisation benchmarks for groups, not individual dose limits or exposure targets. Do not derive patient dose from a DRL.</p>
+ <div className="projection-exposure-grid"><article><h4>DAP / KAP calculator</h4><p>Enter measured incident air kerma and field area at the same plane, or hypothetical teaching values.</p>
+ <label>Air kerma (mGy)<input type="number" min="0" step="any" value={kerma} onChange={e=>setKerma(e.target.value)}/></label><label>Field area (cm²)<input type="number" min="0" step="any" value={area} onChange={e=>setArea(e.target.value)}/></label><p aria-live="polite">KAP: {kap===null?'Enter both values':kap.toPrecision(4)+' Gy·cm²'}</p></article>
+ <article><h4>Exposure index and deviation index</h4><p>Enter a measured IEC-style EI and the locally established target EI. This is not an estimate from the teaching radiograph.</p><label>Exposure index<input type="number" min="0" step="any" value={ei} onChange={e=>setEi(e.target.value)}/></label><label>Target exposure index<input type="number" min="0" step="any" value={target} onChange={e=>setTarget(e.target.value)}/></label><p aria-live="polite">DI: {di===null?'Enter both values':di.toFixed(2)}</p></article></div>
+ <p>Learning objectives: justify and optimise exposure, evaluate image quality, document repeat decisions and recognise the limitations of dose indicators. <a href="https://www.hcpc-uk.org/standards/standards-of-proficiency/radiographers/" target="_blank" rel="noreferrer">HCPC standards</a> · <a href="https://www.gov.uk/government/publications/ionising-radiation-medical-exposure-regulations-2017-guidance" target="_blank" rel="noreferrer">IR(ME)R guidance</a>. Northern Ireland has separate regulations.</p>
+ </section>
+}
+
 function TechniquePractice({guide}:{guide:ProjectionExposureGuide}){
  const [kv,setKv]=useState(guide.preset.kVp),[mas,setMas]=useState(guide.preset.mAs),[ma,setMa]=useState(200),[sid,setSid]=useState(guide.preset.sidCm),[grid,setGrid]=useState(guide.preset.grid);
  const [scenario,setScenario]=useState('standard'),[thickness,setThickness]=useState(0),[motion,setMotion]=useState(false),[cast,setCast]=useState(false);
@@ -111,6 +131,7 @@ export function ProjectionExposureGuide({onReference,onPractise}:{onReference:(i
    <h3>{guide.title}</h3>
    <TechniquePractice key={guide.id} guide={guide}/>
    <ProjectionExposureDetails key={guide.id} guide={guide}/>
+   <UKDoseLearning key={'dose-'+guide.id} guide={guide}/>
    <div className="projection-exposure-example"><h3>Projection-specific radiograph</h3><ProjectionExample key={guide.id} guide={guide}/></div>
    <div className="projection-exposure-actions">
     <button type="button" onClick={()=>onReference(guide.id)}>View positioning reference for this projection</button>
