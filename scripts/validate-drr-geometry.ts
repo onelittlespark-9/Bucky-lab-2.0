@@ -196,7 +196,7 @@ import {MESH_REGIONS,meshRegion,meshSlug} from '../src/core/mesh-regions';
 import {decodeRegionalMesh,poseRegionalMesh} from '../src/core/regional-mesh';
 for(const region of MESH_REGIONS){
  const bytes=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin');
- const model=decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer);
+ const model={...decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer),registration:JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8'))};
  for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region===region)){
   const pose=poseRegionalMesh(model,region,p.projection,0,0,0),[w,h]=regionalDetectorCm(p).map(v=>v*10);
   const setting:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:p.exposure.kVp,mAs:p.exposure.mAs,tubeAngleDeg:p.tubeAngleDeg,field:{x:0,y:0,width:w,height:h}};
@@ -228,6 +228,7 @@ for(const region of MESH_REGIONS){
  const m=decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer);
  const meta=JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8')) as RegionalRegistration;
  if(m.structures<=m.boneCount||meta.muscles.length!==m.structures-m.boneCount)throw Error('Missing regional muscle material '+region);
+ m.registration=meta;
  const p=RADIOGRAPHIC_POSITIONS.find(p=>p.region===region)!,pose=poseRegionalMesh(m,region,p.projection,0,0,0),bones=regionalDisplayMesh(pose,false);
  if(bones.positions.length>=pose.positions.length)throw Error('Bone-only display did not isolate material');
  const [w,h]=regionalDetectorCm(p).map(v=>v*10),options:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,field:{x:0,y:0,width:w,height:h}};
@@ -240,5 +241,25 @@ for(const region of MESH_REGIONS){
 
 const atlasRequired=['Shoulder','Humerus','Hip','Femur','Pelvis','Cervical spine','Thoracic spine','Lumbar spine'];
 for(const region of atlasRequired)if(!MESH_REGIONS.includes(region as (typeof MESH_REGIONS)[number]))throw Error('Atlas routing missing '+region);
-if(RADIOGRAPHIC_POSITIONS.some(p=>!meshRegion(p.region)&&!['Chest','Abdomen','Elbow'].includes(p.region)))throw Error('Unexpected CT-dependent skeletal examination');
-console.log('Validated atlas-first skeletal examination coverage; chest and abdomen retain registered organ-bearing source until atlas organs are verified.');
+if(RADIOGRAPHIC_POSITIONS.some(p=>!meshRegion(p.region)&&p.region!=='Elbow'))throw Error('Unexpected CT-dependent skeletal examination');
+console.log('Validated atlas-based routing for every radiography region; CT remains independent.');
+
+import {atlasTorsoDisplay} from '../src/core/regional-mesh';
+for(const region of ['Chest','Abdomen'] as const){
+ const b=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8')) as RegionalRegistration;
+ const m={...decodeRegionalMesh(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer),registration};
+ if(!registration.materials?.includes('envelope')||region==='Chest'&&registration.materials.filter(t=>t==='lung').length!==2)throw Error('Torso tissue registration incomplete');
+ const posed=poseRegionalMesh(m,region,region==='Chest'?'PA erect':'AP supine',0,0,0),skin=atlasTorsoDisplay(posed,registration,false,.35);
+ if(!skin.skin.positions.length||!skin.positions.length||!posed.materialWeights?.length)throw Error('Missing shared skin/organ geometry');
+ const e=renderRoomSurface(skin,surfaceGeometry,1.65,80);
+ if(e.visible<100)throw Error('Blank atlas torso view');
+ const cfg:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:100,mAs:3,sidCm:180,field:{x:0,y:0,width:350,height:430}};
+ const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
+ const full=projectElbow(dummy,cfg,posed,{width:350,height:430}),noEnvelope=projectElbow(dummy,cfg,{...posed,materialWeights:posed.materialWeights.map((v,i)=>registration.materials![i]==='envelope'?0:v)},{width:350,height:430});
+ if(full.radiograph.every((v,i)=>v===noEnvelope.radiograph[i]))throw Error('Skin envelope must contribute to exposure');
+ if(region==='Chest'){
+  const noLungs=projectElbow(dummy,cfg,{...posed,materialWeights:posed.materialWeights.map((v,i)=>registration.materials![i]==='lung'?0:v)},{width:350,height:430});
+  if(full.radiograph.every((v,i)=>v===noLungs.radiograph[i]))throw Error('Lung meshes must alter chest attenuation');
+ }
+ console.log('Validated atlas torso: '+region+' shared skin, organ and bone geometry and tissue contribution.');
+}
