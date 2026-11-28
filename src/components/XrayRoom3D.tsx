@@ -6,6 +6,7 @@ import type {RoomAnatomy} from '../core/room-anatomy';
 
 export function XrayRoom3D({geometry:g,anatomy,light,tube}:{geometry:RoomGeometry;anatomy:RoomAnatomy|null;light:boolean;tube:boolean}){
  const host=useRef<HTMLDivElement>(null);
+ const resetPending=useRef(false);
  const cameraState=useRef<{position:THREE.Vector3;target:THREE.Vector3}|null>(null);
  const [failure,setFailure]=useState(false),[reset,setReset]=useState(0);
  useEffect(()=>{
@@ -39,7 +40,7 @@ export function XrayRoom3D({geometry:g,anatomy,light,tube}:{geometry:RoomGeometr
    box(rig,0,source.y+.28,sid+.34,.12,.56,.08,dark);
   }
   if(anatomy&&anatomy.positions.length){
-   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(anatomy.positions,3));geo.setAttribute('color',new THREE.BufferAttribute(anatomy.colours,3));geo.scale(m,m,m);
+   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(anatomy.positions.slice(),3));geo.setAttribute('color',new THREE.BufferAttribute(anatomy.colours,3));geo.scale(m,m,m);
    if(anatomy.kind==='triangles'){geo.computeVertexNormals();rig.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85})));}
    else rig.add(new THREE.Points(geo,new THREE.PointsMaterial({vertexColors:true,size:.007,sizeAttenuation:true})));
   }
@@ -58,7 +59,7 @@ export function XrayRoom3D({geometry:g,anatomy,light,tube}:{geometry:RoomGeometr
   const draw=()=>{renderer.render(scene,camera);renderer.domElement.dataset.rendered='true';};
   const resize=()=>{const width=Math.max(1,el.clientWidth),height=Math.max(1,el.clientHeight);renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();draw();};
   const observer=new ResizeObserver(resize);observer.observe(el);controls.addEventListener('change',draw);controls.update();resize();
-  return()=>{cameraState.current={position:camera.position.clone(),target:controls.target.clone()};observer.disconnect();controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh||obj instanceof THREE.Points||obj instanceof THREE.LineSegments||obj instanceof THREE.GridHelper){obj.geometry.dispose();const mats=Array.isArray(obj.material)?obj.material:[obj.material];for(const mat of mats)mat.dispose();}});renderer.dispose();renderer.domElement.remove();};
+  return()=>{if(resetPending.current){cameraState.current=null;resetPending.current=false;}else cameraState.current={position:camera.position.clone(),target:controls.target.clone()};observer.disconnect();controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh||obj instanceof THREE.Points||obj instanceof THREE.LineSegments||obj instanceof THREE.GridHelper){obj.geometry.dispose();const mats=Array.isArray(obj.material)?obj.material:[obj.material];for(const mat of mats)mat.dispose();}});renderer.dispose();renderer.domElement.remove();};
  },[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,reset]);
- return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{height:280,width:'100%',touchAction:'none'}}/>{failure?<p role="status">3D rendering is unavailable on this device. Use the tube’s-eye or equipment view.</p>:<div className="room-equipment-caption"><span>Drag to orbit · pinch or scroll to zoom</span><button type="button" onClick={()=>{cameraState.current=null;setReset(v=>v+1)}}>Reset camera</button></div>}</div>;
+ return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{height:280,width:'100%',touchAction:'none'}}/>{failure?<p role="status">3D rendering is unavailable on this device. Use the tube’s-eye or equipment view.</p>:<div className="room-equipment-caption"><span>Drag to orbit · pinch or scroll to zoom</span><button type="button" onClick={()=>{resetPending.current=true;setReset(v=>v+1)}}>Reset camera</button></div>}</div>;
 }
