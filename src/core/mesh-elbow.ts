@@ -107,13 +107,14 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   const mu=.038*Math.pow(60/settings.kVp,1.3),signal=1-Math.exp(-Math.max(0,mm)*mu);
   if(inside){fieldMask[i]=1;lineIntegral[i]=Math.max(0,mm)*mu; }
   if(inside&&spectrum&&skinLayer>=0){
-   const skin=chords[skinLayer],envelope=skin?Math.max(0,skin.exit[i]-skin.entry[i]):0;
+   const enabled=(l:number)=>posed.materialWeights?.[l]!==0;
+   const skin=chords[skinLayer],envelope=skin&&enabled(skinLayer)?Math.max(0,skin.exit[i]-skin.entry[i]):0;
    let lung=0;
-   for(const l of lungChordLayers){const c=chords[l];if(!c||!skin)continue;
+   for(const l of lungChordLayers){const c=chords[l];if(!c||!skin||!enabled(l))continue;
     const lo=Math.max(c.entry[i],skin.entry[i]),hi=Math.min(c.exit[i],skin.exit[i]);
     if(hi>lo)lung+=hi-lo-(heartChord?chordOverlap(lo,hi,heartChord.entry[i],heartChord.exit[i]):0);
    }
-   const length=(l:number)=>Math.abs(layers[l][i]);
+   const length=(l:number)=>enabled(l)?Math.abs(layers[l][i]):0;
    let bone=0;for(let l=0;l<boneCount;l++)bone+=length(l);
    const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0),airway=airwayLayers.reduce((sum,l)=>sum+length(l),0);
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);

@@ -274,7 +274,7 @@ if(chordOverlap(10,90,40,70)!==30||chordOverlap(10,20,30,40)!==0||chordOverlap(I
  const cfg:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:120,mAs:3,sidCm:180,field:{x:0,y:0,width:350,height:430}};
  const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]},detector={width:350,height:430};
  const full=projectElbow(dummy,cfg,pose,detector);
- const isolated=(keys:string[])=>projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:names.map(n=>keys.includes(n)?1:0)},detector).lineIntegral;
+ const isolated=(keys:string[])=>projectElbow(dummy,cfg,{...pose,chestLayerNames:undefined,chestProcessing:false,materialWeights:names.map(n=>keys.includes(n)?1:0)},detector).lineIntegral;
  const lung=isolated(['lung_l','lung_r']),heart=isolated(['heart']),vessel=isolated(['pulmonary_vessels']),envelope=isolated(['skin']);
  const additive=projectElbow(dummy,cfg,{...pose,heartChordLayer:undefined},detector);
  let correctedOverlap=0;
@@ -288,7 +288,7 @@ if(chordOverlap(10,90,40,70)!==30||chordOverlap(10,20,30,40)!==0||chordOverlap(I
  const {mkdir,writeFile}=await import('node:fs/promises');await mkdir('browser-artifacts',{recursive:true});
  const pgm=(a:Uint8ClampedArray)=>Buffer.concat([Buffer.from('P5\n350 430\n255\n'),Buffer.from(a.filter((_,i)=>i%4===0))]);
  await writeFile('browser-artifacts/chest-processed-pa.pgm',pgm(full.radiograph));
- const baseline=projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:registration.materials!.map(m=>m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025)},detector);
+ const baseline=projectElbow(dummy,cfg,{...pose,chestLayerNames:undefined,chestProcessing:false,materialWeights:registration.materials!.map(m=>m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025)},detector);
  await writeFile('browser-artifacts/chest-legacy-response-new-geometry.pgm',pgm(baseline.radiograph));
  const noVessels=projectElbow(dummy,cfg,{...pose,materialWeights:pose.materialWeights!.map((v,i)=>names[i]==='pulmonary_vessels'?0:v)},detector);
  let lungSum=0,lungN=0,heartSum=0,heartN=0,vesselSum=0,vesselN=0,clipped=0,bodyN=0,leftLungN=0,rightLungN=0,positiveVessels=0;
