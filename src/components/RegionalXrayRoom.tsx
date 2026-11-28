@@ -40,10 +40,10 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
    </svg>
    <div className="room-equipment-caption"><span>{vertical?'Overhead tube → table receptor':'Horizontal tube → wall receptor'}</span><span>{g.parallel?'Parallel-beam pilot':'Divergent beam'} · schematic</span></div>
   </div>}
-  <div className="room-eye-label"><span>TUBE’S-EYE · {region.toUpperCase()}</span><span>{g.detectorWidthMm/10} × {g.detectorHeightMm/10} cm IR</span></div>
-  <div className="room-regional-viewport">{children(light)}</div>
+  <div className="room-eye-label"><span>TUBE’S-EYE · {region.toUpperCase()} · {projection.toUpperCase()}</span><span>{g.detectorWidthMm/10} × {g.detectorHeightMm/10} cm IR</span></div>
+  <div className="room-regional-viewport" data-testid="tube-eye-viewport">{children(light)}</div>
   <div className="room-readouts"><span>SID <b>{g.sidMm/10} cm{g.parallel?' ref.':''}</b></span><span>CR <b>{g.tubeAngleDeg}°</b></span><span>Field <b>{Math.round(beam.fieldWidthMm/10*10)/10} × {Math.round(beam.fieldHeightMm/10*10)/10} cm</b></span></div>
   <div className="room-geometry-controls"><label>Tube angle (°)<input aria-label="Room tube angle" type="range" min="-30" max="30" step="1" value={g.tubeAngleDeg} onChange={e=>onAngle(+e.target.value)}/></label>{onSid&&<label>Source-to-image distance (cm)<input aria-label="Room SID" type="range" min="70" max="200" step="5" value={g.sidMm/10} onChange={e=>onSid(+e.target.value)}/></label>}</div>
-  <small>3D anatomy is source-derived; the equipment elevation is a schematic. The light field is registered to the detector-plane anatomy; turning the light off does not alter exposure collimation.</small>
+  <small>Room and tube’s-eye use the selected acquisition anatomy. Use Focus anatomy for close positioning. The equipment elevation is a schematic. The light field is registered to the detector-plane anatomy; turning the light off does not alter exposure collimation.</small>
  </section>;
 }
