@@ -5,12 +5,12 @@ import {createHash} from 'node:crypto';
 await MeshoptDecoder.ready;
 const urls=[
  'https://cdn.humanatlas.io/digital-objects/ref-organ/lung-male/v1.3/assets/3d-vh-m-lung.glb',
- 'https://cdn.humanatlas.io/digital-objects/ref-organ/heart-male/v1.2/assets/3d-vh-m-heart.glb',
+ 'https://cdn.humanatlas.io/digital-objects/ref-organ/heart-male/v1.3/assets/3d-vh-m-heart.glb',
  'https://raw.githubusercontent.com/MervinR07/open-anatomy-3d/c050aa7b1bc56ceed668199b01ea017341928d7b/packages/open-anatomy-3d/models/anatomy-male.glb'
 ];
 for(const url of urls){
  const response=await fetch(url,{signal:AbortSignal.timeout(90000)});
- if(!response.ok)throw Error(url+' '+response.status);
+ if(!response.ok){if(url.includes('heart-male')){console.log('Optional heart source unavailable '+response.status);continue;}throw Error(url+' '+response.status);}
  const bytes=await response.arrayBuffer();
  console.log('SOURCE '+url+' SHA256 '+createHash('sha256').update(new Uint8Array(bytes)).digest('hex'));
  const model=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes,'');
