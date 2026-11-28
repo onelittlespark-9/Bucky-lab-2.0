@@ -18,7 +18,18 @@ const foot=(id:string)=>left(id)&&(/toe|metatarsal/.test(id)||/^ta2-(1448|1468|1
 const arm=(id:string)=>['ta2-1210.l','ta2-1230.l'].includes(id);
 const leg=(id:string)=>['ta2-1397.l','ta2-1427.l'].includes(id);
 const knee=(id:string)=>leg(id)||['ta2-1360.l','ta2-1390.l'].includes(id);
+const shoulderBones=new Set(['ta2-1143.l','ta2-1168.l','ta2-1180.l','ta2-1107.l','ta2-1111.l']);
+const hipBones=new Set(['ta2-1307.l','ta2-1307.r','ta2-1071.m','ta2-1360.l','ta2-1360.r']);
+const axial=(v:NodeInfo,min:number,max:number)=>Math.abs(v.c[0])<.025&&v.c[1]>=min&&v.c[1]<=max&&v.c[2]<.02;
 const config:Record<MeshRegion,{pick:(id:string,v:NodeInfo)=>boolean;centre:number[];axis:'long'|'foot'|'head';minY?:number;maxY?:number}>={
+ 'Shoulder':{pick:id=>shoulderBones.has(id),centre:[.15,1.41,-.035],axis:'long'},
+ 'Humerus':{pick:id=>shoulderBones.has(id)||arm(id),centre:[.198,1.25,-.033],axis:'long'},
+ 'Hip':{pick:id=>hipBones.has(id),centre:[.09,.905,-.025],axis:'long'},
+ 'Femur':{pick:id=>id==='ta2-1360.l'||id==='ta2-1390.l'||id==='ta2-1397.l'||id==='ta2-1307.l',centre:[.09,.665,-.027],axis:'long'},
+ 'Pelvis':{pick:(id,v)=>hipBones.has(id)||axial(v,.92,1.08),centre:[0,.93,-.015],axis:'long'},
+ 'Cervical spine':{pick:(id,v)=>axial(v,1.445,1.55)||id==='ta2-1063.m',centre:[0,1.49,-.022],axis:'head'},
+ 'Thoracic spine':{pick:(id,v)=>axial(v,1.14,1.444)||(/rib/.test(id)&&v.c[1]>1.15),centre:[0,1.29,-.048],axis:'long'},
+ 'Lumbar spine':{pick:(id,v)=>axial(v,.96,1.14)||id==='ta2-1071.m',centre:[0,1.055,-.025],axis:'long'},
  'Forearm':{pick:id=>arm(id)||hand(id)||id==='ta2-1180.l',centre:[.245,.975,-.018],axis:'long',minY:.78,maxY:1.14},
  'Wrist':{pick:id=>arm(id)||hand(id),centre:[.26,.852,.019],axis:'long',minY:.76,maxY:.98},
  'Hand':{pick:id=>arm(id)||hand(id),centre:[.272,.79,.035],axis:'long',minY:.68,maxY:.92},
@@ -43,7 +54,13 @@ await mkdir('public/anatomy/regional',{recursive:true});
 for(const region of MESH_REGIONS){
  const c=config[region],names=Object.entries(index.nodes).filter(([id,v])=>v.layer==='bones'&&c.pick(id,v)).map(([id])=>id);
  const boneCount=names.length;
- const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Facial bones')return y>1.49&&lower>1.45&&Y<1.75;if(!left(id))return false;if(['Hand','Wrist','Forearm'].includes(region))return x>.18&&y<1.13&&y>.69&&lower<(region==='Forearm'?1.12:region==='Wrist'?.91:.86)&&Y>(region==='Hand'?.70:region==='Wrist'?.78:.83);return x<.18&&y<.85&&lower<(region==='Knee'?.48:region==='Tibia/fibula'?.49:region==='Ankle'?.13:.09)&&Y>(region==='Knee'?.40:region==='Tibia/fibula'?.08:.01);}).map(([id])=>id);
+ const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Shoulder'||region==='Humerus')return left(id)&&x>.08&&y>1.05&&y<1.5&&lower<1.44;
+ if(region==='Hip'||region==='Femur')return left(id)&&x<.19&&y>.42&&y<1.08&&lower<.95&&Y>.60;
+ if(region==='Pelvis')return Math.abs(x)<.17&&y>.76&&y<1.12&&lower<1.02&&Y>.88;
+ if(region==='Cervical spine')return Math.abs(x)<.10&&y>1.39&&y<1.57&&lower<1.55&&Y>1.45;
+ if(region==='Thoracic spine')return Math.abs(x)<.13&&y>1.12&&y<1.46&&lower<1.42&&Y>1.18;
+ if(region==='Lumbar spine')return Math.abs(x)<.12&&y>.92&&y<1.22&&lower<1.15&&Y>.97;
+ if(region==='Facial bones')return y>1.49&&lower>1.45&&Y<1.75;if(!left(id))return false;if(['Hand','Wrist','Forearm'].includes(region))return x>.18&&y<1.13&&y>.69&&lower<(region==='Forearm'?1.12:region==='Wrist'?.91:.86)&&Y>(region==='Hand'?.70:region==='Wrist'?.78:.83);return x<.18&&y<.85&&lower<(region==='Knee'?.48:region==='Tibia/fibula'?.49:region==='Ankle'?.13:.09)&&Y>(region==='Knee'?.40:region==='Tibia/fibula'?.08:.01);}).map(([id])=>id);
  names.push(...muscles);
  const positions:number[]=[],layers:number[]=[];
  // Keep complete source triangles; clip only the positioning/attenuation field at runtime, never amputate individual triangles.
@@ -58,7 +75,7 @@ for(const region of MESH_REGIONS){
    }
   });
  }
- if(names.length<2||!layers.length)throw Error('Empty regional geometry '+region);
+ if(boneCount<2||!muscles.length||!layers.length)throw Error('Empty regional geometry '+region);
  const buffer=new ArrayBuffer(16+layers.length*40),v=new DataView(buffer);v.setUint32(0,0x32474d52,true);v.setUint32(4,layers.length,true);v.setUint32(8,names.length,true);v.setUint32(12,boneCount,true);
  for(let i=0;i<layers.length;i++){const o=16+i*40;v.setUint32(o,layers[i],true);for(let j=0;j<9;j++)v.setFloat32(o+4+j*4,positions[i*9+j],true);}
  if(buffer.byteLength>25*1024*1024)throw Error('Regional mesh exceeds asset limit');
