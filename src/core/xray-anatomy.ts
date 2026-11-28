@@ -4,7 +4,7 @@ import{limbRegion}from'./limb-regions';
 export type XrayAnatomyRegion='chest'|'abdomen'|'pelvis'|'cervical-spine'|'thoracic-spine'|'lumbar-spine'|LimbRegion;
 export type ModelKind='source-volume'|'segmentation-derived'|'articulated-3d';
 export interface XrayAnatomyModel{id:string;sex:PatientSex;region:XrayAnatomyRegion;side?:PatientSide;manifestUrl:string;modelUrl?:string;kind:ModelKind;structures:string[];poseRequired:boolean;availability:'ready'|'build-required'}
-const regional=(region:XrayAnatomyRegion,side?:PatientSide):XrayAnatomyModel=>{const path=side?`${region}-${side}`:region;return{id:xrayModelId('male',region,side),sex:'male',region,side,manifestUrl:`/cases/regional/male/${path}/manifest.json`,kind:'segmentation-derived',structures:[],poseRequired:true,availability:'ready'}};
+const regional=(region:XrayAnatomyRegion,side?:PatientSide):XrayAnatomyModel=>{const path=region==='chest'?'chest-context':side?`${region}-${side}`:region;return{id:xrayModelId('male',region,side),sex:'male',region,side,manifestUrl:`/cases/regional/male/${path}/manifest.json`,kind:'segmentation-derived',structures:[],poseRequired:true,availability:'ready'}};
 // This list mirrors successfully published regional HU assets. Never add a ready entry until its
 // manifest/volume exists: radiography must fail closed rather than substitute the whole-body patient.
 export const XRAY_ANATOMY_MODELS:XrayAnatomyModel[]=[regional('chest'),regional('abdomen'),regional('pelvis'),regional('cervical-spine'),regional('thoracic-spine'),regional('lumbar-spine'),regional('shoulder','left'),regional('shoulder','right'),regional('humerus','left'),regional('humerus','right'),regional('hip','left'),regional('hip','right'),regional('femur','left'),regional('femur','right')];
