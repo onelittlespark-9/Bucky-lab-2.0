@@ -206,3 +206,13 @@ for(const region of MESH_REGIONS){
  }
  console.log('Validated source-derived regional skeletal projection coverage: '+region);
 }
+
+import {receptorPoint,renderRoomSurface} from '../src/core/room-surface-projection';
+const surfaceGeometry={sidMm:1800,sourceDistanceMm:1660,detectorWidthMm:350,detectorHeightMm:430,tubeAngleDeg:0,beam:'horizontal' as const,field:{x:0,y:0,width:100,height:100}};
+const p0=receptorPoint([20,30,0],surfaceGeometry);
+if(p0[0]!==20||p0[1]!==30)throw Error('Receptor points must map identically to the focal view');
+const p1=receptorPoint([20,30,140],surfaceGeometry);
+if(Math.abs(p1[0]-20*1800/1660)>1e-6||Math.abs(p1[1]-30*1800/1660)>1e-6)throw Error('Surface perspective must match acquisition magnification');
+const previewMesh=renderRoomSurface(ctSurface,surfaceGeometry,1.65,80);
+if(previewMesh.visible<100||!previewMesh.data.some((v,i)=>i%4===3&&v===255))throw Error('Reconstructed surface must project nonblank through the same focal geometry');
+console.log('Validated reconstructed surface and focal-spot receptor projection.');
