@@ -1,11 +1,9 @@
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
 import {meshRegion} from '../core/mesh-regions';
-import {canExposeExamination} from '../core/xray-volume';
-import type {PatientSex} from '../core/patients';
 
-export function ExamSelection({sex, patient, onSelect}: {
-  sex: PatientSex; patient: ReactNode; onSelect: (id: string) => void;
+export function ExamSelection({onSelect}: {
+  onSelect: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<string | null>(null);
@@ -18,14 +16,15 @@ export function ExamSelection({sex, patient, onSelect}: {
     <p className="eyebrow">RADIOGRAPHY LAB</p>
     <h1 ref={title} id="exam-title" tabIndex={-1}>{region ? `${region} projections` : 'Choose an examination'}</h1>
     <p className="page-intro">Select an anatomical area and projection to open the X-ray workspace.</p>
-    <div className="exam-filters">{patient}{!region && <label>Search examinations
+    <p className="availability-note">Reference adult anatomical teaching models. Patient-specific and sex-specific variants are not currently selectable.</p>
+    <div className="exam-filters">{!region && <label>Search examinations
       <input type="search" value={query} placeholder="For example, chest or elbow" onChange={e => setQuery(e.target.value)}/>
     </label>}</div>
     {region ? <>
       <button onClick={() => setRegion(null)}>← All examinations</button>
       {region==='Elbow'&&<p className="availability-note">Articulated left musculoskeletal teaching model (not patient-specific soft tissue).</p>}
       {meshRegion(region)&&<p className="availability-note">Atlas-derived regional anatomy, shared with the simulated exposure. Reference adult male model; joint controls where registered.</p>}
-      {region!=='Elbow'&&!meshRegion(region)&&!canExposeExamination(sex, region) && <p className="availability-note">Positioning practice is available. Exposure is unavailable for this patient and anatomical area.</p>}
+      {region!=='Elbow'&&!meshRegion(region) && <p className="availability-note">Registered radiographic anatomy is unavailable. Exposure is disabled for this anatomical area.</p>}
       <div className="area-grid">{RADIOGRAPHIC_POSITIONS.filter(p => p.region === region).map(p =>
         <button className="area-card" key={p.id} onClick={() => onSelect(p.id)}>
           <span className="panel-kicker">{p.region}</span><strong>{p.projection}</strong>

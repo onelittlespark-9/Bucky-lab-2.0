@@ -9,7 +9,10 @@ try{
   const errors=[], anatomyRequests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(/\/cases\/|\.glb|\/references\//.test(r.url()))anatomyRequests.push(r.url())});
+  const volumeRequests=[];page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/cases/'))volumeRequests.push(r.url())});
   await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
+  assert.equal(await page.getByRole('button',{name:'CT',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Enter CT',exact:true}).count(),0);
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
   assert.equal(await hub.locator('.area-card').count(),8);
@@ -247,10 +250,13 @@ try{
   await page.getByRole('button',{name:'Change examination'}).click();
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.getByTestId('sim-case').count(),0);
-  await page.getByRole('button',{name:'CT',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'CT',exact:true}).count(),0,'Retired CT navigation must not appear');
+  assert.equal(await page.getByRole('button',{name:/Enter CT|Open CT lab|Practise CT review/}).count(),0);
+  await page.getByRole('button',{name:'Learning',exact:true}).click();
   await page.getByRole('button',{name:'Radiography',exact:true}).click();
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.deepEqual(volumeRequests,[],'Active app must not request archived CT or fallback volumes');
   assert.deepEqual(errors,[]);
   console.log(`Learning areas, pathology images/reveal/enlargement/error recovery, projection-specific positioning schematics and exam navigation passed (${viewport.width}px).`);
   await page.close();

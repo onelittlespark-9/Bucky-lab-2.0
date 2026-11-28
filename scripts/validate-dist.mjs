@@ -2,14 +2,15 @@ import {readdir,readFile,stat,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 // Only the packed regional mesh is needed by the deployed app. Preserve upstream attribution.
-for(const f of ['bones.glb','muscles.glb'])await rm('dist/anatomy/radregistry-source/'+f,{force:true});
+for(const f of ['bones.glb','muscles.glb','ligaments.glb'])await rm('dist/anatomy/radregistry-source/'+f,{force:true});
 const pack=await readFile('dist/anatomy/regional/elbow-left.bin');
 if(pack.readUInt32LE(0)!==0x314c4542||pack.length!==32+pack.readUInt32LE(4)*40)throw Error('Missing or corrupt deployed elbow anatomy');
-const manifest=JSON.parse(await readFile('dist/cases/regional/male/chest/manifest.json','utf8'));
-if(!(await stat('dist'+manifest.volumeUrl)).size)throw Error('Missing deployed chest attenuation');
+// Source CT data remains in the repository for offline development; it is not a production asset.
+await rm('dist/cases',{recursive:true,force:true});
+if(await stat('dist/cases').then(()=>true,()=>false))throw Error('Archived CT volumes remain in production bundle');
 let revision=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||process.env.GITHUB_SHA;
 if(!revision){try{revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}catch{revision='local-build'}}
-await writeFile('dist/release.json',JSON.stringify({revision,anatomy:'atlas-torso-v1',elbowBytes:pack.length,builtAt:new Date().toISOString()}));
+await writeFile('dist/release.json',JSON.stringify({revision,anatomy:'registered-regional-mesh',ctSimulator:false,elbowBytes:pack.length,builtAt:new Date().toISOString()}));
 for(const name of ['forearm','wrist','hand','knee','tibia-fibula','ankle','foot','facial-bones','shoulder','humerus','hip','femur','pelvis','cervical-spine','thoracic-spine','lumbar-spine','chest','abdomen']){const b=await readFile('dist/anatomy/regional/'+name+'.bin');if(b.readUInt32LE(0)!==0x32474d52||b.length!==16+b.readUInt32LE(4)*40)throw Error('Missing regional mesh '+name);}
 let count=0;async function scan(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await scan(p);else{const s=await stat(p);if(s.size>25*1024*1024)throw Error('Workers static asset exceeds 25 MiB: '+p+' ('+s.size+' bytes)');count++;}}}
 await scan('dist');console.log('Validated deployment bundle: '+count+' files; release '+revision);

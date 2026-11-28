@@ -48,8 +48,8 @@ function VisualExamples({items}: {items: LearningVisual[]}) {
   </section>;
 }
 
-export function LearningHub({pathology, onXray, onCt, onPractiseProjection}: {
-  pathology: ReactNode; onXray: () => void; onCt: () => void; onPractiseProjection:(id:string)=>void;
+export function LearningHub({pathology, onXray, onPractiseProjection}: {
+  pathology: ReactNode; onXray: () => void; onPractiseProjection:(id:string)=>void;
 }) {
   const [area, setArea] = useState<string | null>(null);
   const [referenceProjection,setReferenceProjection]=useState('chest-pa-erect');
@@ -72,12 +72,12 @@ export function LearningHub({pathology, onXray, onCt, onPractiseProjection}: {
       <ul>{module.points.map(point => <li key={point}>{point}</li>)}</ul>
     </article>}
     {area === 'anatomy' && <article className="learning-detail"><h2>Anatomy labelling</h2>
-      <p>Open an acquired X-ray or CT image, then activate Learning overlay to review the available labels.</p>
-      <div className="learning-actions"><button onClick={onXray}>Choose an X-ray examination</button><button onClick={onCt}>Open CT lab</button></div>
+      <p>Review the published radiographic anatomy and labels above, then practise the corresponding projection in the radiography workspace.</p>
+      <div className="learning-actions"><button onClick={onXray}>Choose an X-ray examination</button></div>
     </article>}
     {area === 'pathology' && <>{pathology}<details className="pathology-search-reminder"><summary>Systematic search reminder</summary>
       <ul><li>Inspect the complete image before focusing on the suspected abnormality.</li><li>Describe location, morphology and effect on adjacent structures.</li><li>Reveal the findings after forming an initial interpretation.</li></ul>
-    </details><div className="learning-actions"><button onClick={onCt}>Practise CT review</button></div></>}
+    </details></>}
     {area === 'exposure' && <ProjectionExposureGuide onReference={id=>{setReferenceProjection(id);setArea('reference')}} onPractise={onPractiseProjection}/>}
     {area === 'reference' && <ExposureReferenceLibrary key={referenceProjection} initialId={referenceProjection}/>}
     {(area === 'positioning' || area === 'exposure' || area === 'room') && <div className="learning-actions">
