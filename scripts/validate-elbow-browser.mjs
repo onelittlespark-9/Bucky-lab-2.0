@@ -111,6 +111,11 @@ try{
  const chestExposure=await page.getByLabel('Regional skeletal radiograph').evaluate(c=>c.toDataURL());
  await page.getByLabel('Skin opacity').fill('0');
  if(chestExposure!==await page.getByLabel('Regional skeletal radiograph').evaluate(c=>c.toDataURL()))throw Error('Skin visibility changed exposure');
+ await page.getByLabel('Chest brightness').fill('20');
+ await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Regional skeletal radiograph"]').toDataURL()!==s,chestExposure);
+ await page.getByRole('button',{name:'Reset chest processing'}).click();
+ await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Regional skeletal radiograph"]').toDataURL()===s,chestExposure);
+ await page.getByLabel('Regional skeletal radiograph').screenshot({path:'browser-artifacts/chest-processed-radiograph.png'});
  await page.getByRole('button',{name:'← Change examination'}).click();
  await page.locator('.area-card').filter({hasText:'Abdomen'}).first().click();
  await page.locator('.area-card').filter({hasText:'AP supine'}).click();

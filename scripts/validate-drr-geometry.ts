@@ -263,3 +263,38 @@ for(const region of ['Chest','Abdomen'] as const){
  }
  console.log('Validated atlas torso: '+region+' shared skin, organ and bone geometry and tissue contribution.');
 }
+
+import {processChestImage} from '../src/core/chest-image';
+{
+ const bytes=await readFile('public/anatomy/regional/chest.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/chest.json','utf8')) as RegionalRegistration;
+ const m={...decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer),registration};
+ const pose=poseRegionalMesh(m,'Chest','PA erect',0,0,0),names=[...registration.bones,...registration.muscles];
+ const cfg:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:120,mAs:3,sidCm:180,field:{x:0,y:0,width:350,height:430}};
+ const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]},detector={width:350,height:430};
+ const full=projectElbow(dummy,cfg,pose,detector);
+ const isolated=(keys:string[])=>projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:names.map(n=>keys.includes(n)?1:0)},detector).lineIntegral;
+ const lung=isolated(['lung_l','lung_r']),heart=isolated(['heart']),vessel=isolated(['pulmonary_vessels']),envelope=isolated(['skin']);
+ const {mkdir,writeFile}=await import('node:fs/promises');await mkdir('browser-artifacts',{recursive:true});
+ const pgm=(a:Uint8ClampedArray)=>Buffer.concat([Buffer.from('P5\n350 430\n255\n'),Buffer.from(a.filter((_,i)=>i%4===0))]);
+ await writeFile('browser-artifacts/chest-processed-pa.pgm',pgm(full.radiograph));
+ const baseline=projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:registration.materials!.map(m=>m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025)},detector);
+ await writeFile('browser-artifacts/chest-previous-pa.pgm',pgm(baseline.radiograph));
+ const noVessels=projectElbow(dummy,cfg,{...pose,materialWeights:pose.materialWeights!.map((v,i)=>names[i]==='pulmonary_vessels'?0:v)},detector);
+ let lungSum=0,lungN=0,heartSum=0,heartN=0,vesselSum=0,vesselN=0,clipped=0,bodyN=0;
+ for(let i=0;i<lung.length;i++){
+  const g=full.radiograph[i*4];
+  if(envelope[i]>.15){bodyN++;if(g>=244)clipped++;}
+  if(lung[i]>.65&&heart[i]<.08){lungSum+=g;lungN++;if(vessel[i]>.015){vesselSum+=g-noVessels.radiograph[i*4];vesselN++;}}
+  if(heart[i]>.65){heartSum+=g;heartN++;}
+ }
+ console.log('Chest ROI counts lung '+lungN+', heart '+heartN+', vessel '+vesselN+'; max line integrals '+[lung,heart,vessel,envelope].map(a=>a.reduce((m,v)=>Math.max(m,v),0).toFixed(3)).join(', '));
+ if(lungN<500||heartN<100||vesselN<30)throw Error('Atlas must contain measurable lung, heart and intrapulmonary vessel projections');
+ const lungMean=lungSum/lungN,heartMean=heartSum/heartN,vesselBoost=vesselSum/vesselN;
+ console.log('Chest ROI: lung '+lungMean.toFixed(1)+', heart '+heartMean.toFixed(1)+', source vessel contrast '+vesselBoost.toFixed(2)+' ('+vesselN+' pixels), clipping '+(100*clipped/bodyN).toFixed(2)+'%');
+ if(heartMean-lungMean<12||vesselBoost<1||clipped/bodyN>.02)throw Error('Insufficient chest tissue separation or excessive clipping');
+ const narrow=projectElbow(dummy,{...cfg,field:{x:0,y:0,width:175,height:430}},pose,detector);
+ const adjusted=processChestImage(narrow.lineIntegral,narrow.fieldMask,350,430,{brightness:20,contrast:1.3,detail:1.4});
+ for(let y=0;y<430;y++)for(let x=175;x<350;x++)if(adjusted[(y*350+x)*4]!==8)throw Error('Chest postprocessing leaks beyond collimation');
+ if(adjusted.every((v,i)=>v===narrow.radiograph[i]))throw Error('Chest controls must alter exposed image');
+ console.log('Validated geometry-derived lung markings, heart/lung separation, clipping and chest postprocessing.');
+}

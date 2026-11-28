@@ -20,8 +20,9 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){let px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];const layer=mesh.layers[Math.floor(i/9)];if(flexion&&(distal.has(layer)||layer>=mesh.boneCount)){const u=px-joint[0],v=py-joint[1],w=pz-joint[2],d=ax*u+ay*v+az*w;const t=distal.has(layer)?1:Math.max(0,Math.min(1,.5+(u*direction[0]+v*direction[1]+w*direction[2])/80));const angle=flexion*Math.PI/180*t*t*(3-2*t),co=Math.cos(angle),si=Math.sin(angle);px=joint[0]+u*co+(ay*w-az*v)*si+ax*d*(1-co);py=joint[1]+v*co+(az*u-ax*w)*si+ay*d*(1-co);pz=joint[2]+w*co+(ax*v-ay*u)*si+az*d*(1-co);}positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);const material=mesh.registration?.materials?.[layer];colours.set(material==='envelope'?[.85,.66,.53]:material==='lung'?[.69,.56,.54]:layer<mesh.boneCount?[.91,.83,.68]:[.72,.38,.30],i);}
  // Position the selected rigid regional anatomy above the receptor without changing shape.
  for(let i=2;i<positions.length;i+=3)positions[i]+=8-(Number.isFinite(contactZ)?contactZ:minZ);
- const materialWeights=mesh.registration?.materials?.map(m=>m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025);
- return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights};
+ const tissueNames=mesh.registration?[...mesh.registration.bones,...mesh.registration.muscles]:[];
+ const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.34:m==='envelope'?.30:m==='lung'?-.225:m==='airway'?-.29:tissueNames[i]==='pulmonary_vessels'?.235:tissueNames[i]==='heart'?.055:tissueNames[i]==='aorta'?.055:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
+ return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):undefined};
 }
 
 /** Display selection never changes the exposure's posed buffer or material labels. */
