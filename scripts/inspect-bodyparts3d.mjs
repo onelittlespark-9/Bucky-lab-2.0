@@ -20,3 +20,5 @@ for(const name of ['right lung','left lung','heart','liver','small intestine','l
  console.log('ATLAS_ORGAN '+name+' '+JSON.stringify(selected.map(p=>[p.id,p.name,p.system,p.bounds,p.indexCount])));
 }
 console.log('ATLAS_AXIAL '+JSON.stringify(atlas.parts.filter(p=>p.system==='skeletal'&&p.bounds[0][1]<1.48&&p.bounds[1][1]>.82&&Math.min(Math.abs(p.bounds[0][0]),Math.abs(p.bounds[1][0]))<.20).map(p=>[p.id,p.name,p.bounds])));
+
+console.log('ATLAS_PARENCHYMA '+JSON.stringify(atlas.parts.filter(p=>/lung|pulmonary|myocardium|ventricle|liver|hepatic|pericardium/i.test(p.name)&&!/artery|vein|tributary|branch|bronch|valve|cusp|duct|nerve|lymph|ligament|segmental tree/i.test(p.name)).map(p=>[p.id,p.name,p.system,p.bounds,p.indexCount])));
