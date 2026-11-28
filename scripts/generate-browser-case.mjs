@@ -30,3 +30,6 @@ const dir='public/cases/bucky-adult-normal-01';await mkdir(dir,{recursive:true})
 await import('./import-anatomy-models.mjs');
 
 await import('./build-chest-context.mjs');
+
+const {execFileSync}=await import('node:child_process');
+execFileSync(process.execPath,['--import','tsx','scripts/pack-elbow.ts'],{stdio:'inherit'});
