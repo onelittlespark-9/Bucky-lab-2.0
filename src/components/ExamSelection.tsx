@@ -22,7 +22,8 @@ export function ExamSelection({sex, patient, onSelect}: {
     </label>}</div>
     {region ? <>
       <button onClick={() => setRegion(null)}>← All examinations</button>
-      {!canExposeExamination(sex, region) && <p className="availability-note">Positioning practice is available. Exposure is unavailable for this patient and anatomical area.</p>}
+      {region==='Elbow'&&<p className="availability-note">Articulated left skeletal elbow pilot (not patient-specific soft tissue).</p>}
+      {region!=='Elbow'&&!canExposeExamination(sex, region) && <p className="availability-note">Positioning practice is available. Exposure is unavailable for this patient and anatomical area.</p>}
       <div className="area-grid">{RADIOGRAPHIC_POSITIONS.filter(p => p.region === region).map(p =>
         <button className="area-card" key={p.id} onClick={() => onSelect(p.id)}>
           <span className="panel-kicker">{p.region}</span><strong>{p.projection}</strong>
