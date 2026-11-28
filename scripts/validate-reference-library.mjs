@@ -112,9 +112,10 @@ try{
     const projections=await select.locator('option').evaluateAll(options=>options.map(o=>o.value));
     for(const id of projections){
      await select.selectOption(id);
-     const realIds=["chest-pa-erect","elbow-ap","elbow-lateral","wrist-pa","wrist-lateral","hand-pa","hand-oblique","knee-ap","knee-lateral","foot-dp","foot-oblique","foot-lateral"];
+     const realIds=['chest-pa-erect',...Object.keys(JSON.parse(readFileSync(new URL('../src/core/real-radiograph-manifest.json',import.meta.url),'utf8')))];
      const isReal=realIds.includes(id);
      const expected=isReal?[]:[`/reference/${id}-position.svg`,`/reference/${id}-collimation.svg`];
+     if(!isReal)assert.equal(await library.getByRole('link',{name:/^Open .+ reference$/}).count(),1,'Missing projection source: '+id);
      if(isReal){
       const img=library.locator(`img[data-clinical-reference="${id}"]`);
       assert.equal(await img.count(),1,`Missing verified projection ${id}`);

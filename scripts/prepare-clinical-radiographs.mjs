@@ -1,4 +1,4 @@
-// Downloads only individually reviewed, CC0 radiographs. CI fails on missing or invalid assets.
+// Downloads only individually sourced radiographs credited in the manifest. CI fails on missing or invalid assets.
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 const entries=JSON.parse(await readFile(new URL('../src/core/real-radiograph-manifest.json',import.meta.url),'utf8'));

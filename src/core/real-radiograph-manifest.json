@@ -118,5 +118,45 @@
     "author": "Mikael Häggström, MD",
     "licence": "CC0 1.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_right_foot_by_lateral_projection.jpg"
+  },
+  "chest-ap": {
+    "file": "Normal AP.JPG",
+    "note": "AP chest radiograph.",
+    "author": "James Heilman, MD",
+    "licence": "CC BY 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Normal_AP.JPG",
+    "markers": []
+  },
+  "chest-lateral-erect": {
+    "file": "Normal lateral chest radiograph (X-ray).jpg",
+    "note": "Lateral chest radiograph.",
+    "author": "Mikael Häggström",
+    "licence": "CC0 1.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Normal_lateral_chest_radiograph_(X-ray).jpg",
+    "markers": []
+  },
+  "lspine-ap": {
+    "file": "AP lumbar xray.jpg",
+    "note": "Adult lumbar spine in AP projection.",
+    "author": "FitBro",
+    "licence": "CC BY-SA 4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:AP_lumbar_xray.jpg",
+    "markers": []
+  },
+  "lspine-lateral": {
+    "file": "Lateral lumbar x ray.jpg",
+    "note": "Adult lumbar spine in lateral projection.",
+    "author": "FitBro",
+    "licence": "CC BY-SA 4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lateral_lumbar_x_ray.jpg",
+    "markers": []
+  },
+  "ankle-lateral": {
+    "file": "X-ray of normal ankle - lateral.jpg",
+    "note": "Lateral ankle. The source describes incomplete joint superimposition; use this to discuss rotation.",
+    "author": "Mikael Häggström",
+    "licence": "CC0 1.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_ankle_-_lateral.jpg",
+    "markers": []
   }
 }

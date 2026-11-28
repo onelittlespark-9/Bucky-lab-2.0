@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {EXPOSURE_REFERENCE_LIBRARY, exposureReference} from '../core/exposure-reference-library';
 import {LEARNING_VISUALS} from '../core/learning-visuals';
+import {projectionReading} from '../core/projection-reading';
 import reviewed from '../core/real-radiograph-manifest.json';
 import './ExposureReferenceLibrary.css';
 import {projectionExposure} from '../core/projection-exposures';
@@ -35,7 +36,7 @@ function ClinicalRadiograph({examId,title,record}: {examId:string;title:string;r
    <p>{record.note}</p>
    {record.markers.length>0&&<><button className="reference-toggle-labels" type="button" aria-pressed={showLabels} onClick={()=>{setSelected(null);setShowLabels(v=>!v)}}>{showLabels?'Hide':'Show'} anatomical labels</button>
    <ol className="reference-anatomy-key">{record.markers.map(m=><li key={m.label}><button type="button" aria-pressed={showLabels && selected===m.label} onClick={()=>{setSelected(selected===m.label?null:m.label);setShowLabels(true)}}>{m.label}</button></li>)}</ol></>}
-   <p>Image by {record.author}. <a href={record.sourceUrl} target="_blank" rel="noopener noreferrer">Original and attribution</a> · {record.licence}. No clinical positioning photograph is claimed.</p>
+   <p>Image by {record.author}. <a href={record.sourceUrl} target="_blank" rel="noopener noreferrer">Original and attribution</a> · {record.licence.startsWith('CC BY') ? <a href={'https://creativecommons.org/licenses/'+(record.licence.includes('SA')?'by-sa':'by')+'/'+record.licence.split(' ').at(-1)+'/'}>{record.licence}</a> : record.licence}. No clinical positioning photograph is claimed.</p>
   </figcaption>
  </figure>;
 }
@@ -44,6 +45,7 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='refe
 }={}){
  const[start,setStart]=useState(initialId),entry=exposureReference(start);
  const real=radiographs[entry.id];
+ const reading=projectionReading(entry.id);
  const regions = [...new Set(EXPOSURE_REFERENCE_LIBRARY.map(item => item.region))];
  const choices = mode==='atlas' ? EXPOSURE_REFERENCE_LIBRARY.filter(item => item.region===entry.region) : EXPOSURE_REFERENCE_LIBRARY;
  return <section className="exposure-library">
@@ -62,7 +64,8 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='refe
       <h4>Centring point</h4><p>{entry.centringPoint}</p>
       <h4>Collimation / area of interest</h4><p>{entry.areaOfInterest}</p>
      </article>
-   </div>:<><p className="reference-source-note">A verified photographic or radiographic example has not yet been integrated for this projection. Earlier generated artwork is a simplified schematic and not clinically verified patient anatomy.</p>
+   </div>:<><p className="reference-source-note">A labelled clinical image is not yet available in Bucky Lab for this projection.</p>
+    {reading && <p><a href={reading.url} target="_blank" rel="noopener noreferrer">Open {entry.title} reference</a> · {reading.publisher}, {reading.section}.</p>}
     {mode==='reference' && <div className="reference-visuals">
      {entry.positionImage&&<ReferenceIllustration key={entry.positionImage} src={entry.positionImage} alt={`${entry.title}: unverified positioning schematic`} caption="Unverified schematic only — not a clinically accurate photograph."/>}
      {entry.collimationImage&&<ReferenceIllustration key={entry.collimationImage} src={entry.collimationImage} alt={`${entry.title}: schematic of collimation and centring`} caption="Diagrammatic collimation and central-ray illustration — not to scale."/>}
