@@ -114,3 +114,21 @@ const last=latestRadiograph(),surface=projectVolume(tissue,{view:'PA',kVp:125,mA
 if(!surface.surfaceDepth||!surface.surfaceDepth.some(v=>v>=0)||!surface.surfaceDepth.some(v=>v<0))throw Error('Regional surface must contain visible tissue and uncovered detector');
 if(latestRadiograph()!==last)throw Error('Positioning preview must never replace the last exposure');
 console.log('Validated fixed detector presets, collimator independence, row orientation and attenuation surface preview.');
+
+import {readFile} from 'node:fs/promises';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {decodeElbowMesh,projectElbow,hingePoint,type ElbowSettings} from '../src/core/mesh-elbow';
+await MeshoptDecoder.ready;
+const meshBytes=await readFile('public/anatomy/radregistry-source/bones.glb');
+const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(meshBytes.buffer.slice(meshBytes.byteOffset,meshBytes.byteOffset+meshBytes.byteLength) as ArrayBuffer,'');
+const elbow=await decodeElbowMesh(gltf,JSON.parse(await readFile('public/anatomy/radregistry-source/index.json','utf8')));
+if(new Set(elbow.triangles.map(t=>t.bone)).size!==3)throw Error('Elbow model must contain exactly the three source bones');
+const testPoint=elbow.triangles.find(t=>t.bone===1)!.points[0],movedPoint=hingePoint(testPoint,elbow.medial,elbow.lateral,90);
+const distance=(a:number[],b:number[])=>Math.hypot(...a.map((v,i)=>v-b[i]));
+if(Math.abs(distance(testPoint,elbow.medial)-distance(movedPoint,elbow.medial))>1e-6)throw Error('Hinge must preserve physical bone geometry');
+const elbowSettings:ElbowSettings={view:'Lateral',flexion:0,rotation:0,patientX:0,patientY:0,field:{x:0,y:0,width:300,height:240},kVp:57,mAs:3};
+const extended=projectElbow(elbow,elbowSettings),flexed=projectElbow(elbow,{...elbowSettings,flexion:90});
+if(!flexed.surface.some((v,i)=>i%4===3&&v>0)||!flexed.radiograph.some((v,i)=>i%4===0&&v>60))throw Error('Actual model must produce nonempty surface and bone attenuation');
+if(extended.surface.every((v,i)=>v===flexed.surface[i])||extended.radiograph.every((v,i)=>v===flexed.radiograph[i]))throw Error('Joint flexion must change both surface and exposure');
+console.log('Validated three licensed elbow meshes, rigid hinge, shared surface and skeletal projection.');

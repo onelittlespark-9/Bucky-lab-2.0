@@ -1,0 +1,34 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {loadElbowMesh,projectElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import type {RadiographicPosition} from '../core/radiographic-positions';
+const {width:w,height:h}=ELBOW_PIXELS;
+export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;onBack:()=>void}){
+ const view=position.projection==='Lateral'?'Lateral':'AP';
+ const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
+ const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:{x:20,y:20,width:260,height:200},kVp:57,mAs:3});
+ const canvas=useRef<HTMLCanvasElement>(null);
+ useEffect(()=>{let alive=true;loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[]);
+ const result=useMemo(()=>model?projectElbow(model,settings):null,[model,settings]);
+ useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const img=ctx.createImageData(w,h);img.data.set(exposed?result.radiograph:result.surface);ctx.putImageData(img,0,0)},[result,exposed]);
+ function update(p:Partial<ElbowSettings>){setExposed(false);setSettings(s=>({...s,...p}))}
+ function field(p:Partial<ElbowSettings['field']>){setExposed(false);setSettings(s=>({...s,field:{...s.field,...p}}))}
+ const sliders:[string,keyof Pick<ElbowSettings,'flexion'|'rotation'|'patientX'|'patientY'|'kVp'|'mAs'>,number,number,number][]=[
+ ['Elbow flexion (°)','flexion',0,130,1],['Axial rotation relative to projection (°)','rotation',-45,45,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1],['kVp','kVp',45,90,1],['mAs','mAs',.5,12,.5]];
+ return <section className="lab-shell"><div className="lab-heading"><div><p className="eyebrow">RADIOGRAPHY LAB · SKELETAL PILOT</p><h1>Elbow · {view}</h1><button onClick={onBack}>← Change examination</button></div></div>
+ <article><p>Articulated left humerus, radius and ulna from the RadRegistry-credited model. Bone-only educational projection: soft tissues, scatter, beam divergence and clinical pose validation are not yet represented.</p>
+ {error?<p role="alert">{error}</p>:!model?<p role="status">Loading anatomical model…</p>:null}
+ <div style={{position:'relative',width:'100%',maxWidth:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
+ <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>
+ {!exposed&&model&&<div className="light-field" style={{left:settings.field.x/w*100+'%',top:settings.field.y/h*100+'%',width:settings.field.width/w*100+'%',height:settings.field.height/h*100+'%',pointerEvents:'none'}}><span className="field-centre"/><span className="field-label">LIGHT FIELD</span></div>}
+ </div>
+ <p>Left · tabletop image receptor 30 × 24 cm · approximate parallel-beam projection</p>
+ <div style={{display:'grid',gap:8}}>{sliders.map(([label,key,min,max,step])=><label key={key}>{label}: <b>{settings[key]}</b><input type="range" min={min} max={max} step={step} value={settings[key]} onChange={e=>update({[key]:Number(e.target.value)})}/></label>)}
+ <label>Field horizontal offset (mm): {settings.field.x}<input type="range" min="-100" max="250" value={settings.field.x} onChange={e=>field({x:+e.target.value})}/></label>
+ <label>Field vertical offset (mm): {settings.field.y}<input type="range" min="-100" max="200" value={settings.field.y} onChange={e=>field({y:+e.target.value})}/></label>
+ <label>Field width (mm): {settings.field.width}<input type="range" min="30" max="300" value={settings.field.width} onChange={e=>field({width:+e.target.value})}/></label>
+ <label>Field height (mm): {settings.field.height}<input type="range" min="30" max="240" value={settings.field.height} onChange={e=>field({height:+e.target.value})}/></label></div>
+ <div className="stage-actions"><button onClick={()=>setExposed(false)}>Position</button><button className="expose-button" disabled={!model||!!error} onClick={()=>setExposed(true)}>Expose skeletal model</button></div>
+ <details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>
+ <small>Source: <a href="https://github.com/lucgrn3/anatomy-models">Anatomy 3D models / Data Value Consulting</a>, CC BY-SA 4.0. <a href="/anatomy/radregistry-source/SOURCE.txt">Attribution</a> · <a href="/anatomy/radregistry-source/credits.json">Per-structure credits</a> · <a href="/anatomy/radregistry-source/LICENSE">Licence</a>.</small>
+ </article></section>;
+}
