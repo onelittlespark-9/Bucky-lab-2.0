@@ -24,8 +24,9 @@ jobs:
           node -e 'const a=require("/tmp/audit-before.json"); console.log(JSON.stringify({metadata:a.metadata,vulnerabilities:a.vulnerabilities,error:a.error},null,2)); if(!a.metadata) process.exit(1)'
       - name: Apply compatible security fixes
         run: |
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact playwright@1.65.1 vite@8.4.0 wrangler@4.169.0
           npm audit fix --package-lock-only --ignore-scripts || true
-          git diff -- package.json package-lock.json
+          node -e 'for(const file of ["package.json","package-lock.json"]){const data=require("fs").readFileSync(file,"utf8"); for(let i=0;i<data.length;i+=2500)console.log("LOCKFILE_DATA "+file+" "+i+" "+JSON.stringify(data.slice(i,i+2500)));}'
           npm ci
       - name: Audit remediated dependencies
         run: |
