@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
-import {loadRegionalMesh,poseRegionalMesh,type RegionalMesh} from '../core/regional-mesh';
+import {loadRegionalMesh,poseRegionalMesh,regionalDisplayMesh,type RegionalMesh} from '../core/regional-mesh';
 import {meshRegion,type MeshRegion} from '../core/mesh-regions';
 import {regionalDetectorCm} from '../core/detector-workspace';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
@@ -12,15 +12,16 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  const region=position.region as MeshRegion;
  const [dw,dh]=regionalDetectorCm(position),w=dw*10,h=dh*10;
  const [model,setModel]=useState<RegionalMesh|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[exposed,setExposed]=useState(false);
- const [rotation,setRotation]=useState(0),[x,setX]=useState(0),[y,setY]=useState(0),[kvp,setKvp]=useState(position.exposure.kVp),[mas,setMas]=useState(position.exposure.mAs),[angle,setAngle]=useState(position.tubeAngleDeg),[sid,setSid]=useState(position.exposure.sidCm);
+ const [flexion,setFlexion]=useState(position.region==='Knee'&&/lateral/i.test(position.projection)?25:0),[showMuscles,setShowMuscles]=useState(true),[rotation,setRotation]=useState(0),[x,setX]=useState(0),[y,setY]=useState(0),[kvp,setKvp]=useState(position.exposure.kVp),[mas,setMas]=useState(position.exposure.mAs),[angle,setAngle]=useState(position.tubeAngleDeg),[sid,setSid]=useState(position.exposure.sidCm);
  const [field,setField]=useState({x:10,y:10,width:80,height:80});
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;field:typeof field;resize:boolean}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);if(!meshRegion(region))return;loadRegionalMesh(region).then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[region,retry]);
- const posed=useMemo(()=>model?poseRegionalMesh(model,region,position.projection,rotation,x,y):null,[model,region,position.projection,rotation,x,y]);
- const anatomy=useMemo(()=>posed?{positions:posed.positions,colours:posed.colours,kind:'triangles' as const}:null,[posed]);
+ const posed=useMemo(()=>model?poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,model.registration?.hinge?.distalLayers,model.registration?.hinge?.pivot,model.registration?.hinge?.axis,model.registration?.hinge?.distalDirection):null,[model,region,position.projection,rotation,x,y,flexion]);
+ const anatomy=useMemo(()=>posed?regionalDisplayMesh(posed,showMuscles):null,[posed,showMuscles]);
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
+ const preview=useMemo(()=>posed&&!showMuscles?projectElbow(noElbow,settings,{positions:anatomy!.positions,colours:anatomy!.colours,layers:posed.layers.filter(v=>v<(posed.boneCount??3)),boneOnly:true},{width:w,height:h}).surface:null,[posed,showMuscles,anatomy,w,h,angle,sid]);
  const result=useMemo(()=>posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[posed,w,h,kvp,mas,angle,field,sid]);
- useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const image=ctx.createImageData(w,h);image.data.set(exposed?result.radiograph:result.surface);ctx.putImageData(image,0,0)},[result,exposed,w,h]);
+ useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const image=ctx.createImageData(w,h);image.data.set(exposed?result.radiograph:preview??result.surface);ctx.putImageData(image,0,0)},[result,preview,exposed,w,h]);
  function change(fn:()=>void){setExposed(false);fn()}
  const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
  function start(e:React.PointerEvent,resize:boolean){e.stopPropagation();e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,field:{...field},resize};}
@@ -31,8 +32,8 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Regional skeletal radiograph':'Regional skeletal positioning surface'} style={{width:'100%',height:'100%',display:'block'}}/>
  {light&&model&&!exposed&&<div className="light-field" style={{left:field.x+'%',top:field.y+'%',width:field.width+'%',height:field.height+'%',minWidth:0,minHeight:0}} onPointerDown={e=>start(e,false)}><span className="field-centre"/><span className="field-label">LIGHT FIELD</span><button className="field-handle" aria-label="Resize collimation" onPointerDown={e=>start(e,true)}/></div>}
  </div>}</RegionalXrayRoom>
- <small>Source-derived skeleton · fixed joint pose · approximate projection. No skin, soft tissue, patient-specific anatomy or clinical projection validation. <a href="/anatomy/radregistry-source/SOURCE.txt">Source and attribution</a> · <a href="/anatomy/radregistry-source/LICENSE">CC BY-SA 4.0</a>.</small>
- <details><summary>Positioning adjustments</summary><label>Rotation (°)<input type="range" min="-45" max="45" value={rotation} onChange={e=>change(()=>setRotation(+e.target.value))}/></label><label>Horizontal position (mm)<input type="range" min="-100" max="100" value={x} onChange={e=>change(()=>setX(+e.target.value))}/></label><label>Vertical position (mm)<input type="range" min="-100" max="100" value={y} onChange={e=>change(()=>setY(+e.target.value))}/></label></details>
+ <small>Source-derived bones and muscles · approximate attenuation and joint deformation. No skin, fat, patient-specific anatomy or clinical projection validation. <a href="/anatomy/radregistry-source/SOURCE.txt">Source and attribution</a> · <a href="/anatomy/radregistry-source/LICENSE">CC BY-SA 4.0</a>.</small>
+ <div className="stage-actions"><button aria-pressed={!showMuscles} onClick={()=>setShowMuscles(v=>!v)}>{showMuscles?'Show bones':'Show muscles'}</button></div><details open><summary>Positioning adjustments</summary>{model?.registration?.hinge&&<label>Joint flexion (°)<input aria-label="Regional joint flexion" type="range" min={region==='Knee'?0:-35} max={region==='Knee'?110:60} value={flexion} onChange={e=>change(()=>setFlexion(+e.target.value))}/><output>{flexion}°</output></label>}<label>Rotation (°)<input type="range" min="-45" max="45" value={rotation} onChange={e=>change(()=>setRotation(+e.target.value))}/></label><label>Horizontal position (mm)<input type="range" min="-100" max="100" value={x} onChange={e=>change(()=>setX(+e.target.value))}/></label><label>Vertical position (mm)<input type="range" min="-100" max="100" value={y} onChange={e=>change(()=>setY(+e.target.value))}/></label></details>
  <button onClick={()=>setExposed(false)}>Position patient</button>
  {exposed&&<ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/>}
  </div><div><TechniqueConsole position={position} kvp={kvp} mas={mas} sid={sid} grid={false} onSid={v=>change(()=>setSid(v))} onKvp={v=>change(()=>setKvp(v))} onMas={v=>change(()=>setMas(v))} ready={!!model&&!error} onExpose={()=>setExposed(true)}/><details><summary>Projection guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details></div></div></section>;
