@@ -83,3 +83,15 @@ if(extendedSampler(0,0,8)!==1000||flexedSampler(0,0,8)!==-1000||flexedSampler(0,
 const inverseMappedPoint=inverseJointPoint([0,-16,0],[0,0,0],[90,0,0]);
 if(Math.abs(inverseMappedPoint[2]-16)>1e-6)throw Error('Physical joint inverse mapping regression');
 console.log('Validated registered segment inverse sampling with anisotropic voxels.');
+
+import {poseTeachingVolume} from '../src/core/teaching-volume';
+const jointTestBase={source:{manifest:{dimensions:[64,64,64],spacingMm:[2,2,2]}},provenance:'bucky-lab-synthetic',pathologies:[],huAt:(x:number,y:number,z:number)=>x>=28&&x<=36&&y>=28&&y<=36&&z>=32&&z<=52?1000:-1000} as unknown as TeachingVolume;
+const jointLabels=new Uint16Array(64*64*64);
+for(let z=33;z<=52;z++)for(let y=28;y<=36;y++)for(let x=28;x<=36;x++)jointLabels[(z*64+y)*64+x]=1;
+const jointPose=poseTeachingVolume(jointTestBase,jointLabels,[{label:1,chain:[{pivotMm:[64,64,64],rotation:[90,0,0]}]}]);
+if(jointPose.huAt(32,32,48)!==-1000||jointPose.huAt(32,16,32)!==1000||jointPose.huAt(32,32,32)!==1000)throw Error('Posed attenuation must remove old segment, move distal anatomy and retain stationary anatomy');
+const jointOptions={view:'LATERAL' as const,kVp:60,mAs:3,sidCm:110,seed:17,stepVoxels:3,detectorWidthCm:24,detectorHeightCm:24};
+const jointOriginalImage=projectVolume(jointTestBase,jointOptions),jointPosedImage=projectVolume(jointPose,jointOptions);
+const jointDelta=jointOriginalImage.pixels.reduce((sum,v,i)=>sum+Math.abs(v-jointPosedImage.pixels[i]),0)/jointOriginalImage.pixels.length;
+if(jointDelta<1)throw Error('Joint pose must materially change ray-traced radiograph');
+console.log('Validated label-driven attenuation deformation and ray-traced joint projection change.');
