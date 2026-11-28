@@ -4,7 +4,7 @@ import type {PatientSide} from './limb-regions';
 import {resolveExaminationXrayModel,xrayAvailabilityMessage,type XrayAnatomyModel} from './xray-anatomy';
 
 export interface SourcePatientAnchors {headZ:number;pelvisZ:number;leftShoulderX:number;rightShoulderX:number}
-export interface RegionalGeometry {sourceBounds:VoxelBounds;sourcePatient:{dimensions:[number,number,number]};sourceAnchors:SourcePatientAnchors}
+export interface RegionalGeometry {targetCentreVoxel?:[number,number,number];sourceBounds:VoxelBounds;sourcePatient:{dimensions:[number,number,number]};sourceAnchors:SourcePatientAnchors}
 export interface XrayVolumeSource {model:XrayAnatomyModel;volume:PatientVolume;regionalGeometry:RegionalGeometry}
 
 const midpoint=(b:VoxelBounds,axis:'x'|'z')=>(b[`${axis}0`]+b[`${axis}1`])/2;
@@ -44,6 +44,7 @@ export function assertDedicatedXrayVolume(volume:PatientVolume,expectedRegion:st
  const {coverage,dimensions,spacingMm}=volume.manifest;
  if(!coverage?.sourceBounds||!coverage.sourcePatient)
   throw new Error(`${expectedRegion}: missing regional anatomical registration`);
+ if(coverage.targetCentreVoxel&&(!coverage.targetCentreVoxel.every(Number.isFinite)||coverage.targetCentreVoxel.some((v,i)=>v<[coverage.sourceBounds.x0,coverage.sourceBounds.y0,coverage.sourceBounds.z0][i]||v>[coverage.sourceBounds.x1,coverage.sourceBounds.y1,coverage.sourceBounds.z1][i])))throw Error('Examination centre is outside the registered source crop');
  if(coverage.region!==expectedRegion)
   throw new Error(`${expectedRegion}: incorrect dedicated volume (${coverage.region})`);
  const b=coverage.sourceBounds,source=coverage.sourcePatient;
@@ -76,7 +77,7 @@ export async function loadExaminationXrayVolume(sex:PatientSex,examinationRegion
  const coverage=volume.manifest.coverage!;
  const sourceAnchors=await loadSourceAnchors(patient.caseId,coverage.sourcePatient!.dimensions);
  return {model,volume,regionalGeometry:{
-  sourceBounds:coverage.sourceBounds,
+  sourceBounds:coverage.sourceBounds,targetCentreVoxel:coverage.targetCentreVoxel,
   sourcePatient:{dimensions:coverage.sourcePatient!.dimensions},
   sourceAnchors
  }};
