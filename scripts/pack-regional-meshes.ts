@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {MESH_REGIONS,meshSlug,type MeshRegion} from '../src/core/mesh-regions';
 type NodeInfo={layer:string;c:number[];box:number[]};
-const root='public/anatomy/radregistry-source',index=JSON.parse(await readFile(root+'/index.json','utf8')) as {nodes:Record<string,NodeInfo>};
+const root='public/anatomy/radregistry-source',index=JSON.parse(await readFile(root+'/index.json','utf8')) as {nodes:Record<string,NodeInfo>;landmarks:Record<string,{bone:string;p:number[]}>};
 await MeshoptDecoder.ready;
 const bytes=await readFile(root+'/bones.glb');
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer,'');
@@ -63,6 +63,16 @@ for(const region of MESH_REGIONS){
  for(let i=0;i<layers.length;i++){const o=16+i*40;v.setUint32(o,layers[i],true);for(let j=0;j<9;j++)v.setFloat32(o+4+j*4,positions[i*9+j],true);}
  if(buffer.byteLength>25*1024*1024)throw Error('Regional mesh exceeds asset limit');
  await writeFile('public/anatomy/regional/'+meshSlug(region)+'.bin',new Uint8Array(buffer));
- await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',fixedPose:true}));
+ const frame=(v:THREE.Vector3)=>region==='Hand'||region==='Wrist'?new THREE.Vector3(v.dot(transverse),v.dot(longitudinal),v.dot(dorsal)):c.axis==='foot'?new THREE.Vector3(v.x,v.z,v.y):v;
+ const point=(key:string)=>{const l=index.landmarks[key];if(!l)throw Error('Missing joint landmark '+key);return new THREE.Vector3(...l.p as [number,number,number]);};
+ let hinge:undefined|{pivot:number[];axis:number[];distalLayers:number[]};
+ const jointConfig=region==='Knee'?{a:'1398',b:'1409',pick:(id:string)=>leg(id)}:region==='Wrist'||region==='Hand'?{a:'1225',b:'1245',pick:hand}:region==='Ankle'?{a:'1423',b:'1440',pick:foot}:null;
+ if(jointConfig){
+  const a=point(jointConfig.a),b=point(jointConfig.b),pivot=a.clone().add(b).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000);
+  const axis=frame(b.clone().sub(a)).normalize(),distalLayers=names.flatMap((id,i)=>i<boneCount&&jointConfig.pick(id)?[i]:[]);
+  if(!distalLayers.length)throw Error('Joint has no distal bone geometry');
+  hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers};
+ }
+ await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
  console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+layers.length+' triangles');
 }
