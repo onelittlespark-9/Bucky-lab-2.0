@@ -30,7 +30,10 @@ try{
  await page.getByLabel(/Elbow flexion/).fill('30');
  await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,beforePose);
  await page.waitForFunction(s=>document.querySelector('[aria-label="Articulated elbow skeletal surface"]').toDataURL()!==s,eyeBefore);
+ const flexedRoom=await roomRead();
  await page.getByLabel(/Elbow flexion/).fill('90');
+ await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,flexedRoom);
+ await roomCanvas.scrollIntoViewIfNeeded();
  const beforeOrbit=await roomRead();
  const bb=await roomCanvas.boundingBox();if(!bb)throw Error('Room canvas missing bounds');
  await page.mouse.move(bb.x+bb.width/2,bb.y+bb.height/2);
