@@ -9,6 +9,9 @@ await MeshoptDecoder.ready;
 const bytes=await readFile(root+'/bones.glb');
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer,'');
 gltf.scene.updateMatrixWorld(true);
+const muscleBytes=await readFile(root+'/muscles.glb');
+const muscleGltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(muscleBytes.buffer.slice(muscleBytes.byteOffset,muscleBytes.byteOffset+muscleBytes.byteLength) as ArrayBuffer,'');
+muscleGltf.scene.updateMatrixWorld(true);
 const left=(id:string)=>id.endsWith('.l');
 const hand=(id:string)=>left(id)&&(/finger|thumb|metacarpal/.test(id)||/^ta2-125[0-9]\.l$|^ta2-1269\.l$/.test(id));
 const foot=(id:string)=>left(id)&&(/toe|metatarsal/.test(id)||/^ta2-(1448|1468|1484|1486|1487|1488|1489|1500|1502|1514)\.l$/.test(id));
@@ -39,11 +42,15 @@ if(dorsal.z>0){dorsal.negate();transverse.negate();}
 await mkdir('public/anatomy/regional',{recursive:true});
 for(const region of MESH_REGIONS){
  const c=config[region],names=Object.entries(index.nodes).filter(([id,v])=>v.layer==='bones'&&c.pick(id,v)).map(([id])=>id);
+ const boneCount=names.length;
+ const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Facial bones')return y>1.49&&lower>1.45&&Y<1.75;if(!left(id))return false;if(['Hand','Wrist','Forearm'].includes(region))return x>.18&&y<1.13&&y>.69&&lower<(region==='Forearm'?1.12:region==='Wrist'?.91:.86)&&Y>(region==='Hand'?.70:region==='Wrist'?.78:.83);return x<.18&&y<.85&&lower<(region==='Knee'?.48:region==='Tibia/fibula'?.49:region==='Ankle'?.13:.09)&&Y>(region==='Knee'?.40:region==='Tibia/fibula'?.08:.01);}).map(([id])=>id);
+ names.push(...muscles);
  const positions:number[]=[],layers:number[]=[];
  // Keep complete source triangles; clip only the positioning/attenuation field at runtime, never amputate individual triangles.
  for(let layer=0;layer<names.length;layer++){
-  const id=gltf.parser.json.nodes.findIndex((v:{name?:string})=>v.name===names[layer]);if(id<0)throw Error('Missing source bone '+names[layer]);
-  const node=await gltf.parser.getDependency('node',id) as THREE.Object3D;
+  const asset=layer<boneCount?gltf:muscleGltf;
+  const id=asset.parser.json.nodes.findIndex((v:{name?:string})=>v.name===names[layer]);if(id<0)throw Error('Missing source bone '+names[layer]);
+  const node=await asset.parser.getDependency('node',id) as THREE.Object3D;
   node.traverse(obj=>{if(!(obj instanceof THREE.Mesh))return;const g=obj.geometry as THREE.BufferGeometry,p=g.getAttribute('position'),ix=g.getIndex();
    for(let i=0;i<(ix?ix.count:p.count);i+=3){const points=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(obj.matrixWorld));
     // Keep whole meshes for attenuation; do not discard triangles at arbitrary crop boundaries.
@@ -52,10 +59,10 @@ for(const region of MESH_REGIONS){
   });
  }
  if(names.length<2||!layers.length)throw Error('Empty regional geometry '+region);
- const buffer=new ArrayBuffer(12+layers.length*40),v=new DataView(buffer);v.setUint32(0,0x31474d52,true);v.setUint32(4,layers.length,true);v.setUint32(8,names.length,true);
- for(let i=0;i<layers.length;i++){const o=12+i*40;v.setUint32(o,layers[i],true);for(let j=0;j<9;j++)v.setFloat32(o+4+j*4,positions[i*9+j],true);}
+ const buffer=new ArrayBuffer(16+layers.length*40),v=new DataView(buffer);v.setUint32(0,0x32474d52,true);v.setUint32(4,layers.length,true);v.setUint32(8,names.length,true);v.setUint32(12,boneCount,true);
+ for(let i=0;i<layers.length;i++){const o=16+i*40;v.setUint32(o,layers[i],true);for(let j=0;j<9;j++)v.setFloat32(o+4+j*4,positions[i*9+j],true);}
  if(buffer.byteLength>25*1024*1024)throw Error('Regional mesh exceeds asset limit');
  await writeFile('public/anatomy/regional/'+meshSlug(region)+'.bin',new Uint8Array(buffer));
- await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',fixedPose:true}));
- console.log('Packed '+region+': '+names.length+' structures, '+layers.length+' triangles');
+ await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',fixedPose:true}));
+ console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+layers.length+' triangles');
 }
