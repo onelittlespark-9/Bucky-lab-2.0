@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {loadElbowMesh,projectElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {loadElbowMesh,projectElbow,poseElbow,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import {elbowRoomAnatomy} from '../core/room-anatomy';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -11,8 +11,9 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'size';x:number;y:number;field:ElbowSettings['field']}|null>(null);
  useEffect(()=>{let alive=true;loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[]);
- const anatomy=useMemo(()=>model?elbowRoomAnatomy(model,settings):null,[model,settings]);
- const result=useMemo(()=>model?projectElbow(model,settings):null,[model,settings]);
+ const posed=useMemo(()=>model?poseElbow(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
+ const anatomy=useMemo(()=>model&&posed?elbowRoomAnatomy(model,settings,posed):null,[model,posed]);
+ const result=useMemo(()=>model&&posed?projectElbow(model,settings,posed):null,[model,settings,posed]);
  useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const img=ctx.createImageData(w,h);img.data.set(exposed?result.radiograph:result.surface);ctx.putImageData(img,0,0)},[result,exposed]);
  function update(p:Partial<ElbowSettings>){setExposed(false);setSettings(s=>({...s,...p}))}
  function field(p:Partial<ElbowSettings['field']>){setExposed(false);setSettings(s=>({...s,field:{...s.field,...p}}))}

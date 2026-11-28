@@ -5,16 +5,16 @@ import type {CollimatorEdges,ProjectionOptions} from '../core/drr';
 import {volumeRoomAnatomy} from '../core/room-anatomy';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {detectorGeometry,projectVolume} from '../core/drr';
-import {createTeachingVolume,createAcquisitionTeachingVolume} from '../core/teaching-volume';
+import type {TeachingVolume} from '../core/teaching-volume';
 import {detectorField,regionalDetectorCm,type WorkspaceField} from '../core/detector-workspace';
 
-type Props={volume:PatientVolume|null;position:RadiographicPosition;options:ProjectionOptions|null;
+type Props={volume:PatientVolume|null;posedVolume:TeachingVolume|null;position:RadiographicPosition;options:ProjectionOptions|null;
  rotation:number;patientX:number;patientY:number;beamX:number;beamY:number;edges:CollimatorEdges;
  onAngle:(v:number)=>void;onSid:(v:number)=>void;onRotation:(v:number)=>void;onPatient:(x:number,y:number)=>void;
  onField:(edges:CollimatorEdges,x:number,y:number)=>void};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const centre=(f:WorkspaceField)=>[f.x+f.width/2,f.y+f.height/2] as const;
-export function RegisteredPatientPositioner({volume,position,options,rotation,patientX,patientY,beamX,beamY,edges,onAngle,onSid,onRotation,onPatient,onField}:Props){
+export function RegisteredPatientPositioner({volume,posedVolume,position,options,rotation,patientX,patientY,beamX,beamY,edges,onAngle,onSid,onRotation,onPatient,onField}:Props){
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'resize';x:number;y:number;field:WorkspaceField}|null>(null);
  const [error,setError]=useState('');
@@ -22,17 +22,15 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
  // Light-field movement does not change the patient surface or detector centre.
  const geometryKey=JSON.stringify(options?{...options,collimation:undefined,kVp:undefined,mAs:undefined}:null);
  const current=useRef(options);current.current=options;
- const anatomy=useMemo(()=>{const o=current.current;if(!volume||!o)return null;const base=createTeachingVolume(volume,'derived-from-real-source');return volumeRoomAnatomy(createAcquisitionTeachingVolume(base,position.pose,volume.articulation),o);},[volume,position,geometryKey]);
+ const anatomy=useMemo(()=>{const o=current.current;if(!posedVolume||!o)return null;return volumeRoomAnatomy(posedVolume,o);},[posedVolume,geometryKey]);
  useEffect(()=>{
   const c=canvas.current,o=current.current;if(!c)return;
   const ctx=c.getContext('2d');if(!ctx)return;
   ctx.clearRect(0,0,c.width,c.height);setError('');
-  if(!volume||!o)return;
+  if(!posedVolume||!o)return;
   const job=requestAnimationFrame(()=>{
    try{
-    const base=createTeachingVolume(volume,'derived-from-real-source');
-    const posed=createAcquisitionTeachingVolume(base,position.pose,volume.articulation);
-    const result=projectVolume(posed,{...o,surfacePreview:true,stepVoxels:1,collimation:{left:0,right:0,top:0,bottom:0}});
+    const result=projectVolume(posedVolume,{...o,surfacePreview:true,stepVoxels:1,collimation:{left:0,right:0,top:0,bottom:0}});
     const {width:w,height:h,surfaceDepth:d}=result;if(!d)throw Error('Surface depth missing');
     c.width=w;c.height=h;
     const image=ctx.createImageData(w,h);
@@ -46,7 +44,7 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
     ctx.putImageData(image,0,0);
    }catch(e){setError(String(e));}
   });return()=>cancelAnimationFrame(job);
- },[volume,position,geometryKey]);
+ },[posedVolume,geometryKey]);
  function setRect(rect:WorkspaceField){
   const p=position.startingField,pw=Math.max(1,100-p.left-p.right),ph=Math.max(1,100-p.top-p.bottom);
   const [cx,cy]=centre(rect),w=clamp(rect.width,6,100)*pw/100,h=clamp(rect.height,6,100)*ph/100;
@@ -64,7 +62,7 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
  function resize(axis:'width'|'height',value:number){const [cx,cy]=centre(f),w=axis==='width'?value:f.width,h=axis==='height'?value:f.height;setRect({x:cx-w/2,y:cy-h/2,width:w,height:h});}
  const relative=((rotation-position.pose.bodyYaw+540)%360)-180;
  const presetDetector=regionalDetectorCm(position),dw=options?.detectorWidthCm??presetDetector[0],dh=options?.detectorHeightCm??presetDetector[1];
- const distance=volume&&options?detectorGeometry(createTeachingVolume(volume,'derived-from-real-source'),options):null;
+ const distance=posedVolume&&options?detectorGeometry(posedVolume,options):null;
  const sidMm=distance?.sidMm??position.exposure.sidCm*10;
  return <article className="registered-positioner" style={{display:'grid',gap:12,padding:12}}>
   <RegionalXrayRoom key={position.id} region={position.region} projection={position.projection} available={!!volume&&!!options} anatomy={anatomy} onAngle={onAngle} onSid={onSid} geometry={{sidMm,detectorWidthMm:dw*10,detectorHeightMm:dh*10,tubeAngleDeg:options?.tubeAngleDeg??position.tubeAngleDeg,sourceDistanceMm:sidMm-(distance?.depthMm??0)/2,beam:position.beam,field:f}}>{light=>

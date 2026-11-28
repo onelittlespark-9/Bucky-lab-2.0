@@ -1,65 +1,88 @@
-import {useEffect,useRef,useState} from 'react';
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import {roomBeam,type RoomGeometry} from '../core/room-geometry';
 import type {RoomAnatomy} from '../core/room-anatomy';
 
+type V=[number,number,number];
+type Camera={azimuth:number;elevation:number;zoom:number;focus:boolean};
+const initialCamera:Camera={azimuth:36,elevation:24,zoom:1,focus:false};
+const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
+const sub=(a:V,b:V):V=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross=(a:V,b:V):V=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a:V,b:V)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const unit=(a:V):V=>{const n=Math.hypot(...a)||1;return [a[0]/n,a[1]/n,a[2]/n]};
+type Face={p:V[];colour:V;anatomy?:boolean};
+const boxFaces=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]];
+function box(faces:Face[],centre:V,size:V,colour:V,transform:(p:V)=>V=p=>p){
+ const vertices:V[]=Array.from({length:8},(_,i)=>transform([centre[0]+((i&1)?.5:-.5)*size[0],centre[1]+((i&2)?.5:-.5)*size[1],centre[2]+((i&4)?.5:-.5)*size[2]]));
+ for(const q of boxFaces)for(const ids of [[q[0],q[1],q[2]],[q[0],q[2],q[3]]])faces.push({p:ids.map(i=>vertices[i]),colour});
+}
+function equipment(g:RoomGeometry,tube:boolean,light:boolean){
+ const faces:Face[]=[],w=g.detectorWidthMm,h=g.detectorHeightMm,sid=g.sidMm,vertical=g.beam==='vertical';
+ const metal:V=[.78,.82,.85],dark:V=[.20,.27,.34],panel:V=[.42,.51,.59];
+ box(faces,[0,0,-16],[w+20,h+20,32],metal);
+ box(faces,[0,0,-42],[w+(vertical?260:70),h+(vertical?340:70),20],panel);
+ box(faces,[0,0,-178],[vertical?150:100,vertical?150:h+300,260],dark);
+ const source:V=[0,-roomBeam(g).sourceOffsetMm,sid];
+ if(tube){
+  const forward=unit(source),right:V=[1,0,0],up=unit(cross(forward,right));
+  const local=(p:V):V=>[source[0]+right[0]*p[0]+up[0]*p[1]+forward[0]*p[2],source[1]+right[1]*p[0]+up[1]*p[1]+forward[1]*p[2],source[2]+right[2]*p[0]+up[2]*p[1]+forward[2]*p[2]];
+  box(faces,[0,0,105],[240,180,150],metal,local);
+  box(faces,[0,0,17],[160,130,50],dark,local);
+  box(faces,[0,0,-9],[115,90,10],light?[1,.87,.42]:panel,local);
+  box(faces,[0,source[1],sid+205],[72,72,115],metal);
+  box(faces,[0,source[1]+155,sid+275],[105,310,70],dark);
+ }
+ return {faces,source};
+}
+// Software depth-buffered triangle rendering avoids WebGL context exhaustion on mobile.
+// Geometry is in the acquisition coordinate frame, not a separate visual mannequin.
+function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null,light:boolean,tube:boolean,cam:Camera){
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const W=canvas.width,H=canvas.height,n=W*H,image=ctx.createImageData(W,H),pixels=image.data,depth=new Float32Array(n).fill(-Infinity),tags=new Uint8Array(n);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;pixels[i]=17+Math.round(10*(1-y/H));pixels[i+1]=28+Math.round(11*(1-y/H));pixels[i+2]=42+Math.round(14*(1-y/H));pixels[i+3]=255;}
+ const world=(p:V):V=>g.beam==='vertical'?[p[0],p[2],-p[1]]:p;
+ const target=world([0,0,cam.focus?Math.min(120,g.sidMm*.1):g.sidMm*.43]),az=cam.azimuth*Math.PI/180,el=cam.elevation*Math.PI/180;
+ const view:V=[Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)],right=unit(cross([0,1,0],view)),up=unit(cross(view,right));
+ const span=cam.focus?Math.max(g.detectorWidthMm,g.detectorHeightMm)*1.6:Math.max(g.sidMm*1.38,g.detectorWidthMm*2,g.detectorHeightMm*2);
+ const scale=Math.min(W,H)/span*cam.zoom;
+ const project=(p:V):V=>{const v=sub(world(p),target);return [W*.5+dot(v,right)*scale,H*.50-dot(v,up)*scale,dot(v,view)]};
+ const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean)=>{
+  const A=project(a),B=project(b),C=project(c),det=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(det)<.0001)return;
+  const x0=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),x1=Math.min(W-1,Math.ceil(Math.max(A[0],B[0],C[0]))),y0=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),y1=Math.min(H-1,Math.ceil(Math.max(A[1],B[1],C[1])));
+  const normal=unit(cross(sub(world(b),world(a)),sub(world(c),world(a)))),shade=.48+.52*Math.abs(dot(normal,unit([-.3,.8,.6])));
+  const red=Math.round(colour[0]*255*shade),green=Math.round(colour[1]*255*shade),blue=Math.round(colour[2]*255*shade);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const u=((x+.5-A[0])*(C[1]-A[1])-(y+.5-A[1])*(C[0]-A[0]))/det,v=((B[0]-A[0])*(y+.5-A[1])-(B[1]-A[1])*(x+.5-A[0]))/det;
+   if(u<0||v<0||u+v>1)continue;const z=A[2]+u*(B[2]-A[2])+v*(C[2]-A[2]),i=y*W+x;
+   if(z<=depth[i])continue;depth[i]=z;tags[i]=isAnatomy?1:0;pixels[i*4]=red;pixels[i*4+1]=green;pixels[i*4+2]=blue;
+  }
+ };
+ const {faces,source}=equipment(g,tube,light);
+ for(const f of faces)tri(f.p[0],f.p[1],f.p[2],f.colour,false);
+ if(anatomy?.kind==='triangles'){
+  const p=anatomy.positions,c=anatomy.colours;
+  for(let i=0;i+8<p.length;i+=9)tri([p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]],[p[i+6],p[i+7],p[i+8]],[c[i],c[i+1],c[i+2]],true);
+ }
+ ctx.putImageData(image,0,0);
+ if(light){
+  const f=g.field,w=g.detectorWidthMm,h=g.detectorHeightMm,x0=(f.x/100-.5)*w,x1=((f.x+f.width)/100-.5)*w,y0=(.5-f.y/100)*h,y1=(.5-(f.y+f.height)/100)*h;
+  const corners:V[]=[[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]],origins=g.parallel?corners.map(p=>[p[0],p[1]+source[1],source[2]] as V):corners.map(()=>source);
+  const line=(a:V,b:V)=>{const A=project(a),B=project(b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);};
+  ctx.strokeStyle='rgba(255,225,118,.85)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}ctx.stroke();
+  ctx.strokeStyle='rgba(255,225,118,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(source,[0,0,0]);ctx.stroke();ctx.setLineDash([]);
+ }
+ let count=0;for(const t of tags)count+=t;
+ canvas.dataset.anatomyPixels=String(count);canvas.dataset.rendered='true';canvas.dataset.renderer='software-3d';
+}
 export function XrayRoom3D({geometry:g,anatomy,light,tube}:{geometry:RoomGeometry;anatomy:RoomAnatomy|null;light:boolean;tube:boolean}){
- const host=useRef<HTMLDivElement>(null);
- const resetPending=useRef(false);
- const cameraState=useRef<{position:THREE.Vector3;target:THREE.Vector3}|null>(null);
- const [failure,setFailure]=useState(false),[reset,setReset]=useState(0);
- useEffect(()=>{
-  const el=host.current;if(!el)return;
-  let renderer:THREE.WebGLRenderer;
-  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch{setFailure(true);return;}
-  setFailure(false);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.setClearColor(0x142335);
-  renderer.outputColorSpace=THREE.SRGBColorSpace;
-  el.appendChild(renderer.domElement);renderer.domElement.dataset.testid='room-3d-canvas';
-  renderer.domElement.setAttribute('aria-label','Interactive three-dimensional regional X-ray room');
-  const scene=new THREE.Scene(),rig=new THREE.Group();scene.add(rig);
-  const vertical=g.beam==='vertical';if(vertical)rig.rotation.x=-Math.PI/2;
-  const camera=new THREE.PerspectiveCamera(42,1,.01,12);
-  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=true;controls.enableDamping=false;controls.minDistance=.15;controls.maxDistance=6;
-  const m=.001,w=g.detectorWidthMm*m,h=g.detectorHeightMm*m,sid=g.sidMm*m,beam=roomBeam(g);
-  const target=vertical?new THREE.Vector3(0,sid*.30,0):new THREE.Vector3(0,0,sid*.30);
-  if(cameraState.current){camera.position.copy(cameraState.current.position);controls.target.copy(cameraState.current.target);}
-  else{camera.position.copy(target).add(vertical?new THREE.Vector3(sid*.86,sid*.70,sid*.76):new THREE.Vector3(sid*.86,sid*.42,sid*.8));controls.target.copy(target);}
-  const metal=new THREE.MeshStandardMaterial({color:0xb3bec8,roughness:.48,metalness:.22}),dark=new THREE.MeshStandardMaterial({color:0x35485b,roughness:.65}),panel=new THREE.MeshStandardMaterial({color:0x5b7186,roughness:.72});
-  function box(parent:THREE.Group,x:number,y:number,z:number,sx:number,sy:number,sz:number,mat:THREE.Material){const mesh=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
-  box(rig,0,0,-.016,w+.02,h+.02,.032,metal);
-  box(rig,0,0,-.046,w+(vertical?.28:.08),h+(vertical?.38:.08),.025,panel);
-  box(rig,0,0,-.22,vertical?.12:.10,vertical?.15:h+.40,.33,dark);
-  const source=new THREE.Vector3(0,-beam.sourceOffsetMm*m,sid);
-  if(tube){
-   const head=new THREE.Group();head.position.copy(source);head.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),source.clone().negate().normalize());rig.add(head);
-   box(head,0,0,.11,.27,.20,.17,metal);box(head,0,0,.018,.16,.14,.05,dark);
-   box(head,0,0,-.01,.12,.10,.012,new THREE.MeshStandardMaterial({color:light?0xffdf7b:0x6a7886,emissive:light?0x866124:0x000000,emissiveIntensity:light?.7:0}));
-   box(rig,source.x,source.y,sid+.25,.075,.075,.20,metal);
-   box(rig,0,source.y+.28,sid+.34,.12,.56,.08,dark);
-  }
-  if(anatomy&&anatomy.positions.length){
-   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(anatomy.positions.slice(),3));geo.setAttribute('color',new THREE.BufferAttribute(anatomy.colours,3));geo.scale(m,m,m);
-   if(anatomy.kind==='triangles'){geo.computeVertexNormals();rig.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85})));}
-   else rig.add(new THREE.Points(geo,new THREE.PointsMaterial({vertexColors:true,size:.007,sizeAttenuation:true})));
-  }
-  if(light){
-   const f=g.field,x0=(f.x/100-.5)*w,x1=((f.x+f.width)/100-.5)*w,y0=(.5-f.y/100)*h,y1=(.5-(f.y+f.height)/100)*h;
-   const corners=[new THREE.Vector3(x0,y0,.001),new THREE.Vector3(x1,y0,.001),new THREE.Vector3(x1,y1,.001),new THREE.Vector3(x0,y1,.001)];
-   const from=g.parallel?corners.map(p=>new THREE.Vector3(p.x,p.y+source.y,sid)):corners.map(()=>source);
-   const rays:number[]=[];for(let i=0;i<4;i++){rays.push(...from[i].toArray(),...corners[i].toArray(),...corners[i].toArray(),...corners[(i+1)%4].toArray());}
-   rays.push(...source.toArray(),0,0,0);
-   const lines=new THREE.BufferGeometry();lines.setAttribute('position',new THREE.Float32BufferAttribute(rays,3));rig.add(new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color:0xffdc66,transparent:true,opacity:.85})));
-   const surface:number[]=[];for(let i=0;i<4;i++){const j=(i+1)%4;surface.push(...from[i].toArray(),...corners[i].toArray(),...corners[j].toArray(),...from[i].toArray(),...corners[j].toArray(),...from[j].toArray());}
-   const cone=new THREE.BufferGeometry();cone.setAttribute('position',new THREE.Float32BufferAttribute(surface,3));rig.add(new THREE.Mesh(cone,new THREE.MeshBasicMaterial({color:0xffdd66,transparent:true,opacity:.075,depthWrite:false,side:THREE.DoubleSide})));
-  }
-  const floor=new THREE.GridHelper(4,16,0x506277,0x293e51);floor.position.y=vertical?-.46:-h/2-.26;scene.add(floor);
-  scene.add(new THREE.HemisphereLight(0xf0f5ff,0x607080,2.1));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(1,2,2);scene.add(key);
-  const draw=()=>{renderer.render(scene,camera);renderer.domElement.dataset.rendered='true';};
-  const resize=()=>{const width=Math.max(1,el.clientWidth),height=Math.max(1,el.clientHeight);renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();draw();};
-  const observer=new ResizeObserver(resize);observer.observe(el);controls.addEventListener('change',draw);controls.update();resize();
-  return()=>{if(resetPending.current){cameraState.current=null;resetPending.current=false;}else cameraState.current={position:camera.position.clone(),target:controls.target.clone()};observer.disconnect();controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh||obj instanceof THREE.Points||obj instanceof THREE.LineSegments||obj instanceof THREE.GridHelper){obj.geometry.dispose();const mats=Array.isArray(obj.material)?obj.material:[obj.material];for(const mat of mats)mat.dispose();}});renderer.dispose();renderer.domElement.remove();};
- },[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,reset]);
- return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{height:280,width:'100%',touchAction:'none'}}/>{failure?<p role="status">3D rendering is unavailable on this device. Use the tube’s-eye or equipment view.</p>:<div className="room-equipment-caption"><span>Drag to orbit · pinch or scroll to zoom</span><button type="button" onClick={()=>{resetPending.current=true;setReset(v=>v+1)}}>Reset camera</button></div>}</div>;
+ const canvas=useRef<HTMLCanvasElement>(null),host=useRef<HTMLDivElement>(null);
+ const [cam,setCam]=useState<Camera>(initialCamera),[size,setSize]=useState({width:460,height:320});
+ const drag=useRef<{x:number;y:number;az:number;el:number}|null>(null);
+ useEffect(()=>{const el=host.current;if(!el)return;const resize=()=>{const width=Math.max(1,Math.min(720,Math.round(el.clientWidth)));setSize(s=>s.width===width?s:{width,height:Math.round(clamp(width*.79,280,420))})};const observer=new ResizeObserver(resize);observer.observe(el);resize();return()=>observer.disconnect()},[]);
+ useEffect(()=>{const c=canvas.current;if(!c)return;const frame=requestAnimationFrame(()=>render(c,g,anatomy,light,tube,cam));return()=>cancelAnimationFrame(frame)},[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,cam,size]);
+ function start(e:PointerEvent<HTMLCanvasElement>){e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,az:cam.azimuth,el:cam.elevation};}
+ function move(e:PointerEvent<HTMLCanvasElement>){const d=drag.current;if(d)setCam(s=>({...s,azimuth:d.az+(e.clientX-d.x)*.45,elevation:clamp(d.el-(e.clientY-d.y)*.45,-75,80)}));}
+ return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{width:'100%',touchAction:'none'}}>
+ <canvas ref={canvas} width={size.width} height={size.height} data-testid="room-3d-canvas" aria-label="Interactive three-dimensional regional X-ray room" style={{display:'block',width:'100%',height:'auto',touchAction:'none',borderRadius:8}} onPointerDown={start} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}/>
+ </div><div className="room-toolbar room-view-controls"><button type="button" aria-pressed={!cam.focus} onClick={()=>setCam({...initialCamera,focus:false})}>Room overview</button><button type="button" aria-pressed={cam.focus} onClick={()=>setCam({...initialCamera,focus:true,elevation:34})}>Focus anatomy</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom*1.2,.5,3)}))}>Zoom in</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom/1.2,.5,3)}))}>Zoom out</button></div><small>Drag to orbit · zoom or focus without changing acquisition geometry.</small></div>;
 }

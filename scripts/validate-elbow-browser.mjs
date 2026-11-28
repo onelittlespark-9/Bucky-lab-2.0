@@ -1,4 +1,4 @@
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 const port=4173,url='http://127.0.0.1:'+port;
@@ -6,7 +6,7 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
 let browser;
 try{
  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250));}
- browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ browser=process.env.BROWSER==='webkit'?await webkit.launch({headless:true}):await chromium.launch({headless:true,args:['--disable-webgl','--disable-gpu']});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);
@@ -19,7 +19,26 @@ try{
  const room=page.getByTestId('regional-xray-room');
  if(await room.getAttribute('data-beam')!=='vertical')throw Error('Elbow must use tabletop room');
  await page.getByTestId('room-3d-canvas').waitFor({timeout:30000});
- await page.waitForFunction(()=>document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.rendered==='true');
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
+ const roomCanvas=page.getByTestId('room-3d-canvas');
+ const roomRead=()=>roomCanvas.evaluate(c=>c.toDataURL());
+ const overview=await roomRead();
+ await room.getByRole('button',{name:'Focus anatomy'}).click();
+ await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,overview);
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>200);
+ const beforePose=await roomRead(),eyeBefore=await read();
+ await page.getByLabel(/Elbow flexion/).fill('30');
+ await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,beforePose);
+ await page.waitForFunction(s=>document.querySelector('[aria-label="Articulated elbow skeletal surface"]').toDataURL()!==s,eyeBefore);
+ const flexedRoom=await roomRead();
+ await page.getByLabel(/Elbow flexion/).fill('90');
+ await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,flexedRoom);
+ await roomCanvas.scrollIntoViewIfNeeded();
+ const beforeOrbit=await roomRead();
+ const bb=await roomCanvas.boundingBox();if(!bb)throw Error('Room canvas missing bounds');
+ await page.mouse.move(bb.x+bb.width/2,bb.y+bb.height/2);
+ await page.mouse.down();await page.mouse.move(bb.x+bb.width/2+45,bb.y+bb.height/2+18,{steps:5});await page.mouse.up();
+ await page.waitForFunction(s=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==s,beforeOrbit);
  await mkdir('browser-artifacts',{recursive:true});
  await page.screenshot({path:'browser-artifacts/elbow-3d-room.png',fullPage:true});
  await room.getByRole('button',{name:'Room + tube’s-eye',exact:true}).click();
@@ -63,8 +82,11 @@ try{
  const chest=page.getByTestId('regional-xray-room');
  if(await chest.getAttribute('data-beam')!=='horizontal')throw Error('PA chest must use upright room');
  await chest.getByTestId('room-3d-canvas').waitFor({timeout:30000});
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
  await page.getByTestId('registered-detector').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
+ await chest.getByRole('button',{name:'Focus anatomy'}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>200);
  await page.screenshot({path:'browser-artifacts/chest-3d-room.png',fullPage:true});
  await chest.getByRole('button',{name:'Room + tube’s-eye',exact:true}).click();
  await chest.getByRole('button',{name:'Light on',exact:true}).click();
@@ -74,6 +96,10 @@ try{
  await chest.getByLabel('Room SID').fill('150');
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.screenshot({path:'browser-artifacts/chest-upright-room.png',fullPage:true});
+ const expose=page.getByRole('button',{name:'Expose',exact:true}).filter({visible:true}).first();
+ await expose.click();
+ await page.waitForFunction(()=>{const c=document.querySelector('.radiograph-stage canvas');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<p.length;i+=4){min=Math.min(min,p[i]);max=Math.max(max,p[i]);}return max-min>40;},{},{timeout:45000});
+ await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
  if(errors.length)throw Error(errors.join('\n'));
- console.log('Mobile browser: real mesh loaded, flexion controls changed the surface, exposure produced bone-bearing pixels.');
+ console.log('Mobile '+(process.env.BROWSER||'chromium')+': nonblank 3D anatomy, orbit, shared pose changes, tube-eye and both regional exposures passed without WebGL.');
 }finally{await browser?.close();server.kill();}

@@ -160,3 +160,15 @@ if(roomMesh.positions.length!==musculoskeletal.triangles.length*9||firstPosition
 const ctSurface=volumeRoomAnatomy(tissue,fixed);
 if(!ctSurface.positions.length||ctSurface.positions.length!==ctSurface.colours.length||!ctSurface.positions.every(Number.isFinite))throw Error('3D CT anatomy must come from real attenuation samples');
 console.log('Validated source muscle meshes, their attenuation, and physically shared 3D anatomy coordinates.');
+
+import {poseElbow} from '../src/core/mesh-elbow';
+const sharedPose=poseElbow(musculoskeletal,musclePose);
+const sharedMesh=elbowRoomAnatomy(musculoskeletal,musclePose,sharedPose);
+if(sharedMesh.positions!==sharedPose.positions||sharedMesh.colours!==sharedPose.colours)throw Error('Room and acquisition must consume identical immutable pose buffers');
+const sharedImage=projectElbow(musculoskeletal,musclePose,sharedPose);
+if(!sharedImage.radiograph.every((v,i)=>v===muscleImage.radiograph[i]))throw Error('Shared mesh acquisition must preserve projection');
+const narrow=projectElbow(musculoskeletal,{...musclePose,field:{x:0,y:0,width:150,height:240}},sharedPose);
+if(!narrow.surface.every((v,i)=>v===sharedImage.surface[i]))throw Error('Collimation must not change the positioning anatomy');
+for(let y=0;y<240;y++)for(let x=150;x<300;x++)if(narrow.radiograph[(y*300+x)*4]!==8)throw Error('Collimation mismatch');
+if(ctSurface.kind!=='triangles'||ctSurface.positions.length%9!==0)throw Error('CT room needs a solid exterior mesh');
+console.log('Validated shared pose buffer identity, acquisition collimation and solid CT surfaces.');

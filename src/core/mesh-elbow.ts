@@ -69,18 +69,25 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export function projectElbow(model:ElbowModel,settings:ElbowSettings){
+export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array}
+export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
+ const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
+ const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
+ let i=0;for(const t of tris){layers[i/9]=t.bone;for(const p of t.points){positions.set(elbowPhysicalPoint(model,settings,p,t.bone,t.tissue==='muscle'),i);colours.set(t.tissue==='muscle'?[.72,.38,.30]:[.92,.83,.66],i);i+=3;}}
+ return {positions,colours,layers};
+}
+export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseElbow(model,settings)){
  const {width:w,height:h}=ELBOW_PIXELS,n=w*h;
- const included=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
- const layerCount=Math.max(3,...new Set(included.map(t=>t.bone+1)));
+ const layerCount=Math.max(3,...new Set(Array.from(posed.layers,n=>n+1)));
  const layers=Array.from({length:layerCount},()=>new Float32Array(n)),depth=new Float32Array(n).fill(-Infinity),shading=new Float32Array(n),isMuscle=new Uint8Array(n);
  const angleTan=Math.tan((settings.tubeAngleDeg??0)*Math.PI/180);
- function screen(p:Point,tri:BoneTriangle):Point{
-  const [x,y,z]=elbowPhysicalPoint(model,settings,p,tri.bone,tri.tissue==='muscle');
+ function screen(i:number):Point{
+  const [x,y,z]=posed.positions.subarray(i,i+3);
   return [w/2+x,h/2-y-z*angleTan,z];
  }
- for(const tri of included){
-  const [a,b,c]=tri.points.map(p=>screen(p,tri));
+ for(let i=0;i<posed.layers.length;i++){
+  const bone=posed.layers[i],offset=i*9;
+  const a=screen(offset),b=screen(offset+3),c=screen(offset+6);
   const det=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(det)<1e-8)continue;
   const xmin=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),xmax=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),
         ymin=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),ymax=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
@@ -91,8 +98,8 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings){
    const v=((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0]))/det;
    if(u<0||v<0||u+v>1)continue;
    const z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=y*w+x;
-   layers[tri.bone][i]+=Math.sign(det)*z;
-   if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=tri.tissue==='muscle'?1:0;}
+   layers[bone][i]+=Math.sign(det)*z;
+   if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=bone>=3?1:0;}
   }
  }
  const surface=new Uint8ClampedArray(n*4),radiograph=new Uint8ClampedArray(n*4);
