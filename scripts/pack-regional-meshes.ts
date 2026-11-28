@@ -12,6 +12,9 @@ gltf.scene.updateMatrixWorld(true);
 const muscleBytes=await readFile(root+'/muscles.glb');
 const muscleGltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(muscleBytes.buffer.slice(muscleBytes.byteOffset,muscleBytes.byteOffset+muscleBytes.byteLength) as ArrayBuffer,'');
 muscleGltf.scene.updateMatrixWorld(true);
+const ligamentBytes=await readFile(root+'/ligaments.glb');
+const ligamentGltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(ligamentBytes.buffer.slice(ligamentBytes.byteOffset,ligamentBytes.byteOffset+ligamentBytes.byteLength) as ArrayBuffer,'');
+ligamentGltf.scene.updateMatrixWorld(true);
 const left=(id:string)=>id.endsWith('.l');
 const hand=(id:string)=>left(id)&&(/finger|thumb|metacarpal/.test(id)||/^ta2-125[0-9]\.l$|^ta2-1269\.l$/.test(id));
 const foot=(id:string)=>left(id)&&(/toe|metatarsal/.test(id)||/^ta2-(1448|1468|1484|1486|1487|1488|1489|1500|1502|1514)\.l$/.test(id));
@@ -62,11 +65,17 @@ for(const region of MESH_REGIONS){
  if(region==='Thoracic spine')return Math.abs(x)<.13&&y>1.12&&y<1.46&&lower<1.42&&Y>1.18;
  if(region==='Lumbar spine')return Math.abs(x)<.12&&y>.92&&y<1.22&&lower<1.15&&Y>.97;
  if(region==='Facial bones')return y>1.49&&lower>1.45&&Y<1.75;if(!left(id))return false;if(['Hand','Wrist','Forearm'].includes(region))return x>.18&&y<1.13&&y>.69&&lower<(region==='Forearm'?1.12:region==='Wrist'?.91:.86)&&Y>(region==='Hand'?.70:region==='Wrist'?.78:.83);return x<.18&&y<.85&&lower<(region==='Knee'?.48:region==='Tibia/fibula'?.49:region==='Ankle'?.13:.09)&&Y>(region==='Knee'?.40:region==='Tibia/fibula'?.08:.01);}).map(([id])=>id);
- names.push(...muscles);
+ const bounds=names.map(id=>index.nodes[id].box);
+ const low=[0,1,2].map(i=>Math.min(...bounds.map(b=>b[i]))-.008),high=[0,1,2].map(i=>Math.max(...bounds.map(b=>b[i+3]))+.008);
+ // Select registered connective meshes in the bony region; prioritise the
+ // examination centre if the packed format's 256-layer budget is exceeded.
+ const candidates=Object.entries(index.nodes).filter(([id,v])=>v.layer==='ligaments'&&v.c.every((q,i)=>q>=low[i]&&q<=high[i])&&(!c.minY||v.c[1]>=c.minY)&&(!c.maxY||v.c[1]<=c.maxY)).sort((a,b)=>a[1].c.reduce((sum,q,i)=>sum+(q-c.centre[i])**2,0)-b[1].c.reduce((sum,q,i)=>sum+(q-c.centre[i])**2,0));
+ const connective=candidates.slice(0,Math.max(0,255-names.length-muscles.length)).map(([id])=>id);
+ names.push(...muscles,...connective);
  const positions:number[]=[],layers:number[]=[];
  // Keep complete source triangles; clip only the positioning/attenuation field at runtime, never amputate individual triangles.
  for(let layer=0;layer<names.length;layer++){
-  const asset=layer<boneCount?gltf:muscleGltf;
+  const asset=layer<boneCount?gltf:layer<boneCount+muscles.length?muscleGltf:ligamentGltf;
   const id=asset.parser.json.nodes.findIndex((v:{name?:string})=>v.name===names[layer]);if(id<0)throw Error('Missing source bone '+names[layer]);
   const node=await asset.parser.getDependency('node',id) as THREE.Object3D;
   node.traverse(obj=>{if(!(obj instanceof THREE.Mesh))return;const g=obj.geometry as THREE.BufferGeometry,p=g.getAttribute('position'),ix=g.getIndex();
@@ -92,6 +101,6 @@ for(const region of MESH_REGIONS){
   const direction=frame(region==='Hand'||region==='Wrist'?longitudinal.clone():region==='Ankle'?new THREE.Vector3(0,-1,.5):new THREE.Vector3(0,-1,0)).normalize();
   hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers,distalDirection:direction.toArray()};
  }
- await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
- console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+layers.length+' triangles');
+ await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
+ console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+connective.length+' / '+candidates.length+' connective structures, '+layers.length+' triangles');
 }
