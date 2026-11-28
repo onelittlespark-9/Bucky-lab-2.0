@@ -118,7 +118,8 @@ console.log('Validated fixed detector presets, collimator independence, row orie
 import {readFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {decodeElbowMesh,projectElbow,hingePoint,type ElbowSettings} from '../src/core/mesh-elbow';
+import {decodeElbowMesh,addElbowMuscles} from '../src/core/mesh-elbow-source';
+import {projectElbow,hingePoint,type ElbowSettings} from '../src/core/mesh-elbow';
 await MeshoptDecoder.ready;
 const meshBytes=await readFile('public/anatomy/radregistry-source/bones.glb');
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(meshBytes.buffer.slice(meshBytes.byteOffset,meshBytes.byteOffset+meshBytes.byteLength) as ArrayBuffer,'');
@@ -146,7 +147,7 @@ const angledElbow=projectElbow(elbow,{...elbowSettings,flexion:90,tubeAngleDeg:2
 if(angledElbow.surface.every((v,i)=>v===flexed.surface[i])||angledElbow.radiograph.every((v,i)=>v===flexed.radiograph[i]))throw Error('Tube angle must change both elbow view and exposure');
 console.log('Validated shared room geometry, regional receptor dimensions and skeletal tube angle.');
 
-import {addElbowMuscles,elbowPhysicalPoint} from '../src/core/mesh-elbow';
+import {elbowPhysicalPoint} from '../src/core/mesh-elbow';
 import {elbowRoomAnatomy,volumeRoomAnatomy} from '../src/core/room-anatomy';
 const muscleBytes=await readFile('public/anatomy/radregistry-source/muscles.glb');
 const muscleGltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(muscleBytes.buffer.slice(muscleBytes.byteOffset,muscleBytes.byteOffset+muscleBytes.byteLength) as ArrayBuffer,'');
@@ -172,3 +173,11 @@ if(!narrow.surface.every((v,i)=>v===sharedImage.surface[i]))throw Error('Collima
 for(let y=0;y<240;y++)for(let x=150;x<300;x++)if(narrow.radiograph[(y*300+x)*4]!==8)throw Error('Collimation mismatch');
 if(ctSurface.kind!=='triangles'||ctSurface.positions.length%9!==0)throw Error('CT room needs a solid exterior mesh');
 console.log('Validated shared pose buffer identity, acquisition collimation and solid CT surfaces.');
+
+import {decodePackedElbow} from '../src/core/mesh-elbow';
+const packedBytes=await readFile('public/anatomy/regional/elbow-left.bin');
+const packed=decodePackedElbow(packedBytes.buffer.slice(packedBytes.byteOffset,packedBytes.byteOffset+packedBytes.byteLength) as ArrayBuffer);
+const packedImage=projectElbow(packed,musclePose);
+let difference=0;for(let i=0;i<packedImage.radiograph.length;i+=4)difference+=Math.abs(packedImage.radiograph[i]-muscleImage.radiograph[i]);
+if(difference/(packedImage.radiograph.length/4)>1)throw Error('Packed anatomy altered the simulated exposure');
+console.log('Validated packed production anatomy against licensed source exposure.');
