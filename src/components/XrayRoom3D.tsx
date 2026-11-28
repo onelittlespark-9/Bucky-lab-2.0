@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {roomBeam,type RoomGeometry} from '../core/room-geometry';
+import {fieldGeometry,type RoomGeometry} from '../core/room-geometry';
 import type {RoomAnatomy} from '../core/room-anatomy';
 
 type V=[number,number,number];
@@ -16,13 +16,12 @@ function box(faces:Face[],centre:V,size:V,colour:V,transform:(p:V)=>V=p=>p){
  const vertices:V[]=Array.from({length:8},(_,i)=>transform([centre[0]+((i&1)?.5:-.5)*size[0],centre[1]+((i&2)?.5:-.5)*size[1],centre[2]+((i&4)?.5:-.5)*size[2]]));
  for(const q of boxFaces)for(const ids of [[q[0],q[1],q[2]],[q[0],q[2],q[3]]])faces.push({p:ids.map(i=>vertices[i]),colour});
 }
-function equipment(g:RoomGeometry,tube:boolean,light:boolean){
+function equipment(g:RoomGeometry,tube:boolean,light:boolean,source:V){
  const faces:Face[]=[],w=g.detectorWidthMm,h=g.detectorHeightMm,sid=g.sidMm,vertical=g.beam==='vertical';
  const metal:V=[.78,.82,.85],dark:V=[.20,.27,.34],panel:V=[.42,.51,.59];
  box(faces,[0,0,-16],[w+20,h+20,32],metal);
  box(faces,[0,0,-42],[w+(vertical?260:70),h+(vertical?340:70),20],panel);
  box(faces,[0,0,-178],[vertical?150:100,vertical?150:h+300,260],dark);
- const source:V=[0,-roomBeam(g).sourceOffsetMm,sid];
  if(tube){
   const forward=unit(source),right:V=[1,0,0],up=unit(cross(forward,right));
   const local=(p:V):V=>[source[0]+right[0]*p[0]+up[0]*p[1]+forward[0]*p[2],source[1]+right[1]*p[0]+up[1]*p[1]+forward[1]*p[2],source[2]+right[2]*p[0]+up[2]*p[1]+forward[2]*p[2]];
@@ -46,6 +45,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  const span=cam.focus?Math.max(g.detectorWidthMm,g.detectorHeightMm)*1.85:Math.max(g.sidMm*1.38,g.detectorWidthMm*2,g.detectorHeightMm*2);
  const scale=Math.min(W,H)/span*cam.zoom;
  const project=(p:V):V=>{const v=sub(world(p),target);return [W*.5+dot(v,right)*scale,H*.50-dot(v,up)*scale,dot(v,view)]};
+ const beam=fieldGeometry(g);
  const skinDepth=new Float32Array(n).fill(-Infinity),skinPixels=new Uint8ClampedArray(n*3);
  const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean,isSkin=false)=>{
   const A=project(a),B=project(b),C=project(c),det=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(det)<.0001)return;
@@ -59,7 +59,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
    if(z<=depth[i])continue;depth[i]=z;tags[i]=isAnatomy?1:0;pixels[i*4]=red;pixels[i*4+1]=green;pixels[i*4+2]=blue;
   }
  };
- const {faces,source}=equipment(g,tube,light);
+ const {faces}=equipment(g,tube,light,beam.source);
  for(const f of faces)tri(f.p[0],f.p[1],f.p[2],f.colour,false);
  if(anatomy?.kind==='triangles'){
   const p=anatomy.positions,c=anatomy.colours;
@@ -68,16 +68,32 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  if(anatomy?.skin&&anatomy.skin.opacity>0){
   const {positions:p,colours:c,opacity}=anatomy.skin;
   for(let i=0;i+8<p.length;i+=9)tri([p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]],[p[i+6],p[i+7],p[i+8]],[c[i],c[i+1],c[i+2]],true,true);
-  for(let i=0;i<n;i++)if(Number.isFinite(skinDepth[i])&&skinDepth[i]>=depth[i]){tags[i]=1;for(let j=0;j<3;j++)pixels[i*4+j]=Math.round(pixels[i*4+j]*(1-opacity)+skinPixels[i*3+j]*opacity);}
+  for(let i=0;i<n;i++)if(Number.isFinite(skinDepth[i])&&skinDepth[i]>=depth[i]){tags[i]=1;depth[i]=skinDepth[i];for(let j=0;j<3;j++)pixels[i*4+j]=Math.round(pixels[i*4+j]*(1-opacity)+skinPixels[i*3+j]*opacity);}
  }
+ // Recover the visible surface point from the orthographic room camera.
+ // Apply light only where that point lies inside the acquisition beam.
+ let illuminated=0;
+ if(light)for(let i=0;i<n;i++){
+  if(!tags[i])continue;
+  const u=(i%W+.5-W*.5)/scale,v=(H*.5-Math.floor(i/W)-.5)/scale,d=depth[i];
+  const wx=target[0]+right[0]*u+up[0]*v+view[0]*d;
+  const wy=target[1]+right[1]*u+up[1]*v+view[1]*d;
+  const wz=target[2]+right[2]*u+up[2]*v+view[2]*d;
+  const inside=g.beam==='vertical'?beam.containsPoint(wx,-wz,wy):beam.containsPoint(wx,wy,wz);
+  if(!inside)continue;
+  illuminated++;
+  pixels[i*4]=pixels[i*4]*.68+255*.32;
+  pixels[i*4+1]=pixels[i*4+1]*.68+226*.32;
+  pixels[i*4+2]=pixels[i*4+2]*.68+144*.32;
+ }
+ canvas.dataset.illuminatedPixels=String(illuminated);
  ctx.putImageData(image,0,0);
  if(light){
-  const f=g.field,w=g.detectorWidthMm,h=g.detectorHeightMm,x0=(f.x/100-.5)*w,x1=((f.x+f.width)/100-.5)*w,y0=(.5-f.y/100)*h,y1=(.5-(f.y+f.height)/100)*h;
-  const corners:V[]=[[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]],origins=g.parallel?corners.map(p=>[p[0],p[1]+source[1],source[2]] as V):corners.map(()=>source);
+  const corners=beam.corners,origins=corners.map(beam.rayOrigin);
   const line=(a:V,b:V)=>{const A=project(a),B=project(b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);};
   for(let i=0;i<4;i++){const j=(i+1)%4,A=project(origins[i]),B=project(corners[i]),C=project(corners[j]),D=project(origins[j]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.fillStyle='rgba(76,192,242,.095)';ctx.fill();}
   ctx.strokeStyle='rgba(105,210,255,.85)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}ctx.stroke();
-  ctx.strokeStyle='rgba(255,225,118,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(source,[0,0,0]);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='rgba(255,225,118,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(beam.rayOrigin(beam.centre),beam.centre);ctx.stroke();ctx.setLineDash([]);
  }
  let count=0;for(const t of tags)count+=t;
  canvas.dataset.anatomyPixels=String(count);canvas.dataset.rendered='true';canvas.dataset.renderer='software-3d';

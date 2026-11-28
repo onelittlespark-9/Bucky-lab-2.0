@@ -12,6 +12,7 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
  const detectorY=154,sourceY=detectorY-g.sidMm*scale,sourceX=180+beam.sourceOffsetMm*scale;
  const low=180-g.detectorHeightMm*scale/2,high=180+g.detectorHeightMm*scale/2;
  const first=180+beam.fieldTopMm*scale,last=180+beam.fieldBottomMm*scale;
+ const fieldCentre=180+beam.fieldCentreMm*scale;
  const parallelOffset=beam.sourceOffsetMm*scale;
  const lightPath=g.parallel?`M ${first+parallelOffset} ${sourceY} L ${first} ${detectorY} L ${last} ${detectorY} L ${last+parallelOffset} ${sourceY} Z`:`M ${sourceX} ${sourceY} L ${first} ${detectorY} L ${last} ${detectorY} Z`;
  // Rotate around the centre of the equipment drawing for upright room orientation.
@@ -34,7 +35,7 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
       <rect x={low-24} y={detectorY+5} width={high-low+48} height="13" rx="3" fill="#52677a"/>
       <rect x={low} y={detectorY-2} width={high-low} height="7" rx="2" fill="#a5b4c3" stroke="#d5e1ec"/>
       <rect x={low-12} y={detectorY+18} width={high-low+24} height="7" rx="2" fill="#34465a"/>
-      {light&&available&&<g data-testid="room-light-rays"><path d={lightPath} fill="#f9da65" fillOpacity=".16" stroke="#f9da65" strokeOpacity=".8" strokeWidth="1"/><path d={`M ${sourceX} ${sourceY} L 180 ${detectorY}`} stroke="#f9da65" strokeDasharray="4 3" strokeWidth="1.5"/><path d={`M ${first} ${detectorY} H ${last}`} stroke="#ffe695" strokeWidth="3"/></g>}
+      {light&&available&&<g data-testid="room-light-rays"><path d={lightPath} fill="#f9da65" fillOpacity=".16" stroke="#f9da65" strokeOpacity=".8" strokeWidth="1"/><path d={`M ${g.parallel?fieldCentre+parallelOffset:sourceX} ${sourceY} L ${fieldCentre} ${detectorY}`} stroke="#f9da65" strokeDasharray="4 3" strokeWidth="1.5"/><path d={`M ${first} ${detectorY} H ${last}`} stroke="#ffe695" strokeWidth="3"/></g>}
       {tube&&<g data-testid="room-tube"><path d={`M ${sourceX} ${sourceY-26} V ${sourceY-49} H 180`} stroke="#60798e" strokeWidth="7" fill="none"/><g transform={`translate(${sourceX} ${sourceY}) rotate(${-angle})`}><rect x="-25" y="-30" width="50" height="25" rx="5" fill="url(#room-metal)" stroke="#d6e2ec"/><rect x="-16" y="-7" width="32" height="9" rx="2" fill="#273d50" stroke="#8198ad"/><rect x="-11" y="2" width="22" height="4" rx="1" fill={light?'#ffe394':'#415467'}/></g></g>}
     </g>
    </svg>
