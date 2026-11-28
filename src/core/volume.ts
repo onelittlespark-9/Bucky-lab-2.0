@@ -1,8 +1,8 @@
 export interface VoxelBounds{x0:number;x1:number;y0:number;y1:number;z0:number;z1:number}
 export interface AnatomyRegion{region:string;side?:'left'|'right';bounds:VoxelBounds;source:'segmentation';structures?:string[]}
 export interface SourcePatientGeometry{dimensions:[number,number,number];spacingMm:[number,number,number];originMm:[number,number,number]}
-export interface VolumeManifest{version:1;caseId:string;encoding:'int16-le';compression?:'gzip';dimensions:[number,number,number];spacingMm:[number,number,number];volumeUrl:string;regionsUrl?:string;segmentations?:{regionsUrl?:string};huRange:[number,number];source:{name:string;record:string;doi:string;case:string;patientType:'postmortem'|'living'|'synthetic';licence:string};canonical:{orientation:string;voxelOrder:'x-fastest';sourceAffine:number[][];affine?:number[][]};provenance?:{kind:string;method:string;clinicalSource:boolean;qualityReferences?:string[];notes?:string};coverage?:{region:string;sourceBounds:VoxelBounds;sourcePatient?:SourcePatientGeometry;structures?:string[];method:string;modalities:string[]}}
-export interface PatientVolume{manifest:VolumeManifest;hu:Int16Array;regions:AnatomyRegion[]}
+export interface VolumeManifest{version:1;caseId:string;encoding:'int16-le';compression?:'gzip';dimensions:[number,number,number];spacingMm:[number,number,number];volumeUrl:string;regionsUrl?:string;segmentations?:{regionsUrl?:string};articulation?:{registrationUrl:string;labelsUrl:string};huRange:[number,number];source:{name:string;record:string;doi:string;case:string;patientType:'postmortem'|'living'|'synthetic';licence:string};canonical:{orientation:string;voxelOrder:'x-fastest';sourceAffine:number[][];affine?:number[][]};provenance?:{kind:string;method:string;clinicalSource:boolean;qualityReferences?:string[];notes?:string};coverage?:{region:string;sourceBounds:VoxelBounds;sourcePatient?:SourcePatientGeometry;structures?:string[];method:string;modalities:string[]}}
+export interface PatientVolume{manifest:VolumeManifest;hu:Int16Array;regions:AnatomyRegion[];articulation?:import('./teaching-volume').RegisteredPoseData}
 const loadedVolumes:PatientVolume[]=[];export function largestLoadedVolume(){return loadedVolumes.reduce<PatientVolume|null>((best,v)=>!best||v.hu.length>best.hu.length?v:best,null)}export function latestLoadedVolume(){return loadedVolumes.length?loadedVolumes[loadedVolumes.length-1]:null}
 function validTriplet(v:unknown):v is[number,number,number]{return Array.isArray(v)&&v.length===3&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0)}
 function validate(m:VolumeManifest){if(m.version!==1||m.encoding!=='int16-le'||m.canonical?.voxelOrder!=='x-fastest')throw new Error('Unsupported canonical volume');if(!validTriplet(m.dimensions)||!validTriplet(m.spacingMm))throw new Error('Invalid volume geometry');if(!m.volumeUrl||!Array.isArray(m.huRange)||m.huRange.length!==2)throw new Error('Invalid volume manifest')}
@@ -22,3 +22,16 @@ export function huAt(v:PatientVolume,x:number,y:number,z:number){const[nx,ny,nz]
 /** Map a regional voxel into the common source-patient voxel frame. */
 export function regionalToSourceVoxel(v:PatientVolume,x:number,y:number,z:number):[number,number,number]{const b=v.manifest.coverage?.sourceBounds;return b?[x+b.x0,y+b.y0,z+b.z0]:[x,y,z]}
 
+
+export async function loadArticulation(volume:PatientVolume):Promise<void>{
+ const descriptor=volume.manifest.articulation;if(!descriptor)return;
+ const [registrationResponse,labelResponse]=await Promise.all([fetch(descriptor.registrationUrl),fetch(descriptor.labelsUrl)]);
+ if(!registrationResponse.ok||!labelResponse.ok)throw Error('Registered articulation assets unavailable');
+ const registration=await registrationResponse.json() as {caseId:string;dimensions:number[];spacingMm:number[];segments:import('./teaching-volume').RegisteredPoseSegment[]};
+ const {caseId,dimensions,spacingMm}=volume.manifest;
+ if(registration.caseId!==caseId||!Array.isArray(registration.dimensions)||registration.dimensions.length!==3||!dimensions.every((v,i)=>v===registration.dimensions[i])||!Array.isArray(registration.spacingMm)||registration.spacingMm.length!==3||!spacingMm.every((v,i)=>Math.abs(v-registration.spacingMm[i])<1e-6)||!Array.isArray(registration.segments)||!registration.segments.length)throw Error('Articulation registration does not match source volume');
+ let bytes=await labelResponse.arrayBuffer();if(isGzip(bytes))bytes=await gunzip(bytes);
+ if(bytes.byteLength!==volume.hu.length*2)throw Error('Articulation label size mismatch');
+ const view=new DataView(bytes),labels=new Uint16Array(volume.hu.length);for(let i=0;i<labels.length;i++)labels[i]=view.getUint16(i*2,true);
+ volume.articulation={labels,segments:registration.segments};
+}
