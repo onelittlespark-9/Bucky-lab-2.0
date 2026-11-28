@@ -30,7 +30,18 @@ export function registeredSegmentSampler(segment:RegisteredSegment,rotation:Phys
  if(!spacing.every(v=>Number.isFinite(v)&&v>0)||!segment.pivotMm.every(Number.isFinite)||!rotation.every(Number.isFinite)||!segment.boundsMm.min.every((v,i)=>Number.isFinite(v)&&Number.isFinite(segment.boundsMm.max[i])&&v<=segment.boundsMm.max[i]))throw Error('Invalid physical segment registration');
  return (x:number,y:number,z:number)=>{
   const p=inverseJointPoint([x*spacing[0],y*spacing[1],z*spacing[2]],segment.pivotMm,rotation);
-  if(p.some((v,i)=>v<segment.boundsMm.min[i]||v>segment.boundsMm.max[i]))return -1000;
+  if(p.some((v,i)=>v<segment.boundsMm.min[i]-1e-7||v>segment.boundsMm.max[i]+1e-7))return -1000;
   return sample(Math.round(p[0]/spacing[0]),Math.round(p[1]/spacing[1]),Math.round(p[2]/spacing[2]));
  };
+}
+
+/** A registered segment can carry parent transforms, ordered root-to-leaf.
+ * Each pivot is expressed in the original CT frame. Undo ancestors first,
+ * then the child's local transform. No segmentation is fabricated.
+ */
+export interface SegmentJointPose {pivotMm:PhysicalPoint;rotation:PhysicalPoint}
+export function inverseJointChain(point:PhysicalPoint,chain:readonly SegmentJointPose[]):PhysicalPoint{
+ let p=point;
+ for(const joint of chain)p=inverseJointPoint(p,joint.pivotMm,joint.rotation);
+ return p;
 }
