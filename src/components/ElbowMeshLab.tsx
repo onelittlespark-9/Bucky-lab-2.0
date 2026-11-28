@@ -1,8 +1,8 @@
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
-import {elbowRoomAnatomy} from '../core/room-anatomy';
+import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,elbowEnvelopeDisplay,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {renderRoomSurface} from '../core/room-surface-projection';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 const {width:w,height:h}=ELBOW_PIXELS;
@@ -10,14 +10,16 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  const view=position.projection==='Lateral'?'Lateral':'AP';
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
  const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:{x:20,y:20,width:260,height:200},kVp:57,mAs:3,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm});
- const [retry,setRetry]=useState(0);
+ const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(.8);
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
  const drag=useRef<{mode:'move'|'size';x:number;y:number;field:ElbowSettings['field']}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);
  const posed=useMemo(()=>model?poseElbowWithEnvelope(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
- const anatomy=useMemo(()=>model&&posed?elbowRoomAnatomy(model,settings,posed):null,[model,posed]);
+ const anatomy=useMemo(()=>posed?elbowEnvelopeDisplay(posed,skinOpacity):null,[posed,skinOpacity]);
+ const geometry={sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}};
+ const preview=useMemo(()=>anatomy?renderRoomSurface(anatomy,geometry):null,[anatomy,settings.sidCm,settings.tubeAngleDeg]);
  const result=useMemo(()=>model&&posed?projectElbow(model,settings,posed):null,[model,settings,posed]);
- useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;const img=ctx.createImageData(w,h);img.data.set(exposed?result.radiograph:result.surface);ctx.putImageData(img,0,0)},[result,exposed]);
+ useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;c.width=!exposed&&preview?preview.width:w;c.height=!exposed&&preview?preview.height:h;const img=ctx.createImageData(c.width,c.height);img.data.set(exposed?result.radiograph:preview?.data??result.surface);ctx.putImageData(img,0,0)},[result,exposed,preview]);
  function update(p:Partial<ElbowSettings>){setExposed(false);setSettings(s=>({...s,...p}))}
  function field(p:Partial<ElbowSettings['field']>){setExposed(false);setSettings(s=>({...s,field:{...s.field,...p}}))}
  function startField(e:React.PointerEvent,mode:'move'|'size'){e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={mode,x:e.clientX,y:e.clientY,field:{...settings.field}};}
@@ -36,6 +38,7 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  <label>Field vertical offset (mm): {settings.field.y}<input type="range" min="-100" max="200" value={settings.field.y} onChange={e=>field({y:+e.target.value})}/></label>
  <label>Field width (mm): {settings.field.width}<input type="range" min="30" max="300" value={settings.field.width} onChange={e=>field({width:+e.target.value})}/></label>
  <label>Field height (mm): {settings.field.height}<input type="range" min="30" max="240" value={settings.field.height} onChange={e=>field({height:+e.target.value})}/></label></div></details>
+ <label>Skin opacity <input aria-label="Elbow skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label>
  <div className="stage-actions"><button onClick={()=>setExposed(false)}>Position</button></div>
  {exposed&&<ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/>}
  <details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>

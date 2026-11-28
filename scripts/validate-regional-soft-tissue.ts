@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {decodeRegionalMesh,withRegionalEnvelope,poseRegionalMesh,atlasTorsoDisplay,type RegionalRegistration} from '../src/core/regional-mesh';
-import {decodePackedElbow,poseElbowWithEnvelope,projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
+import {decodePackedElbow,poseElbowWithEnvelope,elbowEnvelopeDisplay,projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
 import {MESH_REGIONS,meshSlug} from '../src/core/mesh-regions';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
@@ -39,7 +39,11 @@ for(const view of ['AP','Lateral'] as const){
  const settings:ElbowSettings={view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,kVp:57,mAs:3,sidCm:110,field:{x:0,y:0,width:300,height:240}};
  const posed=poseElbowWithEnvelope(elbow,settings);
  assert.ok(posed.regionalEnvelopeLayer!==undefined);
- const result=projectElbow(elbow,settings,posed);assert.ok(result.lineIntegral.some(v=>v>.15));count++;
+ const result=projectElbow(elbow,settings,posed);assert.ok(result.lineIntegral.some(v=>v>.15));
+ const display=elbowEnvelopeDisplay(posed,.8);assert.ok(display.skin.positions.length>0);
+ const bp:number[]=[],bl:number[]=[];for(let i=0;i<posed.layers.length;i++)if(posed.layers[i]<3){bp.push(...posed.positions.subarray(i*9,i*9+9));bl.push(posed.layers[i]);}
+ const bones=projectElbow(elbow,settings,{positions:new Float32Array(bp),colours:new Float32Array(bp.length),layers:new Uint16Array(bl),boneOnly:true});
+ assert.ok(result.lineIntegral.filter((v,i)=>v>.05&&bones.lineIntegral[i]<.001).length>10,view+' lacks elbow soft tissue');count++;
 }
 assert.equal(count,RADIOGRAPHIC_POSITIONS.filter(p=>p.region!=='Chest'&&p.region!=='Abdomen').length);
 console.log('Validated '+count+' non-torso projections with shared synthetic outer soft tissue.');

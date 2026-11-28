@@ -40,9 +40,9 @@ export function relativeDetectorFluence(logAttenuation:number,mAs:number,sidCm:n
 // Regional synthetic material budget: the residual outer envelope is adipose-
 // equivalent tissue, not a segmented fat layer. Bone chord shell is an
 // educational approximation, not a cortical thickness measurement.
-export function regionalRay(envelope:number,bone:number,muscle:number,cortex:number,spectrum:ReturnType<typeof chestSpectrum>,obliquity=1){
+export function regionalRay(envelope:number,bone:number,muscle:number,cortex:number,spectrum:ReturnType<typeof chestSpectrum>,obliquity=1,backgroundSoftFraction=0){
  const b=clamp(bone,0,Math.max(0,envelope)),m=clamp(muscle,0,Math.max(0,envelope-b)),c=clamp(cortex,0,b),fat=Math.max(0,envelope-b-m);
  let transmission=0;
- for(const s of spectrum)transmission+=s.weight*Math.exp(-obliquity*(s.cortex*c+s.bone*(b-c)*.75+s.soft*m+s.fat*fat));
+ for(const s of spectrum)transmission+=s.weight*Math.exp(-obliquity*(s.cortex*c+s.bone*(b-c)*.75+s.soft*(m+fat*backgroundSoftFraction)+s.fat*fat*(1-backgroundSoftFraction)));
  return Math.max(0,-Math.log(Math.max(1e-12,Math.min(1,transmission))));
 }
