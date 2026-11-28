@@ -1,0 +1,22 @@
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {gunzipSync,gzipSync} from 'node:zlib';
+// Extend the examination crop from the SAME registered CT source, never a second patient.
+const sourceDir='public/cases/totalseg-s1397';
+const source=JSON.parse(await readFile(sourceDir+'/manifest.json','utf8'));
+const chest=JSON.parse(await readFile('public/cases/regional/male/chest/manifest.json','utf8'));
+const raw=gunzipSync(await readFile(sourceDir+'/volume.i16.gz'));
+const [nx,ny,nz]=source.dimensions;
+if(raw.length!==nx*ny*nz*2)throw Error('Canonical CT payload does not match manifest');
+const target=chest.coverage.sourceBounds;
+const bounds={x0:0,x1:nx-1,y0:0,y1:ny-1,z0:Math.max(0,target.z0-30),z1:nz-1};
+const dimensions=[nx,ny,bounds.z1-bounds.z0+1];
+const crop=raw.subarray(bounds.z0*nx*ny*2,(bounds.z1+1)*nx*ny*2);
+const centre=[(target.x0+target.x1)/2,(target.y0+target.y1)/2,(target.z0+target.z1)/2];
+const affine=source.canonical.sourceAffine.map((row,i)=>i===3?row:[row[0],row[1],row[2],row[3]+row[2]*bounds.z0]);
+const dir='public/cases/regional/male/chest-context';await mkdir(dir,{recursive:true});
+const result={...chest,caseId:chest.caseId+'-context',dimensions,volumeUrl:'/cases/regional/male/chest-context/volume.i16.gz',regionsUrl:source.segmentations.regionsUrl,canonical:{...source.canonical,affine},coverage:{...chest.coverage,sourceBounds:bounds,targetCentreVoxel:centre,method:'same-source expanded thoracic positioning context; original examination centre retained'}};
+const gz=gzipSync(crop,{level:6});
+if(gz.length>25*1024*1024)throw Error('Expanded chest context exceeds static asset limit');
+await writeFile(dir+'/volume.i16.gz',gz);
+await writeFile(dir+'/manifest.json',JSON.stringify(result,null,2));
+console.log('Expanded chest context: '+dimensions.join('×')+' voxels; source centre '+centre.join(',')+'; '+gz.length+' bytes.');
