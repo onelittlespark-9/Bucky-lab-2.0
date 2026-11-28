@@ -158,5 +158,29 @@
     "licence": "CC0 1.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_ankle_-_lateral.jpg",
     "markers": []
+  },
+  "ankle-ap": {
+    "file": "X-ray of normal ankle - frontal.jpg",
+    "note": "Adult frontal ankle reference; obtained following a sprain, without visible injury.",
+    "author": "Mikael Häggström, MD",
+    "licence": "CC0 1.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_ankle_-_frontal.jpg",
+    "markers": []
+  },
+  "ankle-mortise": {
+    "file": "X-ray of normal ankle - 15 degrees internal rotation.jpg",
+    "note": "Adult ankle at 15 degrees internal rotation; assess mortise opening rather than assuming ideal positioning.",
+    "author": "Mikael Häggström, MD",
+    "licence": "CC0 1.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_ankle_-_15_degrees_internal_rotation.jpg",
+    "markers": []
+  },
+  "hip-ap": {
+    "file": "X-ray of a normal hip.jpg",
+    "note": "Cropped AP contralateral hip from a published pelvic examination; not a dedicated acquisition.",
+    "author": "Mikael Häggström, MD",
+    "licence": "CC0 1.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:X-ray_of_a_normal_hip.jpg",
+    "markers": []
   }
 }
