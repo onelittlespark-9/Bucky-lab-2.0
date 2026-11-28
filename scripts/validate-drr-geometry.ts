@@ -206,3 +206,34 @@ for(const region of MESH_REGIONS){
  }
  console.log('Validated source-derived regional skeletal projection coverage: '+region);
 }
+
+import {receptorPoint,renderRoomSurface} from '../src/core/room-surface-projection';
+const surfaceGeometry={sidMm:1800,sourceDistanceMm:1660,detectorWidthMm:350,detectorHeightMm:430,tubeAngleDeg:0,beam:'horizontal' as const,field:{x:0,y:0,width:100,height:100}};
+const p0=receptorPoint([20,30,0],surfaceGeometry);
+if(p0[0]!==20||p0[1]!==30)throw Error('Receptor points must map identically to the focal view');
+const p1=receptorPoint([20,30,140],surfaceGeometry);
+if(Math.abs(p1[0]-20*1800/1660)>1e-6||Math.abs(p1[1]-30*1800/1660)>1e-6)throw Error('Surface perspective must match acquisition magnification');
+const previewMesh=renderRoomSurface(ctSurface,surfaceGeometry,1.65,80);
+if(previewMesh.visible<100||!previewMesh.data.some((v,i)=>i%4===3&&v===255))throw Error('Reconstructed surface must project nonblank through the same focal geometry');
+console.log('Validated reconstructed surface and focal-spot receptor projection.');
+
+const perspectiveNear=projectElbow(musculoskeletal,{...musclePose,sidCm:100},sharedPose);
+const perspectiveFar=projectElbow(musculoskeletal,{...musclePose,sidCm:180},sharedPose);
+if(perspectiveNear.surface.every((v,i)=>v===perspectiveFar.surface[i])||perspectiveNear.radiograph.every((v,i)=>v===perspectiveFar.radiograph[i]))throw Error('Mesh SID must affect both projected positioning and exposure');
+console.log('Validated divergent mesh positioning/exposure changes with SID.');
+
+import {regionalDisplayMesh,type RegionalRegistration} from '../src/core/regional-mesh';
+for(const region of MESH_REGIONS){
+ const bytes=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin');
+ const m=decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer);
+ const meta=JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8')) as RegionalRegistration;
+ if(m.structures<=m.boneCount||meta.muscles.length!==m.structures-m.boneCount)throw Error('Missing regional muscle material '+region);
+ const p=RADIOGRAPHIC_POSITIONS.find(p=>p.region===region)!,pose=poseRegionalMesh(m,region,p.projection,0,0,0),bones=regionalDisplayMesh(pose,false);
+ if(bones.positions.length>=pose.positions.length)throw Error('Bone-only display did not isolate material');
+ const [w,h]=regionalDetectorCm(p).map(v=>v*10),options:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,field:{x:0,y:0,width:w,height:h}};
+ const empty={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
+ const full=projectElbow(empty,options,pose,{width:w,height:h}),boneImage=projectElbow(empty,options,{...bones,layers:pose.layers.filter(l=>l<m.boneCount),boneOnly:true},{width:w,height:h});
+ if(full.radiograph.every((v,i)=>v===boneImage.radiograph[i]))throw Error('Muscles did not contribute attenuation '+region);
+ if(meta.hinge){const hng=meta.hinge,moved=poseRegionalMesh(m,region,p.projection,0,0,0,25,hng.distalLayers,hng.pivot,hng.axis,hng.distalDirection);const exposure=projectElbow(empty,options,moved,{width:w,height:h});if(full.radiograph.every((v,i)=>v===exposure.radiograph[i]))throw Error('Joint movement did not change exposure '+region);}
+ console.log('Validated registered regional tissue and joint material: '+region+' ('+m.boneCount+' bone / '+(m.structures-m.boneCount)+' muscle meshes)');
+}

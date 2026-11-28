@@ -1,21 +1,31 @@
 import {meshSlug,type MeshRegion} from './mesh-regions';
 import type {PosedElbow} from './mesh-elbow';
-export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
- const v=new DataView(buffer);if(v.byteLength<12||v.getUint32(0,true)!==0x31474d52)throw Error('Missing regional anatomy binary');
- const count=v.getUint32(4,true),structures=v.getUint32(8,true);
- if(!count||structures<2||structures>256||v.byteLength!==12+count*40)throw Error('Regional anatomy file invalid');
+ const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
+ const count=v.getUint32(4,true),structures=v.getUint32(8,true),boneCount=v.getUint32(12,true);
+ if(!count||structures<2||structures>256||boneCount<2||boneCount>structures||v.byteLength!==16+count*40)throw Error('Regional anatomy file invalid');
  const positions=new Float32Array(count*9),layers=new Uint16Array(count);
- for(let i=0;i<count;i++){const o=12+i*40,layer=v.getUint32(o,true);if(layer>=structures)throw Error('Invalid structure index');layers[i]=layer;for(let j=0;j<9;j++)positions[i*9+j]=v.getFloat32(o+4+j*4,true);}
+ for(let i=0;i<count;i++){const o=16+i*40,layer=v.getUint32(o,true);if(layer>=structures)throw Error('Invalid structure index');layers[i]=layer;for(let j=0;j<9;j++)positions[i*9+j]=v.getFloat32(o+4+j*4,true);}
  if(!positions.every(Number.isFinite)||new Set(layers).size!==structures)throw Error('Incomplete anatomical geometry');
- return {positions,layers,structures};
+ return {positions,layers,structures,boneCount};
 }
-export async function loadRegionalMesh(region:MeshRegion){const r=await fetch('/anatomy/regional/'+meshSlug(region)+'.bin',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Regional anatomy asset unavailable');return decodeRegionalMesh(await r.arrayBuffer());}
-export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number):PosedElbow{
+export async function loadRegionalMesh(region:MeshRegion){const r=await fetch('/anatomy/regional/'+meshSlug(region)+'.bin',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Regional anatomy asset unavailable');const mesh=decodeRegionalMesh(await r.arrayBuffer());const meta=await fetch('/anatomy/regional/'+meshSlug(region)+'.json',{cache:'no-cache'});if(!meta.ok)throw Error('Regional registration metadata unavailable');const registration=await meta.json();if(registration.region!==region||!Array.isArray(registration.bones)||registration.bones.length!==mesh.boneCount||!Array.isArray(registration.muscles)||registration.muscles.length!==mesh.structures-mesh.boneCount)throw Error('Regional registration metadata mismatch');return {...mesh,registration:registration as RegionalRegistration};}
+export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number,flexion=0,distalLayers:readonly number[]=[],joint:[number,number,number]=[0,0,0],axis:[number,number,number]=[1,0,0],direction:[number,number,number]=[0,-1,0]):PosedElbow{
  const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection),a=(rotation+(lateral?90:oblique?45:mortise?15:0))*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ const distal=new Set(distalLayers),norm=Math.hypot(...axis)||1,ax=axis[0]/norm,ay=axis[1]/norm,az=axis[2]/norm;
  const positions=new Float32Array(mesh.positions.length),colours=new Float32Array(positions.length);
- let minZ=Infinity;for(let i=0;i<positions.length;i+=3){const px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);colours.set([.91,.83,.68],i);}
+ let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){let px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];const layer=mesh.layers[Math.floor(i/9)];if(flexion&&(distal.has(layer)||layer>=mesh.boneCount)){const u=px-joint[0],v=py-joint[1],w=pz-joint[2],d=ax*u+ay*v+az*w;const t=distal.has(layer)?1:Math.max(0,Math.min(1,.5+(u*direction[0]+v*direction[1]+w*direction[2])/80));const angle=flexion*Math.PI/180*t*t*(3-2*t),co=Math.cos(angle),si=Math.sin(angle);px=joint[0]+u*co+(ay*w-az*v)*si+ax*d*(1-co);py=joint[1]+v*co+(az*u-ax*w)*si+ay*d*(1-co);pz=joint[2]+w*co+(ax*v-ay*u)*si+az*d*(1-co);}positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);colours.set(mesh.layers[Math.floor(i/9)]<mesh.boneCount?[.91,.83,.68]:[.72,.38,.30],i);}
  // Position the selected rigid regional anatomy above the receptor without changing shape.
- for(let i=2;i<positions.length;i+=3)positions[i]+=12-minZ;
- return {positions,colours,layers:mesh.layers,boneOnly:true};
+ for(let i=2;i<positions.length;i+=3)positions[i]+=8-(Number.isFinite(contactZ)?contactZ:minZ);
+ return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount};
+}
+
+/** Display selection never changes the exposure's posed buffer or material labels. */
+export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
+ if(showMuscles)return {positions:pose.positions,colours:pose.colours,kind:'triangles' as const};
+ const positions:number[]=[],colours:number[]=[];
+ for(let i=0;i<pose.layers.length;i++){if(pose.layers[i]>=(pose.boneCount??3))continue;positions.push(...pose.positions.subarray(i*9,i*9+9));colours.push(...pose.colours.subarray(i*9,i*9+9));}
+ return {positions:new Float32Array(positions),colours:new Float32Array(colours),kind:'triangles' as const};
 }
