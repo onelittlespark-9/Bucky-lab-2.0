@@ -80,6 +80,6 @@ const sourceSample=(x:number,y:number,z:number)=>x===0&&y===0&&z>=0&&z<=10?1000:
 const extendedSampler=registeredSegmentSampler(segment,[0,0,0],[1,1,2],sourceSample);
 const flexedSampler=registeredSegmentSampler(segment,[90,0,0],[1,1,2],sourceSample);
 if(extendedSampler(0,0,8)!==1000||flexedSampler(0,0,8)!==-1000||flexedSampler(0,-16,0)!==1000)throw Error('Physical joint attenuation transformation regression');
-const p=inverseJointPoint([0,-16,0],[0,0,0],[90,0,0]);
-if(Math.abs(p[2]-16)>1e-6)throw Error('Physical joint inverse mapping regression');
+const inverseMappedPoint=inverseJointPoint([0,-16,0],[0,0,0],[90,0,0]);
+if(Math.abs(inverseMappedPoint[2]-16)>1e-6)throw Error('Physical joint inverse mapping regression');
 console.log('Validated registered segment inverse sampling with anisotropic voxels.');
