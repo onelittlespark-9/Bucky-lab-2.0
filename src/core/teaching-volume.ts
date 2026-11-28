@@ -1,4 +1,4 @@
-import {inverseJointChain} from './articulated-patient';
+import {inverseJointChain,poseToJointTransforms} from './articulated-patient';
 import type{PatientVolume}from'./volume';
 import type{CaseProvenance}from'./cases';
 
@@ -52,4 +52,26 @@ export function poseTeachingVolume(base:TeachingVolume,labels:Uint16Array,segmen
   }
   return hu;
  }};
+}
+
+/** A source-specific registration describes the neutral source joint frame and
+ * the mapping from the displayed rig's Euler coordinates into CT coordinates.
+ * No fallback masks or guessed pivot locations are permitted.
+ */
+export interface RegisteredPoseSegment {
+ label:number;
+ joints:readonly {joint:import('./articulated-patient').PatientJoint; pivotMm:import('./articulated-patient').PhysicalPoint; sourceRotation:import('./articulated-patient').PhysicalPoint; axisMap:readonly [number,number,number]}[];
+}
+export interface RegisteredPoseData {labels:Uint16Array;segments:readonly RegisteredPoseSegment[]}
+export function createAcquisitionTeachingVolume(base:TeachingVolume,pose:import('./radiographic-positions').FullBodyPose,registration?:RegisteredPoseData):TeachingVolume{
+ if(!registration)return base;
+ const transforms=new Map(poseToJointTransforms(pose).map(t=>[t.joint,t.rotation]));
+ const segments=registration.segments.map(segment=>({label:segment.label,chain:segment.joints.map(j=>{
+  if(j.joint==='root')throw Error('Root rotation belongs to acquisition geometry');
+  const angles=transforms.get(j.joint);
+  if(!angles||new Set(j.axisMap.map(Math.abs)).size!==3||!j.axisMap.every(a=>Number.isInteger(a)&&Math.abs(a)>=1&&Math.abs(a)<=3)||!j.sourceRotation.every(Number.isFinite))throw Error('Invalid joint coordinate registration');
+  const rotation=j.axisMap.map((axis,i)=>Math.sign(axis)*(angles[Math.abs(axis)-1]-j.sourceRotation[Math.abs(axis)-1])) as [number,number,number];
+  return {pivotMm:j.pivotMm,rotation};
+ })}));
+ return poseTeachingVolume(base,registration.labels,segments);
 }
