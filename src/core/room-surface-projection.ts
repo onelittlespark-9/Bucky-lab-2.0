@@ -24,5 +24,14 @@ export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,off
   }
  }
  let visible=0;for(const d of depth)if(Number.isFinite(d))visible++;
- return {width,height,data,visible};
+ if(anatomy.skin&&anatomy.skin.opacity>0){
+ const skin=renderRoomSurface({positions:anatomy.skin.positions,colours:anatomy.skin.colours,kind:'triangles'},g,scale,offsetYmm),alpha=anatomy.skin.opacity;
+ for(let i=0;i<n;i++)if(skin.data[i*4+3]&&skin.depth[i]>=depth[i]){
+  const a=data[i*4+3]/255,out=alpha+a*(1-alpha);
+  if(!a)visible++;
+  for(let j=0;j<3;j++)data[i*4+j]=(skin.data[i*4+j]*alpha+data[i*4+j]*a*(1-alpha))/out;
+  data[i*4+3]=Math.round(out*255);
+ }
+}
+ return {width,height,data,visible,depth};
 }
