@@ -87,10 +87,10 @@ def main():
     for n,material,key in [("trachea","airway","trachea"),("pulmonary_vein","soft","pulmonary_vessels"),("costal_cartilages","soft","costal_cartilages"),("aorta","soft","aorta")]:
         emit(key,material,mask(n)[sl],"TotalSegmentator source label")
     emit("ct_hu_fat","soft",fat,"CT HU threshold -190 to -30; not independently annotated",2)
-    # Retain all source structure geometry in one frame. A 25 MiB limit is
+    # Retain all source structure geometry in one frame. A 40 MiB local-review limit is
     # enforced rather than silently dropping labels or resizing the anatomy.
     count=sum(len(t) for t in triangles);size=16+40*count
-    if size>25*1024*1024:raise ValueError(f"Packed candidate {size} exceeds asset limit")
+    if size>40*1024*1024:raise ValueError(f"Packed candidate {size} exceeds local review limit")
     a.out.mkdir(parents=True,exist_ok=True)
     binary=struct.pack("<4I",0x32474d52,count,len(names),bone_count)+b"".join(t.tobytes() for t in triangles)
     (a.out/"chest.bin").write_bytes(binary)
