@@ -265,6 +265,8 @@ for(const region of ['Chest','Abdomen'] as const){
 }
 
 import {processChestImage} from '../src/core/chest-image';
+import {chordOverlap} from '../src/core/mesh-elbow';
+if(chordOverlap(10,90,40,70)!==30||chordOverlap(10,20,30,40)!==0||chordOverlap(Infinity,-Infinity,20,50)!==0||chordOverlap(10,30,20,40)!==10)throw Error('Cardiac/lung chord overlap regression');
 {
  const bytes=await readFile('public/anatomy/regional/chest.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/chest.json','utf8')) as RegionalRegistration;
  const m={...decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer),registration};
@@ -274,24 +276,34 @@ import {processChestImage} from '../src/core/chest-image';
  const full=projectElbow(dummy,cfg,pose,detector);
  const isolated=(keys:string[])=>projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:names.map(n=>keys.includes(n)?1:0)},detector).lineIntegral;
  const lung=isolated(['lung_l','lung_r']),heart=isolated(['heart']),vessel=isolated(['pulmonary_vessels']),envelope=isolated(['skin']);
+ const additive=projectElbow(dummy,cfg,{...pose,heartChordLayer:undefined},detector);
+ let correctedOverlap=0;
+ for(let i=0;i<lung.length;i++){
+  const delta=full.lineIntegral[i]-additive.lineIntegral[i];
+  if(delta<-.0001||((lung[i]===0||heart[i]===0)&&delta>.0001))throw Error('Cardiac substitution changed unrelated attenuation');
+  if(delta>.01)correctedOverlap++;
+ }
+ if(correctedOverlap<100)throw Error('Registered cardiac/lung overlap must be materially corrected');
+ console.log('Cardiac/lung overlap corrected on '+correctedOverlap+' detector pixels');
  const {mkdir,writeFile}=await import('node:fs/promises');await mkdir('browser-artifacts',{recursive:true});
  const pgm=(a:Uint8ClampedArray)=>Buffer.concat([Buffer.from('P5\n350 430\n255\n'),Buffer.from(a.filter((_,i)=>i%4===0))]);
  await writeFile('browser-artifacts/chest-processed-pa.pgm',pgm(full.radiograph));
  const baseline=projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:registration.materials!.map(m=>m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025)},detector);
- await writeFile('browser-artifacts/chest-previous-pa.pgm',pgm(baseline.radiograph));
+ await writeFile('browser-artifacts/chest-legacy-response-new-geometry.pgm',pgm(baseline.radiograph));
  const noVessels=projectElbow(dummy,cfg,{...pose,materialWeights:pose.materialWeights!.map((v,i)=>names[i]==='pulmonary_vessels'?0:v)},detector);
- let lungSum=0,lungN=0,heartSum=0,heartN=0,vesselSum=0,vesselN=0,clipped=0,bodyN=0;
+ let lungSum=0,lungN=0,heartSum=0,heartN=0,vesselSum=0,vesselN=0,clipped=0,bodyN=0,leftLungN=0,rightLungN=0,positiveVessels=0;
  for(let i=0;i<lung.length;i++){
   const g=full.radiograph[i*4];
   if(envelope[i]>.15){bodyN++;if(g>=244)clipped++;}
-  if(lung[i]>.65&&heart[i]<.08){lungSum+=g;lungN++;if(vessel[i]>.015){vesselSum+=g-noVessels.radiograph[i*4];vesselN++;}}
+  if(lung[i]>.65&&heart[i]<.08){lungSum+=g;lungN++;if(i%350<175)leftLungN++;else rightLungN++;if(vessel[i]>.015){const diff=g-noVessels.radiograph[i*4];vesselSum+=diff;vesselN++;if(diff>0)positiveVessels++;}}
   if(heart[i]>.65){heartSum+=g;heartN++;}
  }
  console.log('Chest ROI counts lung '+lungN+', heart '+heartN+', vessel '+vesselN+'; max line integrals '+[lung,heart,vessel,envelope].map(a=>a.reduce((m,v)=>Math.max(m,v),0).toFixed(3)).join(', '));
- if(lungN<500||heartN<100||vesselN<30)throw Error('Atlas must contain measurable lung, heart and intrapulmonary vessel projections');
+ console.log('Bilateral lung core coverage '+leftLungN+' / '+rightLungN+'; positive vessel pixels '+positiveVessels+' / '+vesselN);
+ if(lungN<10000||leftLungN<3500||rightLungN<3500||heartN<2500||vesselN<100)throw Error('Atlas must contain measurable lung, heart and intrapulmonary vessel projections');
  const lungMean=lungSum/lungN,heartMean=heartSum/heartN,vesselBoost=vesselSum/vesselN;
  console.log('Chest ROI: lung '+lungMean.toFixed(1)+', heart '+heartMean.toFixed(1)+', source vessel contrast '+vesselBoost.toFixed(2)+' ('+vesselN+' pixels), clipping '+(100*clipped/bodyN).toFixed(2)+'%');
- if(heartMean-lungMean<12||vesselBoost<1||clipped/bodyN>.02)throw Error('Insufficient chest tissue separation or excessive clipping');
+ if(heartMean-lungMean<30||vesselBoost<1||positiveVessels/vesselN<.65||clipped/bodyN>.02)throw Error('Insufficient chest tissue separation or excessive clipping');
  const narrow=projectElbow(dummy,{...cfg,field:{x:0,y:0,width:175,height:430}},pose,detector);
  const adjusted=processChestImage(narrow.lineIntegral,narrow.fieldMask,350,430,{brightness:20,contrast:1.3,detail:1.4});
  for(let y=0;y<430;y++)for(let x=175;x<350;x++)if(adjusted[(y*350+x)*4]!==8)throw Error('Chest postprocessing leaks beyond collimation');

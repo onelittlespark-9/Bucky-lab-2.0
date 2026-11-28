@@ -21,8 +21,11 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // Position the selected rigid regional anatomy above the receptor without changing shape.
  for(let i=2;i<positions.length;i+=3)positions[i]+=8-(Number.isFinite(contactZ)?contactZ:minZ);
  const tissueNames=mesh.registration?[...mesh.registration.bones,...mesh.registration.muscles]:[];
- const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.34:m==='envelope'?.30:m==='lung'?-.225:m==='airway'?-.29:tissueNames[i]==='pulmonary_vessels'?.235:tissueNames[i]==='heart'?.055:tissueNames[i]==='aorta'?.055:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
- return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):undefined};
+ // Chest coefficients are relative to the soft-tissue envelope: aerated lung
+ // replaces most soft-tissue attenuation, while cardiac blood/muscle adds
+ // attenuation above that baseline. These are educational, not calibrated HU.
+ const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.42:m==='envelope'?.42:m==='lung'?-.38:m==='airway'?-.065:tissueNames[i]==='pulmonary_vessels'?.32:tissueNames[i]==='heart'?.18:tissueNames[i]==='diaphragm'?.10:tissueNames[i]==='aorta'?.075:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
+ return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Display selection never changes the exposure's posed buffer or material labels. */
