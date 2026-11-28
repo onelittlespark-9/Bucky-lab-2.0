@@ -3,8 +3,8 @@ import {roomBeam,type RoomGeometry} from '../core/room-geometry';
 import './RegionalXrayRoom.css';
 import {XrayRoom3D} from './XrayRoom3D';
 import type {RoomAnatomy} from '../core/room-anatomy';
-type Props={region:string;projection:string;geometry:RoomGeometry;children:(light:boolean)=>ReactNode;onAngle:(value:number)=>void;onSid?:(value:number)=>void;available:boolean;anatomy?:RoomAnatomy|null};
-export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,onSid,available,anatomy}:Props){
+type Props={region:string;projection:string;geometry:RoomGeometry;children:(light:boolean)=>ReactNode;onAngle:(value:number)=>void;onSid?:(value:number)=>void;available:boolean;anatomy?:RoomAnatomy|null;exposed?:boolean};
+export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,onSid,available,anatomy,exposed=false}:Props){
  const [light,setLight]=useState(true),[tube,setTube]=useState(true),[mode,setMode]=useState<'room'|'eye'|'3d'>('3d');
  const beam=roomBeam(g),vertical=g.beam==='vertical';
  // Side elevation is scaled to fit; the receptor-plane view beneath it retains the actual aspect ratio.
@@ -26,8 +26,8 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
    <button type="button" aria-pressed={tube} onClick={()=>setTube(v=>!v)}>Tube {tube?'visible':'hidden'}</button>
    <button type="button" aria-pressed={light} onClick={()=>setLight(v=>!v)}>Light {light?'on':'off'}</button>
   </div>
-  {mode==='3d'&&<XrayRoom3D geometry={g} anatomy={available?anatomy??null:null} light={light&&available} tube={tube}/>}
-  {mode==='room'&&<div className="room-equipment" data-testid="equipment-elevation">
+  {mode==='3d'&&!exposed&&<XrayRoom3D geometry={g} anatomy={available?anatomy??null:null} light={light&&available} tube={tube}/>}
+  {mode==='room'&&!exposed&&<div className="room-equipment" data-testid="equipment-elevation">
    <svg viewBox="0 0 360 184" role="img" aria-label={(vertical?'Tabletop':'Upright')+' X-ray tube, detector and beam side elevation'}>
     <defs><linearGradient id="room-metal" x1="0" x2="1"><stop stopColor="#a5b4c3"/><stop offset="1" stopColor="#40556a"/></linearGradient></defs>
     <g transform={transform}>
@@ -40,7 +40,7 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
    </svg>
    <div className="room-equipment-caption"><span>{vertical?'Overhead tube → table receptor':'Horizontal tube → wall receptor'}</span><span>{g.parallel?'Parallel-beam pilot':'Divergent beam'} · schematic</span></div>
   </div>}
-  <details className="room-eye-details" open={mode!=='3d'}><summary>Tube’s-eye positioning and collimation</summary><div className="room-eye-label"><span>TUBE’S-EYE · {region.toUpperCase()} · {projection.toUpperCase()}</span><span>{g.detectorWidthMm/10} × {g.detectorHeightMm/10} cm IR</span></div>
+  <details className="room-eye-details" open={mode!=='3d'||exposed}><summary>{exposed?'Simulated radiograph':'Tube’s-eye positioning and collimation'}</summary><div className="room-eye-label"><span>TUBE’S-EYE · {region.toUpperCase()} · {projection.toUpperCase()}</span><span>{g.detectorWidthMm/10} × {g.detectorHeightMm/10} cm IR</span></div>
   <div className="room-regional-viewport" data-testid="tube-eye-viewport">{children(light)}</div></details>
   <div className="room-readouts"><span>SID <b>{g.sidMm/10} cm{g.parallel?' ref.':''}</b></span><span>CR <b>{g.tubeAngleDeg}°</b></span><span>Field <b>{Math.round(beam.fieldWidthMm/10*10)/10} × {Math.round(beam.fieldHeightMm/10*10)/10} cm</b></span></div>
   <div className="room-geometry-controls"><label>Tube angle (°)<input aria-label="Room tube angle" type="range" min="-30" max="30" step="1" value={g.tubeAngleDeg} onChange={e=>onAngle(+e.target.value)}/></label>{onSid&&<label>Source-to-image distance (cm)<input aria-label="Room SID" type="range" min="70" max="200" step="5" value={g.sidMm/10} onChange={e=>onSid(+e.target.value)}/></label>}</div>
