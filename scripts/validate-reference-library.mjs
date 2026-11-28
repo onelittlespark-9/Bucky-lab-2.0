@@ -61,6 +61,25 @@ try{
     assert.match(await hub.locator('[data-projection-exposure="elbow-ap"] [data-factor="mas"]').innerText(),/3 mAs/);
    }
    if(title==='Radiographic anatomy'){
+    const atlas=hub.locator('.exposure-library');
+    const region=atlas.getByLabel('Anatomical region');
+    const projection=atlas.getByLabel('Projection',{exact:true});
+    const regions=await region.locator('option').allTextContents();
+    const visited=new Set();
+    for(const name of regions){
+     await region.selectOption(name);
+     for(const id of await projection.locator('option').evaluateAll(items=>items.map(item=>item.value))){
+      await projection.selectOption(id);
+      assert.equal(await atlas.locator('[data-projection-exposure="'+id+'"]').count(),1);
+      assert.equal(await atlas.getByRole('button',{name:/^Practise /}).count(),1);
+      visited.add(id);
+     }
+    }
+    assert.equal(visited.size,38);
+    await region.selectOption('Elbow');
+    await projection.selectOption('elbow-ap');
+    await atlas.getByRole('button',{name:'Radial head',exact:true}).click();
+    assert.equal(await atlas.locator('.reference-anatomy-pin').count(),1);
     const imgs=hub.locator('.learning-example-image');
     assert.deepEqual(await imgs.evaluateAll(nodes=>nodes.map(n=>new URL(n.src).pathname)),
       ['/clinical-reference/chest-pa-normal.jpg','/clinical-reference/abdomen-axial-normal.png']);
@@ -93,7 +112,7 @@ try{
     const projections=await select.locator('option').evaluateAll(options=>options.map(o=>o.value));
     for(const id of projections){
      await select.selectOption(id);
-     const realIds=["elbow-ap","elbow-lateral","wrist-pa","wrist-lateral","hand-pa","hand-oblique","knee-ap","knee-lateral","foot-dp","foot-oblique","foot-lateral"];
+     const realIds=["chest-pa-erect","elbow-ap","elbow-lateral","wrist-pa","wrist-lateral","hand-pa","hand-oblique","knee-ap","knee-lateral","foot-dp","foot-oblique","foot-lateral"];
      const isReal=realIds.includes(id);
      const expected=isReal?[]:[`/reference/${id}-position.svg`,`/reference/${id}-collimation.svg`];
      if(isReal){

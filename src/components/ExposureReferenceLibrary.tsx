@@ -1,12 +1,18 @@
 import {useState} from 'react';
 import {EXPOSURE_REFERENCE_LIBRARY, exposureReference} from '../core/exposure-reference-library';
+import {LEARNING_VISUALS} from '../core/learning-visuals';
 import reviewed from '../core/real-radiograph-manifest.json';
 import './ExposureReferenceLibrary.css';
 import {projectionExposure} from '../core/projection-exposures';
 import {ProjectionExposureDetails} from './ProjectionExposureGuide';
 
-interface RealImage{file:string;note:string;author:string;licence:string;sourceUrl:string;markers:{x:number;y:number;label:string}[]}
-const radiographs:Record<string,RealImage>=reviewed;
+interface RealImage{src?:string;note:string;author:string;licence:string;sourceUrl:string;markers:{x:number;y:number;label:string}[]}
+const chest = LEARNING_VISUALS.anatomy.find(item => item.src === '/clinical-reference/chest-pa-normal.jpg');
+const radiographs: Record<string, RealImage> = {...reviewed};
+if (chest?.source) {
+ radiographs['chest-pa-erect'] = {src: chest.src, note: chest.caption, author: chest.source.author,
+  licence: chest.source.licence, sourceUrl: chest.source.url, markers: chest.markers ?? []};
+}
 
 function ReferenceIllustration({src,alt,caption}: {src:string;alt:string;caption:string}){
  const[error,setError]=useState(false);
@@ -16,29 +22,36 @@ function ReferenceIllustration({src,alt,caption}: {src:string;alt:string;caption
 function ClinicalRadiograph({examId,title,record}: {examId:string;title:string;record:RealImage}){
  const[error,setError]=useState(false);
  const [showLabels,setShowLabels]=useState(true);
+ const [selected,setSelected]=useState<string | null>(null);
  return <figure className="reference-real-figure">
   <p className="reference-image-kind">Real radiograph · {title}</p>
   {error?<p role="alert">The verified clinical radiograph could not be loaded. Refer to written projection guidance.</p>:
    <div className="reference-real-image-wrap">
-    <img key={examId} className="reference-real-image" data-clinical-reference={examId} src={`/clinical-reference/${examId}.jpg`} alt={`Clinical radiograph of ${title.toLowerCase()}, as acquired. ${record.note}`} loading="eager" decoding="async" onError={()=>setError(true)}/>
-    {showLabels && record.markers.map((m,i)=><span key={m.label} className="reference-anatomy-pin" style={{left:`${m.x}%`,top:`${m.y}%`}} title={m.label} aria-label={`${i+1}: ${m.label}`}>{i+1}</span>)}
+    <img key={examId} className="reference-real-image" data-clinical-reference={examId} src={record.src ?? `/clinical-reference/${examId}.jpg`} alt={`Clinical radiograph of ${title.toLowerCase()}, as acquired. ${record.note}`} loading="eager" decoding="async" onError={()=>setError(true)}/>
+    {showLabels && record.markers.map((m,i)=>(!selected || selected === m.label) && <span key={m.label} className="reference-anatomy-pin" style={{left:`${m.x}%`,top:`${m.y}%`}} title={m.label} aria-label={`${i+1}: ${m.label}`}>{i+1}</span>)}
    </div>}
   <figcaption>
    <strong>Expected radiographic anatomy — not a photograph of patient positioning.</strong>
    <p>{record.note}</p>
-   {record.markers.length>0&&<><button className="reference-toggle-labels" type="button" aria-pressed={showLabels} onClick={()=>setShowLabels(v=>!v)}>{showLabels?'Hide':'Show'} anatomical labels</button>
-   <ol className="reference-anatomy-key">{record.markers.map(m=><li key={m.label}>{m.label}</li>)}</ol></>}
+   {record.markers.length>0&&<><button className="reference-toggle-labels" type="button" aria-pressed={showLabels} onClick={()=>{setSelected(null);setShowLabels(v=>!v)}}>{showLabels?'Hide':'Show'} anatomical labels</button>
+   <ol className="reference-anatomy-key">{record.markers.map(m=><li key={m.label}><button type="button" aria-pressed={showLabels && selected===m.label} onClick={()=>{setSelected(selected===m.label?null:m.label);setShowLabels(true)}}>{m.label}</button></li>)}</ol></>}
    <p>Image by {record.author}. <a href={record.sourceUrl} target="_blank" rel="noopener noreferrer">Original and attribution</a> · {record.licence}. No clinical positioning photograph is claimed.</p>
   </figcaption>
  </figure>;
 }
-export function ExposureReferenceLibrary({initialId='chest-pa-erect'}:{initialId?:string}={}){
+export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='reference', onPractise}:{
+ initialId?:string; mode?:'reference'|'atlas'|'review'; onPractise?:(id:string)=>void;
+}={}){
  const[start,setStart]=useState(initialId),entry=exposureReference(start);
  const real=radiographs[entry.id];
+ const regions = [...new Set(EXPOSURE_REFERENCE_LIBRARY.map(item => item.region))];
+ const choices = mode==='atlas' ? EXPOSURE_REFERENCE_LIBRARY.filter(item => item.region===entry.region) : EXPOSURE_REFERENCE_LIBRARY;
  return <section className="exposure-library">
-  <div className="reference-library-head"><div><span className="panel-kicker">EXAMINATION REFERENCE</span><h2>Examination guidance</h2><p>Select a projection to inspect radiographic appearance, patient setup, centring and image evaluation criteria.</p></div>
-   <label>Projection<select value={entry.id} onChange={e=>setStart(e.target.value)}>{EXPOSURE_REFERENCE_LIBRARY.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
+  <div className="reference-library-head"><div><h2>{mode==='atlas'?'Anatomy atlas':mode==='review'?'Reference for '+entry.title:'Examination guidance'}</h2></div>
+   {mode==='atlas' && <label>Anatomical region<select value={entry.region} onChange={e=>{const first=EXPOSURE_REFERENCE_LIBRARY.find(item=>item.region===e.target.value);if(first)setStart(first.id)}}>{regions.map(region=><option key={region}>{region}</option>)}</select></label>}
+   {mode!=='review' && <label>Projection<select value={entry.id} onChange={e=>setStart(e.target.value)}>{choices.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
   </div>
+  {onPractise && <button type="button" onClick={()=>onPractise(entry.id)}>Practise {entry.title}</button>}
   <section className="reference-images-section" aria-label="Projection-specific examples">
    <h3>{real?'Real radiograph and positioning guidance':'Positioning and collimation references'}</h3>
    {real?<div className="reference-real-grid">
@@ -50,10 +63,10 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect'}:{initialId
       <h4>Collimation / area of interest</h4><p>{entry.areaOfInterest}</p>
      </article>
    </div>:<><p className="reference-source-note">A verified photographic or radiographic example has not yet been integrated for this projection. Earlier generated artwork is a simplified schematic and not clinically verified patient anatomy.</p>
-    <div className="reference-visuals">
+    {mode==='reference' && <div className="reference-visuals">
      {entry.positionImage&&<ReferenceIllustration key={entry.positionImage} src={entry.positionImage} alt={`${entry.title}: unverified positioning schematic`} caption="Unverified schematic only — not a clinically accurate photograph."/>}
      {entry.collimationImage&&<ReferenceIllustration key={entry.collimationImage} src={entry.collimationImage} alt={`${entry.title}: schematic of collimation and centring`} caption="Diagrammatic collimation and central-ray illustration — not to scale."/>}
-    </div></>}
+    </div>}</>}
   </section>
   <div className="reference-summary"><article><h3>Centring</h3><p>{entry.centringPoint}</p></article><article><h3>Area of interest</h3><p>{entry.areaOfInterest}</p></article></div>
   <div className="reference-teaching-grid">

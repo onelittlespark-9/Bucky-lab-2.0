@@ -65,6 +65,7 @@ export function LearningHub({pathology, onXray, onCt, onPractiseProjection}: {
       <img className="learning-card-preview" src={LEARNING_VISUALS[a.id][0].src} alt="" loading="lazy" decoding="async"/>
       <strong>{a.title}</strong><span>{a.summary}</span><span className="area-link">Open area →</span>
     </button>)}</div>}
+    {area === 'anatomy' && <ExposureReferenceLibrary mode="atlas" onPractise={onPractiseProjection}/>}
     {area && area !== 'pathology' && area !== 'reference' && <VisualExamples items={LEARNING_VISUALS[area]}/>}
     {module && area !== 'pathology' && <article className="learning-topic learning-detail"><h2>{module.title}</h2>
       <ul>{module.points.map(point => <li key={point}>{point}</li>)}</ul>
