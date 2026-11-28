@@ -21,7 +21,7 @@ const knee=(id:string)=>leg(id)||['ta2-1360.l','ta2-1390.l'].includes(id);
 const shoulderBones=new Set(['ta2-1143.l','ta2-1168.l','ta2-1180.l','ta2-1107.l','ta2-1111.l']);
 const hipBones=new Set(['ta2-1307.l','ta2-1307.r','ta2-1071.m','ta2-1360.l','ta2-1360.r']);
 const axial=(v:NodeInfo,min:number,max:number)=>Math.abs(v.c[0])<.025&&v.c[1]>=min&&v.c[1]<=max&&v.c[2]<.02;
-const config:Record<MeshRegion,{pick:(id:string,v:NodeInfo)=>boolean;centre:number[];axis:'long'|'foot'|'head';minY?:number;maxY?:number}>={
+const config:Record<Exclude<MeshRegion,'Chest'|'Abdomen'>,{pick:(id:string,v:NodeInfo)=>boolean;centre:number[];axis:'long'|'foot'|'head';minY?:number;maxY?:number}>={
  'Shoulder':{pick:id=>shoulderBones.has(id),centre:[.15,1.41,-.035],axis:'long'},
  'Humerus':{pick:id=>shoulderBones.has(id)||arm(id),centre:[.198,1.25,-.033],axis:'long'},
  'Hip':{pick:id=>hipBones.has(id),centre:[.09,.905,-.025],axis:'long'},
@@ -52,6 +52,7 @@ if(dorsal.z>0){dorsal.negate();transverse.negate();}
 
 await mkdir('public/anatomy/regional',{recursive:true});
 for(const region of MESH_REGIONS){
+ if(region==='Chest'||region==='Abdomen')continue;
  const c=config[region],names=Object.entries(index.nodes).filter(([id,v])=>v.layer==='bones'&&c.pick(id,v)).map(([id])=>id);
  const boneCount=names.length;
  const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Shoulder'||region==='Humerus')return left(id)&&x>.08&&y>1.05&&y<1.5&&lower<1.44;
