@@ -1,0 +1,28 @@
+import type {RoomAnatomy} from './room-anatomy';
+import type {RoomGeometry} from './room-geometry';
+type V=[number,number,number];
+// Perspective camera at the actual focal spot; projected positions are in receptor millimetres.
+// This is the forward transform of the divergent ray geometry used by projectVolume.
+export function receptorPoint(p:V,g:RoomGeometry):[number,number]{
+ const sourceY=-g.sourceDistanceMm*Math.tan(g.tubeAngleDeg*Math.PI/180),factor=g.sidMm/Math.max(1,g.sidMm-p[2]);
+ return [p[0]*factor,sourceY+(p[1]-sourceY)*factor];
+}
+export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,offsetYmm=0){
+ const width=Math.max(160,Math.min(512,Math.round(g.detectorWidthMm*scale/2))),height=Math.max(180,Math.min(640,Math.round(g.detectorHeightMm*scale/2))),n=width*height;
+ const data=new Uint8ClampedArray(n*4),depth=new Float32Array(n).fill(-Infinity),p=anatomy.positions,c=anatomy.colours;
+ const W=g.detectorWidthMm*scale,H=g.detectorHeightMm*scale;
+ const point=(i:number):V=>{const q:V=[p[i],p[i+1],p[i+2]],r=receptorPoint(q,g);return [(r[0]/W+.5)*width,(.5-(r[1]-offsetYmm)/H)*height,q[2]]};
+ for(let i=0;i+8<p.length;i+=9){
+  const a=point(i),b=point(i+3),d=point(i+6),det=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);if(Math.abs(det)<1e-6)continue;
+  const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(width-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(height-1,Math.ceil(Math.max(a[1],b[1],d[1])));
+  const ux=p[i+3]-p[i],uy=p[i+4]-p[i+1],uz=p[i+5]-p[i+2],vx=p[i+6]-p[i],vy=p[i+7]-p[i+1],vz=p[i+8]-p[i+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,normal=Math.hypot(nx,ny,nz)||1;
+  const shade=.46+.54*Math.abs((-.25*nx+.38*ny+.89*nz)/normal);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const u=((x+.5-a[0])*(d[1]-a[1])-(y+.5-a[1])*(d[0]-a[0]))/det,v=((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0]))/det;
+   if(u<0||v<0||u+v>1)continue;const z=a[2]+u*(b[2]-a[2])+v*(d[2]-a[2]),j=y*width+x;
+   if(z<=depth[j])continue;depth[j]=z;data[j*4]=c[i]*shade*255;data[j*4+1]=c[i+1]*shade*255;data[j*4+2]=c[i+2]*shade*255;data[j*4+3]=255;
+  }
+ }
+ let visible=0;for(const d of depth)if(Number.isFinite(d))visible++;
+ return {width,height,data,visible};
+}
