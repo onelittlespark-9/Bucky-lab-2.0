@@ -1,0 +1,35 @@
+name: Dependency remediation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'fix/dependency-security'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Audit existing lockfile
+        run: |
+          npm ci
+          npm audit --json > /tmp/audit-before.json || true
+          node -e 'const a=require("/tmp/audit-before.json"); console.log(JSON.stringify({metadata:a.metadata,vulnerabilities:a.vulnerabilities,error:a.error},null,2)); if(!a.metadata) process.exit(1)'
+      - name: Apply compatible security fixes
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          git diff -- package.json package-lock.json
+          npm ci
+      - name: Audit remediated dependencies
+        run: |
+          npm audit --json > /tmp/audit-after.json || true
+          node -e 'const a=require("/tmp/audit-after.json"); console.log(JSON.stringify({metadata:a.metadata,vulnerabilities:a.vulnerabilities,error:a.error},null,2)); if(!a.metadata) process.exit(1)'
+          npm audit --audit-level=high
+      - run: npm run build
