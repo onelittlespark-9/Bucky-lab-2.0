@@ -1,0 +1,79 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+type Point=[number,number,number];
+export type BoneTriangle={bone:number;points:[Point,Point,Point]};
+export type ElbowModel={triangles:BoneTriangle[];medial:Point;lateral:Point};
+const asset='/anatomy/radregistry-source/';
+export async function loadElbowMesh():Promise<ElbowModel>{
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ const [gltf,response]=await Promise.all([loader.loadAsync(asset+'bones.glb'),fetch(asset+'index.json')]);
+ if(!response.ok)throw Error('Anatomical landmarks unavailable');
+ const index=await response.json();
+ const names=['ta2-1180.l','ta2-1210.l','ta2-1230.l'],triangles:BoneTriangle[]=[];
+ gltf.scene.updateMatrixWorld(true);
+ for(let bone=0;bone<names.length;bone++){
+  const id=gltf.parser.json.nodes.findIndex((n:{name?:string})=>n.name===names[bone]);
+  if(id<0)throw Error('Missing bone '+names[bone]);
+  const root=await gltf.parser.getDependency('node',id) as THREE.Object3D;
+  let found=0;
+  root.traverse(obj=>{
+   if(!(obj instanceof THREE.Mesh))return;
+   const g=obj.geometry as THREE.BufferGeometry,p=g.getAttribute('position'),ix=g.getIndex();
+   if(!p)throw Error('Missing mesh vertices');
+   const vertex=(i:number):Point=>new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(obj.matrixWorld).toArray() as Point;
+   for(let i=0;i<(ix?ix.count:p.count);i+=3){
+    triangles.push({bone,points:[vertex(ix?ix.getX(i):i),vertex(ix?ix.getX(i+1):i+1),vertex(ix?ix.getX(i+2):i+2)]});found++;
+   }
+  });
+  if(!found)throw Error('Empty bone '+names[bone]);
+ }
+ const medial=index.landmarks['1207']?.p as Point,lateral=index.landmarks['1209']?.p as Point;
+ if(![medial,lateral].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))throw Error('Invalid elbow landmarks');
+ return {triangles,medial,lateral};
+}
+export function hingePoint(p:Point,medial:Point,lateral:Point,flexion:number):Point{
+ const a=new THREE.Vector3(...medial),b=new THREE.Vector3(...lateral),pivot=a.clone().add(b).multiplyScalar(.5),axis=b.sub(a).normalize();
+ return new THREE.Vector3(...p).sub(pivot).applyAxisAngle(axis,-flexion*Math.PI/180).add(pivot).toArray() as Point;
+}
+export type ElbowField={x:number;y:number;width:number;height:number};
+export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number};
+export const ELBOW_PIXELS={width:300,height:240};
+export function projectElbow(model:ElbowModel,settings:ElbowSettings){
+ const {width:w,height:h}=ELBOW_PIXELS,n=w*h;
+ const layers=Array.from({length:3},()=>new Float32Array(n)),depth=new Float32Array(n).fill(-Infinity),shading=new Float32Array(n);
+ const pivot=new THREE.Vector3(...model.medial).add(new THREE.Vector3(...model.lateral)).multiplyScalar(.5);
+ const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
+ function screen(p:Point,bone:number):Point{
+  const v=new THREE.Vector3(...(bone?hingePoint(p,model.medial,model.lateral,settings.flexion):p)).sub(pivot);
+  const horizontal=v.x*cs-v.z*sn,z=v.x*sn+v.z*cs;
+  // Rotate the receptor view in-plane to show humerus horizontally on the tabletop.
+  return [w/2+v.y*1000+settings.patientX,h/2+horizontal*1000+settings.patientY,z*1000];
+ }
+ for(const tri of model.triangles){
+  const [a,b,c]=tri.points.map(p=>screen(p,tri.bone));
+  const det=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(det)<1e-8)continue;
+  const xmin=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),xmax=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),
+        ymin=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),ymax=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+  const normal=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).cross(new THREE.Vector3(c[0]-a[0],c[1]-a[1],c[2]-a[2])).normalize();
+  const light=.45+.55*Math.abs(normal.dot(new THREE.Vector3(.25,-.4,.88).normalize()));
+  for(let y=ymin;y<=ymax;y++)for(let x=xmin;x<=xmax;x++){
+   const u=((x+.5-a[0])*(c[1]-a[1])-(y+.5-a[1])*(c[0]-a[0]))/det;
+   const v=((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0]))/det;
+   if(u<0||v<0||u+v>1)continue;
+   const z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=y*w+x;
+   layers[tri.bone][i]+=Math.sign(det)*z;
+   if(z>depth[i]){depth[i]=z;shading[i]=light;}
+  }
+ }
+ const surface=new Uint8ClampedArray(n*4),radiograph=new Uint8ClampedArray(n*4);
+ for(let i=0;i<n;i++){
+  if(Number.isFinite(depth[i]))surface.set([242*shading[i],226*shading[i],194*shading[i],255],i*4);
+  const x=i%w,y=Math.floor(i/w),f=settings.field,inside=x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height;
+  const mm=layers.reduce((sum,layer)=>sum+Math.abs(layer[i]),0);
+  const mu=.038*Math.pow(60/settings.kVp,1.3),signal=1-Math.exp(-mm*mu);
+  const gray=inside?Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
+  radiograph.set([gray,gray,gray,255],i*4);
+ }
+ return {width:w,height:h,surface,radiograph};
+}
