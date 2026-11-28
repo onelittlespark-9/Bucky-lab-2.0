@@ -5,7 +5,7 @@ import type {CollimatorEdges,ProjectionOptions} from '../core/drr';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {detectorGeometry,projectVolume} from '../core/drr';
 import {createTeachingVolume,createAcquisitionTeachingVolume} from '../core/teaching-volume';
-import {detectorField,type WorkspaceField} from '../core/detector-workspace';
+import {detectorField,regionalDetectorCm,type WorkspaceField} from '../core/detector-workspace';
 
 type Props={volume:PatientVolume|null;position:RadiographicPosition;options:ProjectionOptions|null;
  rotation:number;patientX:number;patientY:number;beamX:number;beamY:number;edges:CollimatorEdges;
@@ -61,7 +61,7 @@ export function RegisteredPatientPositioner({volume,position,options,rotation,pa
  }
  function resize(axis:'width'|'height',value:number){const [cx,cy]=centre(f),w=axis==='width'?value:f.width,h=axis==='height'?value:f.height;setRect({x:cx-w/2,y:cy-h/2,width:w,height:h});}
  const relative=((rotation-position.pose.bodyYaw+540)%360)-180;
- const dw=options?.detectorWidthCm??(position.detector==='landscape'?43:35),dh=options?.detectorHeightCm??(position.detector==='landscape'?35:43);
+ const presetDetector=regionalDetectorCm(position),dw=options?.detectorWidthCm??presetDetector[0],dh=options?.detectorHeightCm??presetDetector[1];
  const distance=volume&&options?detectorGeometry(createTeachingVolume(volume,'derived-from-real-source'),options):null;
  const sidMm=distance?.sidMm??position.exposure.sidCm*10;
  return <article className="registered-positioner" style={{display:'grid',gap:12,padding:12}}>
