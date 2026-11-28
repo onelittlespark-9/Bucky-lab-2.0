@@ -265,6 +265,8 @@ for(const region of ['Chest','Abdomen'] as const){
 }
 
 import {processChestImage} from '../src/core/chest-image';
+import {chordOverlap} from '../src/core/mesh-elbow';
+if(chordOverlap(10,90,40,70)!==30||chordOverlap(10,20,30,40)!==0||chordOverlap(Infinity,-Infinity,20,50)!==0||chordOverlap(10,30,20,40)!==10)throw Error('Cardiac/lung chord overlap regression');
 {
  const bytes=await readFile('public/anatomy/regional/chest.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/chest.json','utf8')) as RegionalRegistration;
  const m={...decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer),registration};
@@ -274,6 +276,15 @@ import {processChestImage} from '../src/core/chest-image';
  const full=projectElbow(dummy,cfg,pose,detector);
  const isolated=(keys:string[])=>projectElbow(dummy,cfg,{...pose,chestProcessing:false,materialWeights:names.map(n=>keys.includes(n)?1:0)},detector).lineIntegral;
  const lung=isolated(['lung_l','lung_r']),heart=isolated(['heart']),vessel=isolated(['pulmonary_vessels']),envelope=isolated(['skin']);
+ const additive=projectElbow(dummy,cfg,{...pose,heartChordLayer:undefined},detector);
+ let correctedOverlap=0;
+ for(let i=0;i<lung.length;i++){
+  const delta=full.lineIntegral[i]-additive.lineIntegral[i];
+  if(delta<-.0001||((lung[i]===0||heart[i]===0)&&delta>.0001))throw Error('Cardiac substitution changed unrelated attenuation');
+  if(delta>.01)correctedOverlap++;
+ }
+ if(correctedOverlap<100)throw Error('Registered cardiac/lung overlap must be materially corrected');
+ console.log('Cardiac/lung overlap corrected on '+correctedOverlap+' detector pixels');
  const {mkdir,writeFile}=await import('node:fs/promises');await mkdir('browser-artifacts',{recursive:true});
  const pgm=(a:Uint8ClampedArray)=>Buffer.concat([Buffer.from('P5\n350 430\n255\n'),Buffer.from(a.filter((_,i)=>i%4===0))]);
  await writeFile('browser-artifacts/chest-processed-pa.pgm',pgm(full.radiograph));

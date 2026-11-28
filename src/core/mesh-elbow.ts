@@ -40,12 +40,18 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[]}
+export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
  let i=0;for(const t of tris){layers[i/9]=t.bone;for(const p of t.points){positions.set(elbowPhysicalPoint(model,settings,p,t.bone,t.tissue==='muscle'),i);colours.set(t.tissue==='muscle'?[.72,.38,.30]:[.92,.83,.66],i);i+=3;}}
  return {positions,colours,layers};
+}
+// A solid cardiac volume replaces lung, rather than contributing both tissue types.
+// Inputs are detector-ray entry/exit distances in mm. Disjoint and missing
+// intersections have zero overlap. The same posed geometry supplies all chords.
+export function chordOverlap(a0:number,a1:number,b0:number,b1:number){
+ return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0));
 }
 export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseElbow(model,settings),detector=ELBOW_PIXELS){
  const {width:w,height:h}=detector,n=w*h;
@@ -54,6 +60,9 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  // Atlas torso surfaces can have inconsistent winding. For the skin and solid
  // organ envelopes use the entry/exit chord, independent of triangle orientation.
  const chords=Array.from({length:layerCount},(_,i)=>posed.chordLayers?.[i]?{entry:new Float32Array(n).fill(Infinity),exit:new Float32Array(n).fill(-Infinity)}:null);
+ const heartChord=posed.heartChordLayer===undefined?null:chords[posed.heartChordLayer];
+ const heartWeight=posed.heartChordLayer===undefined?0:posed.materialWeights?.[posed.heartChordLayer]??0;
+ const lungChordLayers=posed.lungChordLayers??[];
  const depth=new Float32Array(n).fill(-Infinity),shading=new Float32Array(n),isMuscle=new Uint8Array(n);
  const angleTan=Math.tan((settings.tubeAngleDeg??0)*Math.PI/180),sid=settings.sidCm?Math.max(700,settings.sidCm*10):null;
  function screen(i:number):Point{
@@ -83,7 +92,15 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  for(let i=0;i<n;i++){
   if(Number.isFinite(depth[i]))surface.set((isMuscle[i]?[194,105,93]:[242,226,194]).map(c=>c*shading[i]).concat(255),i*4);
   const x=i%w,y=Math.floor(i/w),f=settings.field,inside=x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height;
-  const mm=layers.reduce((sum,layer,index)=>sum+(chords[index]?Math.max(0,chords[index]!.exit[i]-chords[index]!.entry[i]):Math.abs(layer[i]))*(posed.materialWeights?.[index]??(index<boneCount?1:.22)),0)*(sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180));
+  let weighted=layers.reduce((sum,layer,index)=>sum+(chords[index]?Math.max(0,chords[index]!.exit[i]-chords[index]!.entry[i]):Math.abs(layer[i]))*(posed.materialWeights?.[index]??(index<boneCount?1:.22)),0);
+  // Remove the negative lung substitution from the part of the ray occupied by
+  // the heart. Keep organ-isolation renders and legacy non-chest paths unchanged.
+  if(heartChord&&heartWeight>0&&heartChord.exit[i]>heartChord.entry[i]){
+   for(const l of lungChordLayers){const lung=chords[l],weight=posed.materialWeights?.[l]??0;
+    if(lung&&weight<0)weighted-=weight*chordOverlap(lung.entry[i],lung.exit[i],heartChord.entry[i],heartChord.exit[i]);
+   }
+  }
+  const mm=weighted*(sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180));
   const mu=.038*Math.pow(60/settings.kVp,1.3),signal=1-Math.exp(-Math.max(0,mm)*mu);
   if(inside){fieldMask[i]=1;lineIntegral[i]=Math.max(0,mm)*mu; }
   const gray=inside?Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
