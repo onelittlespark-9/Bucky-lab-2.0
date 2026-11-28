@@ -30,7 +30,7 @@ export function workspaceProjection(input:AcquisitionInput&{regionalGeometry:Reg
  const state=createAcquisitionState(input),b=input.regionalGeometry.sourceBounds;
  const [detectorWidthCm,detectorHeightCm]=regionalDetectorCm(input.position);
  return {...projectionOptions(state),detectorWidthCm,detectorHeightCm,regionalPivot:true,
-   sourceCentreVoxel:[(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2],
+   sourceCentreVoxel:input.regionalGeometry.targetCentreVoxel??[(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2],
    centreXPercent:0,centreYPercent:0,
    collimation:detectorMask(detectorField(input.position,input.collimation,input.beamXPercent,input.beamYPercent))};
 }
