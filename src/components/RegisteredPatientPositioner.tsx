@@ -1,0 +1,83 @@
+import React,{useEffect,useRef,useState} from 'react';
+import type {PatientVolume} from '../core/volume';
+import type {RadiographicPosition} from '../core/radiographic-positions';
+import type {CollimatorEdges,ProjectionOptions} from '../core/drr';
+import {projectVolume} from '../core/drr';
+import {createTeachingVolume,createAcquisitionTeachingVolume} from '../core/teaching-volume';
+import {detectorField,type WorkspaceField} from '../core/detector-workspace';
+
+type Props={volume:PatientVolume|null;position:RadiographicPosition;options:ProjectionOptions|null;
+ rotation:number;patientX:number;patientY:number;beamX:number;beamY:number;edges:CollimatorEdges;
+ onRotation:(v:number)=>void;onPatient:(x:number,y:number)=>void;
+ onField:(edges:CollimatorEdges,x:number,y:number)=>void};
+const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
+const centre=(f:WorkspaceField)=>[f.x+f.width/2,f.y+f.height/2] as const;
+export function RegisteredPatientPositioner({volume,position,options,rotation,patientX,patientY,beamX,beamY,edges,onRotation,onPatient,onField}:Props){
+ const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null);
+ const drag=useRef<{mode:'move'|'resize';x:number;y:number;field:WorkspaceField}|null>(null);
+ const [error,setError]=useState('');
+ const f=detectorField(position,edges,beamX,beamY);
+ // Light-field movement does not change the patient surface or detector centre.
+ const geometryKey=JSON.stringify(options?{...options,collimation:undefined,kVp:undefined,mAs:undefined}:null);
+ const current=useRef(options);current.current=options;
+ useEffect(()=>{
+  const c=canvas.current,o=current.current;if(!c)return;
+  const ctx=c.getContext('2d');if(!ctx)return;
+  ctx.clearRect(0,0,c.width,c.height);setError('');
+  if(!volume||!o)return;
+  const job=requestAnimationFrame(()=>{
+   try{
+    const base=createTeachingVolume(volume,'derived-from-real-source');
+    const posed=createAcquisitionTeachingVolume(base,position.pose,volume.articulation);
+    const result=projectVolume(posed,{...o,surfacePreview:true,stepVoxels:1,collimation:{left:0,right:0,top:0,bottom:0}});
+    const {width:w,height:h,surfaceDepth:d}=result;if(!d)throw Error('Surface depth missing');
+    c.width=w;c.height=h;
+    const image=ctx.createImageData(w,h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+     const i=y*w+x,z=d[i];if(z<0)continue;
+     const a=d[y*w+Math.max(0,x-1)],b=d[y*w+Math.min(w-1,x+1)],t=d[Math.max(0,y-1)*w+x],u=d[Math.min(h-1,y+1)*w+x];
+     const dx=a>=0&&b>=0?b-a:0,dy=t>=0&&u>=0?u-t:0;
+     const light=clamp(.76+(-dx*.035+dy*.035),.38,1);
+     image.data.set([Math.round(222*light),Math.round(177*light),Math.round(148*light),255],i*4);
+    }
+    ctx.putImageData(image,0,0);
+   }catch(e){setError(String(e));}
+  });return()=>cancelAnimationFrame(job);
+ },[volume,position,geometryKey]);
+ function setRect(rect:WorkspaceField){
+  const p=position.startingField,pw=Math.max(1,100-p.left-p.right),ph=Math.max(1,100-p.top-p.bottom);
+  const [cx,cy]=centre(rect),w=clamp(rect.width,6,100)*pw/100,h=clamp(rect.height,6,100)*ph/100;
+  onField({left:(100-w)/2,right:(100-w)/2,top:(100-h)/2,bottom:(100-h)/2},
+   clamp(cx,-15,115)*pw/100+p.left+p.centreX-50,clamp(cy,-15,115)*ph/100+p.top+p.centreY-50);
+ }
+ function start(e:React.PointerEvent,mode:'move'|'resize'){e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={mode,x:e.clientX,y:e.clientY,field:f};}
+ function move(e:React.PointerEvent){
+  const d=drag.current,r=frame.current?.getBoundingClientRect();if(!d||!r)return;
+  const dx=(e.clientX-d.x)*100/r.width,dy=(e.clientY-d.y)*100/r.height;
+  if(d.mode==='move'){setRect({...d.field,x:d.field.x+dx,y:d.field.y+dy});return;}
+  const [cx,cy]=centre(d.field),w=clamp(d.field.width+2*dx,6,100),h=clamp(d.field.height+2*dy,6,100);
+  setRect({x:cx-w/2,y:cy-h/2,width:w,height:h});
+ }
+ function resize(axis:'width'|'height',value:number){const [cx,cy]=centre(f),w=axis==='width'?value:f.width,h=axis==='height'?value:f.height;setRect({x:cx-w/2,y:cy-h/2,width:w,height:h});}
+ const relative=((rotation-position.pose.bodyYaw+540)%360)-180;
+ const dw=options?.detectorWidthCm??(position.detector==='landscape'?43:35),dh=options?.detectorHeightCm??(position.detector==='landscape'?35:43);
+ return <article className="registered-positioner" style={{display:'grid',gap:12,padding:12}}>
+  <div><strong>{position.region} · {position.projection}</strong><p style={{margin:'4px 0',fontSize:12}}>{position.beam==='horizontal'?'Upright receptor / horizontal beam':'Tabletop receptor / vertical beam'} · {dw} × {dh} cm</p></div>
+  {!volume||!options?<p role="status">Regional anatomy is loading or unavailable. No substitute patient is displayed.</p>:<div ref={frame} data-testid="registered-detector" style={{position:'relative',width:'100%',maxWidth:480,margin:'auto',aspectRatio:dw+'/'+dh,overflow:'hidden',border:'1px solid #70869a',borderRadius:5,background:'#111e2b',touchAction:'none'}} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
+   <canvas ref={canvas} aria-label="Detector-plane surface of the selected attenuation anatomy" style={{width:'100%',height:'100%',display:'block'}}/>
+   <div data-testid="registered-light-field" className="light-field" style={{left:f.x+'%',top:f.y+'%',width:f.width+'%',height:f.height+'%',minWidth:0,minHeight:0,boxSizing:'border-box'}} onPointerDown={e=>start(e,'move')}>
+    <span className="field-centre"/><span className="field-label">LIGHT FIELD</span><button className="field-handle" aria-label="Resize collimation" style={{right:0,bottom:0}} onPointerDown={e=>start(e,'resize')}/>
+   </div>
+  </div>}
+  {error&&<p role="alert">{error}</p>}
+  <small>{volume?.articulation?'Registered joint attenuation; clinical alignment not yet verified.':'Fixed source-derived anatomy; joint repositioning is not supported for this dataset.'} The visible surface and exposure use the same regional tissue and detector coordinates.</small>
+  <div style={{display:'grid',gap:8}}>
+   <label>Patient rotation relative to projection: {relative}°<input type="range" min="-45" max="45" value={relative} onChange={e=>onRotation(position.pose.bodyYaw+Number(e.target.value))}/></label>
+   <label>Patient horizontal position: {patientX}%<input type="range" min="-35" max="35" value={patientX} onChange={e=>onPatient(Number(e.target.value),patientY)}/></label>
+   <label>Patient vertical position: {patientY}%<input type="range" min="-35" max="35" value={patientY} onChange={e=>onPatient(patientX,Number(e.target.value))}/></label>
+   <label>Field width: {Math.round(f.width)}%<input type="range" min="6" max="100" value={clamp(f.width,6,100)} onChange={e=>resize('width',Number(e.target.value))}/></label>
+   <label>Field height: {Math.round(f.height)}%<input type="range" min="6" max="100" value={clamp(f.height,6,100)} onChange={e=>resize('height',Number(e.target.value))}/></label>
+  </div>
+  {position.patientInstructions.length>0&&<details><summary>Patient communication and positioning guidance</summary><ul>{position.patientInstructions.map((v,i)=><li key={i}>{v}</li>)}</ul></details>}
+ </article>;
+}

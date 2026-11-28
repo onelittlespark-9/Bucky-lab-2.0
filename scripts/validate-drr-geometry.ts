@@ -95,3 +95,22 @@ const jointOriginalImage=projectVolume(jointTestBase,jointOptions),jointPosedIma
 const jointDelta=jointOriginalImage.pixels.reduce((sum,v,i)=>sum+Math.abs(v-jointPosedImage.pixels[i]),0)/jointOriginalImage.pixels.length;
 if(jointDelta<1)throw Error('Joint pose must materially change ray-traced radiograph');
 console.log('Validated label-driven attenuation deformation and ray-traced joint projection change.');
+
+import {detectorField,detectorMask,workspaceProjection} from '../src/core/detector-workspace';
+import {latestRadiograph} from '../src/core/radiograph-image';
+for(const position of RADIOGRAPHIC_POSITIONS){
+ const p=position.startingField, f=detectorField(position,p,p.centreX,p.centreY);
+ if(f.x!==0||f.y!==0||Math.abs(f.width-100)>1e-8||Math.abs(f.height-100)>1e-8)throw Error('Preset detector mapping failed: '+position.id);
+}
+const fixedInput={position:pa,patientSex:'male' as const,bodyYawDeg:pa.pose.bodyYaw,patientXPercent:0,patientYPercent:0,beamXPercent:pa.startingField.centreX,beamYPercent:pa.startingField.centreY,tubeAngleDeg:0,sidCm:180,kVp:125,mAs:2,collimation:pa.startingField,regionalGeometry};
+const fixed=workspaceProjection(fixedInput),moved=workspaceProjection({...fixedInput,beamYPercent:fixedInput.beamYPercent-7});
+if(JSON.stringify(fixed.sourceCentreVoxel)!==JSON.stringify(moved.sourceCentreVoxel))throw Error('Moving collimator must not move detector centre');
+if((moved.collimation?.top??0)<=0||moved.collimation?.bottom!==0)throw Error('Superior field motion must clip the displayed lower detector');
+const upperMask=detectorMask({x:0,y:0,width:100,height:50});
+if(upperMask.top!==50||upperMask.bottom!==0)throw Error('Screen-to-ray row flip regression');
+const upper=projectVolume(tissue,{view:'PA',kVp:125,mAs:2,sidCm:180,collimation:upperMask});
+if(!upper.pixels.subarray(0,Math.floor(upper.height/2)*upper.width).some(v=>v>8)||upper.pixels.subarray(Math.ceil(upper.height/2)*upper.width).some(v=>v!==8))throw Error('Actual exposure must mask the displayed inferior half');
+const last=latestRadiograph(),surface=projectVolume(tissue,{view:'PA',kVp:125,mAs:2,sidCm:180,surfacePreview:true,stepVoxels:1});
+if(!surface.surfaceDepth||!surface.surfaceDepth.some(v=>v>=0)||!surface.surfaceDepth.some(v=>v<0))throw Error('Regional surface must contain visible tissue and uncovered detector');
+if(latestRadiograph()!==last)throw Error('Positioning preview must never replace the last exposure');
+console.log('Validated fixed detector presets, collimator independence, row orientation and attenuation surface preview.');
