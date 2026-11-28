@@ -34,3 +34,11 @@ export function workspaceProjection(input:AcquisitionInput&{regionalGeometry:Reg
    centreXPercent:0,centreYPercent:0,
    collimation:detectorMask(detectorField(input.position,input.collimation,input.beamXPercent,input.beamYPercent))};
 }
+
+/** Expand the positioning camera around the receptor; never resize or recenter the acquired image. */
+export function positioningViewport(position:RadiographicPosition,detectorHeightMm:number){
+ const scale=position.region==='Chest'?1.65:1,offsetYmm=position.region==='Chest'?80:0;
+ const receptor:WorkspaceField={x:50-50/scale,y:50-50/scale+offsetYmm/(detectorHeightMm*scale)*100,width:100/scale,height:100/scale};
+ const toViewport=(f:WorkspaceField):WorkspaceField=>({x:receptor.x+f.x/scale,y:receptor.y+f.y/scale,width:f.width/scale,height:f.height/scale});
+ return {scale,offsetYmm,receptor,toViewport};
+}
