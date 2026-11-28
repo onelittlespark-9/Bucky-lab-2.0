@@ -6,6 +6,7 @@ import {loadRegionalMesh,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,
 import {meshRegion,type MeshRegion} from '../core/mesh-regions';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,positioningViewport} from '../core/detector-workspace';
+import {processChestImage} from '../core/chest-image';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 const noElbow:ElbowModel={triangles:[],medial:[0,0,0],lateral:[1,0,0]};
@@ -14,6 +15,7 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  const [dw,dh]=regionalDetectorCm(position),w=dw*10,h=dh*10;
  const [model,setModel]=useState<RegionalMesh|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[exposed,setExposed]=useState(false);
  const [flexion,setFlexion]=useState(position.region==='Knee'&&/lateral/i.test(position.projection)?25:0),[showMuscles,setShowMuscles]=useState(!torso),[skinOpacity,setSkinOpacity]=useState(.32),[rotation,setRotation]=useState(0),[x,setX]=useState(0),[y,setY]=useState(0),[kvp,setKvp]=useState(position.exposure.kVp),[mas,setMas]=useState(position.exposure.mAs),[angle,setAngle]=useState(position.tubeAngleDeg),[sid,setSid]=useState(position.exposure.sidCm);
+ const [brightness,setBrightness]=useState(0),[contrast,setContrast]=useState(1),[detail,setDetail]=useState(1);
  const [field,setField]=useState({x:10,y:10,width:80,height:80});
  const canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;field:typeof field;resize:boolean}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);if(!meshRegion(region))return;loadRegionalMesh(region).then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[region,retry]);
@@ -24,10 +26,11 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  const preview=useMemo(()=>posed&&!torso&&!showMuscles?projectElbow(noElbow,settings,{positions:anatomy!.positions,colours:anatomy!.colours,layers:posed.layers.filter(v=>v<(posed.boneCount??3)),boneOnly:true},{width:w,height:h}).surface:null,[posed,showMuscles,anatomy,w,h,angle,sid,torso]);
  const result=useMemo(()=>posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[posed,w,h,kvp,mas,angle,field,sid]);
+ const processed=useMemo(()=>exposed&&region==='Chest'&&result?processChestImage(result.lineIntegral,result.fieldMask,w,h,{brightness:brightness-6*Math.log(Math.max(.1,mas/3)),contrast,detail}):null,[exposed,region,result,w,h,brightness,contrast,detail,mas]);
  const torsoPreview=useMemo(()=>torso&&anatomy?renderRoomSurface(anatomy,geometry,viewport.scale,viewport.offsetYmm):null,[torso,anatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
  useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;
  const useContext=!exposed&&torsoPreview;c.width=useContext?useContext.width:w;c.height=useContext?useContext.height:h;
- const image=ctx.createImageData(c.width,c.height);image.data.set(exposed?result.radiograph:torsoPreview?.data??preview??result.surface);ctx.putImageData(image,0,0)},[result,preview,torsoPreview,exposed,w,h]);
+ const image=ctx.createImageData(c.width,c.height);image.data.set(exposed?(processed??result.radiograph):torsoPreview?.data??preview??result.surface);ctx.putImageData(image,0,0)},[result,preview,torsoPreview,processed,exposed,w,h]);
  function change(fn:()=>void){setExposed(false);fn()}
  const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
  function start(e:React.PointerEvent,resize:boolean){e.stopPropagation();e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,field:{...field},resize};}
@@ -43,6 +46,7 @@ export function RegionalMeshLab({position,onBack}:{position:RadiographicPosition
  {torso&&<label>Skin opacity <input aria-label="Skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label>}
  <div className="stage-actions"><button aria-pressed={!showMuscles} onClick={()=>setShowMuscles(v=>!v)}>{showMuscles?(torso?'Hide muscles':'Show bones'):'Show muscles'}</button></div><details open><summary>Positioning adjustments</summary>{model?.registration?.hinge&&<label>Joint flexion (°)<input aria-label="Regional joint flexion" type="range" min={region==='Knee'?0:-35} max={region==='Knee'?110:60} value={flexion} onChange={e=>change(()=>setFlexion(+e.target.value))}/><output>{flexion}°</output></label>}<label>Rotation (°)<input type="range" min="-45" max="45" value={rotation} onChange={e=>change(()=>setRotation(+e.target.value))}/></label><label>Horizontal position (mm)<input type="range" min="-100" max="100" value={x} onChange={e=>change(()=>setX(+e.target.value))}/></label><label>Vertical position (mm)<input type="range" min="-100" max="100" value={y} onChange={e=>change(()=>setY(+e.target.value))}/></label></details>
  <button onClick={()=>setExposed(false)}>Position patient</button>
+ {exposed&&region==='Chest'&&<section className="sim-console" aria-label="Chest image processing"><div className="sim-console-title">CHEST IMAGE PROCESSING</div><label>Brightness <output>{brightness}</output><input aria-label="Chest brightness" type="range" min="-30" max="30" step="1" value={brightness} onChange={e=>setBrightness(+e.target.value)}/></label><label>Contrast <output>{contrast.toFixed(2)}</output><input aria-label="Chest contrast" type="range" min=".65" max="1.5" step=".05" value={contrast} onChange={e=>setContrast(+e.target.value)}/></label><label>Local detail <output>{detail.toFixed(1)}</output><input aria-label="Chest detail" type="range" min="0" max="1.6" step=".1" value={detail} onChange={e=>setDetail(+e.target.value)}/></label><button onClick={()=>{setBrightness(0);setContrast(1);setDetail(1)}}>Reset chest processing</button><small>Post-processing only; does not alter the exposure, anatomy or collimation. Detail is limited to the available atlas structures.</small></section>}
  {exposed&&<ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/>}
  </div><div><TechniqueConsole position={position} kvp={kvp} mas={mas} sid={sid} grid={false} onSid={v=>change(()=>setSid(v))} onKvp={v=>change(()=>setKvp(v))} onMas={v=>change(()=>setMas(v))} ready={!!model&&!error} onExpose={()=>setExposed(true)}/><details><summary>Projection guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details></div></div></section>;
 }
