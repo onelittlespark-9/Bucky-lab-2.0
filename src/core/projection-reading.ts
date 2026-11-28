@@ -22,6 +22,10 @@ const pages: Record<string, number> = {
   "ankle-mortise": 4
 };
 
+export function dartmouthReferencePage(page: number) {
+ return `https://geiselmed.dartmouth.edu/radiology/wp-content/uploads/sites/47/2025/12/DX-Protocol-2025-Updated.pdf#page=${page}`;
+}
+
 export function projectionReading(id: string) {
  if (id === 'facial-om30') return {
   publisher: 'Islamic University of Najaf',
@@ -32,7 +36,7 @@ export function projectionReading(id: string) {
  if (!page) return undefined;
  return {
   publisher: 'Dartmouth Hitchcock Radiology',
-  url: `https://geiselmed.dartmouth.edu/radiology/wp-content/uploads/sites/47/2025/12/DX-Protocol-2025-Updated.pdf#page=${page}`,
+  url: dartmouthReferencePage(page),
   section: `illustrated projection guide, PDF page ${page}`,
  };
 }
