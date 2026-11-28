@@ -22,7 +22,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  for(let i=2;i<positions.length;i+=3)positions[i]+=8-(Number.isFinite(contactZ)?contactZ:minZ);
  const tissueNames=mesh.registration?[...mesh.registration.bones,...mesh.registration.muscles]:[];
  const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.34:m==='envelope'?.30:m==='lung'?-.225:m==='airway'?-.29:tissueNames[i]==='pulmonary_vessels'?.235:tissueNames[i]==='heart'?.055:tissueNames[i]==='aorta'?.055:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
- return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,chestProcessing:region==='Chest'};
+ return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):undefined};
 }
 
 /** Display selection never changes the exposure's posed buffer or material labels. */
