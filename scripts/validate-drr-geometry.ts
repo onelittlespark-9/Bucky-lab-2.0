@@ -172,3 +172,21 @@ if(!narrow.surface.every((v,i)=>v===sharedImage.surface[i]))throw Error('Collima
 for(let y=0;y<240;y++)for(let x=150;x<300;x++)if(narrow.radiograph[(y*300+x)*4]!==8)throw Error('Collimation mismatch');
 if(ctSurface.kind!=='triangles'||ctSurface.positions.length%9!==0)throw Error('CT room needs a solid exterior mesh');
 console.log('Validated shared pose buffer identity, acquisition collimation and solid CT surfaces.');
+
+import {positioningViewport} from '../src/core/detector-workspace';
+import {sourceSide} from '../src/core/drr';
+const chestPreset=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='chest-pa-erect')!;
+const ctxManifest=JSON.parse(await readFile('public/cases/regional/male/chest-context/manifest.json','utf8'));
+const originalManifest=JSON.parse(await readFile('public/cases/regional/male/chest/manifest.json','utf8'));
+const originalBounds=originalManifest.coverage.sourceBounds;
+const expectedCentre=[(originalBounds.x0+originalBounds.x1)/2,(originalBounds.y0+originalBounds.y1)/2,(originalBounds.z0+originalBounds.z1)/2];
+if(ctxManifest.dimensions[0]<=originalManifest.dimensions[0]||ctxManifest.dimensions[2]<=originalManifest.dimensions[2]||JSON.stringify(ctxManifest.coverage.targetCentreVoxel)!==JSON.stringify(expectedCentre))throw Error('Chest context must extend beyond original crop while preserving centring');
+const chestOptions=workspaceProjection({...fixedInput,position:chestPreset,regionalGeometry:{...fixedInput.regionalGeometry,sourceBounds:ctxManifest.coverage.sourceBounds,targetCentreVoxel:ctxManifest.coverage.targetCentreVoxel}});
+if(JSON.stringify(chestOptions.sourceCentreVoxel)!==JSON.stringify(expectedCentre))throw Error('Expanded chest source changed central ray');
+const vp=positioningViewport(chestPreset,430),rect=vp.toViewport({x:0,y:0,width:100,height:100});
+if(vp.scale<=1||Math.abs(rect.width*vp.scale-100)>1e-6||rect.y<=0||rect.y+rect.height>=100)throw Error('Physical receptor must remain inside contextual viewport');
+const oriented={...tissue,source:{...tissue.source,manifest:{...tissue.source.manifest,coverage:ctxManifest.coverage}}};
+if(sourceSide(oriented,'PA')!==-1||sourceSide(oriented,'AP')!==1)throw Error('Chest posterior source direction is reversed');
+const overscan=projectVolume(tissue,{...fixed,surfacePreview:true,previewScale:1.65,previewOffsetYmm:80});
+if(!overscan.surfaceDepth?.some(v=>v>=0))throw Error('Expanded positioning surface is blank');
+console.log('Validated chest context extent, preserved centring, posterior ray direction and detector mapping.');
