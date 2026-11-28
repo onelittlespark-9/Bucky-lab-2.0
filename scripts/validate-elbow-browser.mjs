@@ -113,8 +113,12 @@ try{
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.screenshot({path:'browser-artifacts/chest-upright-room.png',fullPage:true});
  await page.getByTestId('registered-detector').screenshot({path:'browser-artifacts/chest-tube-eye-context.png'});
+ const dock=page.getByTestId('exposure-dock');
+ const dockVisible=await dock.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+1&&getComputedStyle(el).position==='fixed'});
+ if(!dockVisible)throw Error('Expose dock must be reachable without scrolling');
  await page.getByTestId('sim-expose').click();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<p.length;i+=4){min=Math.min(min,p[i]);max=Math.max(max,p[i]);}return max-min>40;},{},{timeout:45000});
+ await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');const d=document.querySelector('[data-testid="exposure-dock"]');if(!c||!d)return false;const r=c.getBoundingClientRect(),b=d.getBoundingClientRect();return r.top>=0&&r.bottom<=b.top+2;});
  await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
  const chestExposure=await page.getByLabel('Regional skeletal radiograph').evaluate(c=>c.toDataURL());
  await page.getByLabel('Skin opacity').fill('0');
@@ -124,6 +128,11 @@ try{
  await page.getByRole('button',{name:'Reset chest processing'}).click();
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Regional skeletal radiograph"]').toDataURL()===s,chestExposure);
  await page.getByLabel('Regional skeletal radiograph').screenshot({path:'browser-artifacts/chest-processed-radiograph.png'});
+ await page.getByRole('button',{name:'Accept image',exact:true}).click();
+ await page.getByText('Image accepted for this session',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+ await page.getByTestId('sim-expose').waitFor();
+ await page.getByLabel('Regional skeletal positioning surface').waitFor({state:'attached'});
  await page.getByRole('button',{name:'← Change examination'}).click();
  await page.locator('.area-card').filter({hasText:'Abdomen'}).first().click();
  await page.locator('.area-card').filter({hasText:'AP supine'}).click();

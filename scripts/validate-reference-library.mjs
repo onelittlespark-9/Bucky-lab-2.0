@@ -17,6 +17,11 @@ try{
   const hub=page.locator('.learning-hub');
   assert.equal(await hub.locator('.area-card').count(),8);
   assert.equal(await hub.locator('.learning-card-preview').count(),8);
+  assert.equal(await hub.locator('.learning-topic-group').count(),3);
+  await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('no-matching-topic');
+  assert.equal(await hub.locator('.area-card').count(),0);
+  await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('');
+  assert.equal(await hub.locator('.area-card').count(),8);
   for(const image of await hub.locator('.learning-card-preview').all()){
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
@@ -237,7 +242,7 @@ try{
   await exams.getByRole('searchbox').fill('elbow');
   await exams.locator('.area-card').click();
   assert.equal(await exams.locator('.area-card').count(),2);
-  assert.match(await exams.locator('.availability-note').innerText(),/Articulated left musculoskeletal teaching model/);
+  assert.match(await exams.locator('.availability-note').filter({hasText:'Articulated left musculoskeletal teaching model'}).innerText(),/Articulated left musculoskeletal teaching model/);
   await exams.getByRole('button',{name:'All examinations'}).click();
   await exams.getByRole('searchbox').fill('chest');
   await exams.locator('.area-card').click();
