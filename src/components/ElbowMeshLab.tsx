@@ -6,7 +6,7 @@ import {renderRoomSurface} from '../core/room-surface-projection';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 const {width:w,height:h}=ELBOW_PIXELS;
-export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;onBack:()=>void}){
+export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPosition;onBack:()=>void;onAccept?:()=>void}){
  const view=position.projection==='Lateral'?'Lateral':'AP';
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
  const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:{x:20,y:20,width:260,height:200},kVp:57,mAs:3,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:false,seed:1,scatterStrength:.08}});
@@ -43,5 +43,5 @@ export function ElbowMeshLab({position,onBack}:{position:RadiographicPosition;on
  {exposed&&<details><summary>Compare with clinical reference</summary><ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/></details>}
  <details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>
  <small>Source: <a href="https://github.com/lucgrn3/anatomy-models">Anatomy 3D models / Data Value Consulting</a>, CC BY-SA 4.0. <a href="/anatomy/radregistry-source/SOURCE.txt">Attribution</a> · <a href="/anatomy/radregistry-source/credits.json">Per-structure credits</a> · <a href="/anatomy/radregistry-source/LICENSE">Licence</a>.</small>
- </div><div><TechniqueConsole position={position} kvp={settings.kVp} mas={settings.mAs} sid={settings.sidCm??position.exposure.sidCm} grid={settings.detector?.grid??false} onGrid={v=>update({detector:{...settings.detector!,grid:v}})} onSid={v=>update({sidCm:v})} onKvp={v=>update({kVp:v})} onMas={v=>update({mAs:v})} onExpose={()=>{setSettings(s=>({...s,detector:{...s.detector!,seed:(s.detector?.seed??1)+1}}));setExposed(true)}} ready={!!model&&!error} exposed={exposed} onRepeat={()=>setExposed(false)} exposeLabel="Expose skeletal model"/></div></div></section>;
+ </div><div><TechniqueConsole position={position} kvp={settings.kVp} mas={settings.mAs} sid={settings.sidCm??position.exposure.sidCm} grid={settings.detector?.grid??false} onGrid={v=>update({detector:{...settings.detector!,grid:v}})} onSid={v=>update({sidCm:v})} onKvp={v=>update({kVp:v})} onMas={v=>update({mAs:v})} onExpose={()=>{setSettings(s=>({...s,detector:{...s.detector!,seed:(s.detector?.seed??1)+1}}));setExposed(true)}} ready={!!model&&!error} exposed={exposed} onAccept={onAccept} onRepeat={()=>setExposed(false)} exposeLabel="Expose skeletal model"/></div></div></section>;
 }

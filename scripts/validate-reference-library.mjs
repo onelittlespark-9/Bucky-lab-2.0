@@ -13,6 +13,10 @@ try{
   await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
   assert.equal(await page.getByRole('button',{name:'CT',exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'Enter CT',exact:true}).count(),0);
+  assert.equal(await page.getByTestId('accepted-projection-count').innerText(),'0/38');
+  await page.getByRole('button',{name:'Browse anatomy atlas'}).click();
+  await page.getByRole('heading',{name:'Radiographic anatomy',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
   assert.equal(await hub.locator('.area-card').count(),8);
@@ -237,6 +241,7 @@ try{
   const exams=page.locator('.exam-selection');
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.locator('.patient-positioner, canvas').count(),0);
+  assert.equal(await exams.locator('.exam-region-group').count(),4);
   await exams.getByRole('searchbox').fill('no-matching-exam');
   assert.match(await exams.getByRole('status').innerText(),/No examinations match/);
   await exams.getByRole('searchbox').fill('elbow');

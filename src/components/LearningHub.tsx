@@ -50,10 +50,10 @@ function VisualExamples({items}: {items: LearningVisual[]}) {
   </section>;
 }
 
-export function LearningHub({pathology, onXray, onPractiseProjection}: {
-  pathology: ReactNode; onXray: () => void; onPractiseProjection:(id:string)=>void;
+export function LearningHub({pathology, onXray, onPractiseProjection,initialArea}: {
+  initialArea?:string; pathology: ReactNode; onXray: () => void; onPractiseProjection:(id:string)=>void;
 }) {
-  const [area, setArea] = useState<string | null>(null);
+  const [area, setArea] = useState<string | null>(AREAS.some(a=>a.id===initialArea)?initialArea!:null);
   const [search,setSearch]=useState('');
   const matches=AREAS.filter(a=>`${a.title} ${a.summary}`.toLowerCase().includes(search.trim().toLowerCase()));
   const [referenceProjection,setReferenceProjection]=useState('chest-pa-erect');

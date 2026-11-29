@@ -2,8 +2,9 @@ import {useEffect, useRef, useState} from 'react';
 import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
 import {meshRegion} from '../core/mesh-regions';
 
-export function ExamSelection({onSelect}: {
-  onSelect: (id: string) => void;
+const REGION_GROUPS=[{title:'Chest & abdomen',names:['Chest','Abdomen']},{title:'Head & spine',names:['Facial bones','Cervical spine','Thoracic spine','Lumbar spine']},{title:'Upper limb',names:['Shoulder','Humerus','Elbow','Forearm','Wrist','Hand']},{title:'Pelvis & lower limb',names:['Pelvis','Hip','Femur','Knee','Tibia/fibula','Ankle','Foot']}];
+export function ExamSelection({onSelect,accepted={}}: {
+  onSelect: (id: string) => void; accepted?:Record<string,number>;
 }) {
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<string | null>(null);
@@ -28,14 +29,13 @@ export function ExamSelection({onSelect}: {
       <div className="area-grid">{RADIOGRAPHIC_POSITIONS.filter(p => p.region === region).map(p =>
         <button className="area-card" key={p.id} onClick={() => onSelect(p.id)}>
           <span className="panel-kicker">{p.region}</span><strong>{p.projection}</strong>
-          <span>Open positioning workspace →</span>
+          <span>Open positioning workspace →</span>{accepted[p.id]>0&&<small className="exam-accepted" aria-hidden="true">{accepted[p.id]} accepted</small>}
         </button>)}</div>
     </> : <>
-      <div className="area-grid">{regions.map(name => <button className="area-card" key={name} onClick={() => setRegion(name)}>
-        <strong>{name}</strong>
-        <span>{RADIOGRAPHIC_POSITIONS.filter(p => p.region === name).map(p => p.projection).join(' · ')}</span>
-        <span className="area-link">Choose projection →</span>
-      </button>)}</div>
+      {[...REGION_GROUPS,{title:'Other examinations',names:regions.filter(n=>!REGION_GROUPS.some(g=>g.names.includes(n)))}].map(group=>{const names=group.names.filter(n=>regions.includes(n));return names.length>0&&<section className="exam-region-group" key={group.title} aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{names.map(name => {const projections=RADIOGRAPHIC_POSITIONS.filter(p=>p.region===name);const done=projections.filter(p=>accepted[p.id]>0).length;return <button className="area-card" key={name} onClick={() => setRegion(name)}>
+        <strong>{name}</strong><span>{projections.map(p=>p.projection).join(' · ')}</span>
+        <span className="area-link">{projections.length} projections · {done} accepted</span>
+        </button>})}</div></section>})}
       {regions.length === 0 && <p role="status">No examinations match “{query}”. Try another anatomical area or projection.</p>}
     </>}
   </section>;

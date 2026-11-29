@@ -130,6 +130,7 @@ try{
  await page.getByLabel('Regional skeletal radiograph').screenshot({path:'browser-artifacts/chest-processed-radiograph.png'});
  await page.getByRole('button',{name:'Accept image',exact:true}).click();
  await page.getByText('Image accepted for this session',{exact:true}).waitFor();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('bucky-lab-practice-v1')??'{}').accepted?.['chest-pa-erect']===1);
  await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
  await page.getByTestId('sim-expose').waitFor();
  await page.getByLabel('Regional skeletal positioning surface').waitFor({state:'attached'});
@@ -148,6 +149,12 @@ try{
  await page.getByTestId('sim-expose').click();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return p.some((v,i)=>i%4===0&&v>60)},{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/hand-exposure.png',fullPage:true});
+ await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+ if(await page.getByTestId('accepted-projection-count').innerText()!=='1/38')throw Error('Accepted projection not tracked');
+ await page.reload();
+ if(await page.getByTestId('accepted-image-count').innerText()!=='1')throw Error('Practice history not persisted');
+ await page.getByRole('button',{name:'Resume projection',exact:true}).click();
+ if(!/Hand.*PA/.test(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText()))throw Error('Resume did not restore the last projection');
  if(errors.length)throw Error(errors.join('\n'));
  console.log('Mobile '+(process.env.BROWSER||'chromium')+': nonblank 3D anatomy, orbit, shared pose changes, tube-eye and both regional exposures passed without WebGL.');
 }finally{await browser?.close();server?.kill();}
