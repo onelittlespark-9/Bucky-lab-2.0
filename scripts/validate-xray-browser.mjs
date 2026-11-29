@@ -26,7 +26,11 @@ try{
  const room=page.getByTestId('regional-xray-room');
  assert.equal(await room.getAttribute('data-beam'),'horizontal');
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,null,{timeout:45000});
+ assert.equal(await page.getByTestId('recommended-aoi').count(),0);
+ await page.getByRole('switch',{name:'Show recommended area of interest'}).check();
+ await page.getByTestId('recommended-aoi').waitFor({state:'attached'});
  await expose.click();
+ assert.equal(await page.getByTestId('manual-exposure-critique').count(),0);
  const canvas=page.getByTestId('registered-detector').locator('canvas[aria-label="Regional skeletal radiograph"]');
  await canvas.waitFor({timeout:60000});
  const stats=await canvas.evaluate(el=>{
@@ -57,6 +61,24 @@ try{
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Review loaded independent CT volume');
   console.log('Hosted registered scan geometry loaded and exposed');
  }
+ await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+ assert.equal(await page.getByRole('switch',{name:'Show recommended area of interest'}).isChecked(),false);
+ await page.getByLabel('Technique kVp').fill('100');
+ await page.getByLabel('Technique mAs').fill('4');
+ await page.getByLabel('Technique SID').fill('160');
+ await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('60');
+ await page.getByLabel('Collimation width (mm)',{exact:true}).fill('80');
+ await page.getByLabel('Collimation height (mm)',{exact:true}).fill('100');
+ await expose.click();
+ const critique=page.getByTestId('manual-exposure-critique');
+ await critique.waitFor();
+ assert.match(await critique.innerText(),/100 kVp · 4 mAs · 160 cm/);
+ assert.match(await critique.innerText(),/Field 8.0 × 10.0 cm/);
+ assert.match(await critique.innerText(),/Potential cut-off/);
+ await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+ assert.equal(await critique.count(),0);
+ await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
+ assert.equal(await page.getByLabel('Technique kVp').isDisabled(),true);
  assert.deepEqual(errors,[],'Browser error during acquisition');
  console.log('PA chest registered anatomy, room and receptor image passed',stats);
  await page.close();
