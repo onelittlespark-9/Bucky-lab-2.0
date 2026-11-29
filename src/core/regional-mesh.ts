@@ -77,8 +77,8 @@ export async function loadRegisteredChestCandidate(binary:File,metadata:File):Pr
 }
 
 /** Fetch an opaque mesh asset, not a .gz HTTP representation or a CT volume. */
-export async function loadHostedChestCandidate():Promise<RegionalMesh>{
- const root='/anatomy/registered-chest/';
+export async function loadHostedChestCandidate(source:'scan'|'radregistry'='scan'):Promise<RegionalMesh>{
+ const root=source==='radregistry'?'/anatomy/radregistry-chest/':'/anatomy/registered-chest/';
  const [mesh,metadata]=await Promise.all([fetch(root+'chest.meshpack.bin',{cache:'no-cache',signal:AbortSignal.timeout(45000)}),fetch(root+'chest.json',{cache:'no-cache',signal:AbortSignal.timeout(45000)})]);
  if(!mesh.ok||!metadata.ok)throw Error('Review assets HTTP '+mesh.status+' / '+metadata.status);
  if(mesh.headers.get('content-type')?.includes('text/html')||metadata.headers.get('content-type')?.includes('text/html'))throw Error('Review asset returned an HTML page instead of geometry');
@@ -91,5 +91,7 @@ export async function loadHostedChestCandidate():Promise<RegionalMesh>{
  if(digest!==meta.transportSha256)throw Error('Compressed review geometry hash mismatch');
  const reader=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),chunks:Uint8Array<ArrayBuffer>[]=[];let length=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>40*1024*1024)throw Error('Decompressed chest exceeds review limit');chunks.push(new Uint8Array(value));}}finally{await reader.cancel().catch(()=>{});}
- return loadRegisteredChestCandidate(new File(chunks,'chest.bin'),new File([text],'chest.json'));
+ const loaded=await loadRegisteredChestCandidate(new File(chunks,'chest.bin'),new File([text],'chest.json'));
+ if(loaded.registration?.sourceKind!==(source==='radregistry'?'radregistry-credited-candidate':'registered-ct-candidate'))throw Error('Hosted anatomy source does not match selection');
+ return loaded;
 }

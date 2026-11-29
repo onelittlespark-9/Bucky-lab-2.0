@@ -61,6 +61,20 @@ try{
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Review loaded independent CT volume');
   console.log('Hosted registered scan geometry loaded and exposed');
  }
+ if(process.env.RADREGISTRY_CHEST_REVIEW==='1'){
+  const previous=await canvas.evaluate(c=>c.toDataURL());
+  await page.getByRole('button',{name:'Try DVC + BodyParts3D anatomy',exact:true}).click();
+  await page.waitForFunction(()=>['ready','error'].includes(document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')??''),null,{timeout:90000});
+  assert.equal(await page.getByTestId('chest-source-panel').getAttribute('data-load-state'),'ready',await page.getByTestId('chest-source-error').textContent({timeout:1000}).catch(()=> 'Review anatomy not ready'));
+  assert.match(await page.getByTestId('chest-anatomy-source').innerText(),/Registered DVC \+ BodyParts3D/);
+  await page.waitForFunction(()=>{const b=document.querySelector('[data-testid="sim-expose"]');return b instanceof HTMLButtonElement&&!b.disabled},null,{timeout:90000});
+  await expose.click();
+  await canvas.waitFor({timeout:60000});
+  await page.waitForFunction(old=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');return c instanceof HTMLCanvasElement&&c.toDataURL()!==old},previous,{timeout:60000});
+  assert.ok(requests.includes('/anatomy/radregistry-chest/chest.meshpack.bin'));
+  assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Independent CT volume loaded');
+  console.log('DVC + BodyParts3D hosted anatomy loaded and exposed');
+ }
  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
  assert.equal(await page.getByRole('switch',{name:'Show recommended area of interest'}).isChecked(),false);
  await page.getByLabel('Technique kVp').fill('100');
