@@ -1,0 +1,238 @@
+{
+  "credits": "https://www.radregistryprep.com/credits",
+  "skeleton": {
+    "repo": "lucgrn3/anatomy-models",
+    "revision": "ac52bab01f467660d90e9d846398cba278dae59f",
+    "licence": "CC BY-SA 4.0"
+  },
+  "skin": {
+    "repo": "makehumancommunity/makehuman",
+    "revision": "a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+    "licence": "CC0 1.0 (data assets, not application code)",
+    "files": [
+      {
+        "path": "makehuman/data/3dobjs/base.obj",
+        "sha": "d26635e9326e3cca30778fd7b9c00062b03cce09"
+      },
+      {
+        "path": "makehuman/data/rigs/default.mhskel",
+        "sha": "b02cbecae00143856410d7561adf006d83bf9b3e"
+      },
+      {
+        "path": "LICENSE.md",
+        "sha": "5d1a49d31ebdaa46b06c52eae2c005c678a63ffa"
+      }
+    ]
+  },
+  "organs": {
+    "repo": "olivercase/body_parts_3d_api",
+    "revision": "fd527e6f4daf732fd814314d9257df5877b844bc",
+    "licence": "BodyParts3D © DBCLS, CC BY-SA 2.1 Japan",
+    "files": [
+      {
+        "path": "meshes/FJ2422_BP22494_FMA9466_Cavity of left ventricle.obj",
+        "sha": "b4c57efba958592ba48d03f57c7166c8b109e391"
+      },
+      {
+        "path": "meshes/FJ2423_BP24005_FMA9291_Cavity of right ventricle.obj",
+        "sha": "a3b3d03dae936095ec28cffd9d25b6887337104a"
+      },
+      {
+        "path": "meshes/FJ2428_BP21837_FMA13884_Wall of ventricle.obj",
+        "sha": "c27fb4cf1aaa237df09d824f5148ce0383e054b3"
+      },
+      {
+        "path": "meshes/FJ2438_BP22747_FMA9531_Wall of left atrium.obj",
+        "sha": "0264f9001d72cca0c2edb4aabbad0ff47080adec"
+      },
+      {
+        "path": "meshes/FJ2439_BP21422_FMA9457_Wall of right atrium.obj",
+        "sha": "5c25a6f9e258b5340a2e257998464af4607167b8"
+      },
+      {
+        "path": "meshes/FJ2561_BP21570_FMA7196_Spleen.obj",
+        "sha": "b999263a24672a72ec5889642cf394fa23c30c5b"
+      },
+      {
+        "path": "meshes/FJ2564_BP22633_FMA7148_Stomach.obj",
+        "sha": "d7f44d258706932ce6a4feb7d49f97d2acf53a3b"
+      },
+      {
+        "path": "meshes/FJ2810_BP22617_FMA7163_Skin.obj",
+        "sha": "d9bc1ba5ffc02f8af3bb3923567dd9c98c27a2fb"
+      },
+      {
+        "path": "meshes/FJ2966_BP23682_FMA8612_Pulmonary trunk.obj",
+        "sha": "ed8fdca984139a9bd547bce1d535b13b89fa884e"
+      },
+      {
+        "path": "meshes/FJ3131_BP23131_FMA13295_Diaphragm.obj",
+        "sha": "618656714c9abcab942b721561f8c05842478915"
+      },
+      {
+        "path": "meshes/FJ3145_BP21596_FMA7205_Left kidney.obj",
+        "sha": "dccddde32b2cac25e85c935fddd637fe276ab3f5"
+      },
+      {
+        "path": "meshes/FJ3147_BP23801_FMA7204_Right kidney.obj",
+        "sha": "0e20c76d3139cacb8042d54f954e1fddfa9bb5fe"
+      },
+      {
+        "path": "meshes/FJ3154_BP23555_FMA10037_Tenth thoracic vertebra.obj",
+        "sha": "2176fbf0ff42ffd9ba58dec6d680c8a1f55872ff"
+      },
+      {
+        "path": "meshes/FJ3156_BP23373_FMA10081_Twelfth thoracic vertebra.obj",
+        "sha": "78dfc9aa22cdcfc3a0e9ae332e5ca23278788dde"
+      },
+      {
+        "path": "meshes/FJ3158_BP23701_FMA9165_First thoracic vertebra.obj",
+        "sha": "4f3f1c170d6dc0f0f7298577b692a3849ac61032"
+      },
+      {
+        "path": "meshes/FJ3166_BP23564_FMA9248_Fourth thoracic vertebra.obj",
+        "sha": "fc39ea14915c05d62b457db66e73460e651dc8f9"
+      },
+      {
+        "path": "meshes/FJ3171_BP24088_FMA9945_Sixth thoracic vertebra.obj",
+        "sha": "0d02642b1316ad4881c6b9cd839e56d53b41b99b"
+      },
+      {
+        "path": "meshes/FJ3174_BP23727_FMA9991_Eighth thoracic vertebra.obj",
+        "sha": "1892e9de0fbb2b95ff617560ae076d44baa8028c"
+      },
+      {
+        "path": "meshes/FJ3225_BP23877_FMA8472_Left tenth rib.obj",
+        "sha": "3a62b8c42702ef103168364c5c0f7db270f693ca"
+      },
+      {
+        "path": "meshes/FJ3232_BP22285_FMA8093_Left fifth rib.obj",
+        "sha": "99d0d3cb11826116629f434f73602837b7dec63f"
+      },
+      {
+        "path": "meshes/FJ3233_BP22298_FMA8202_Left sixth rib.obj",
+        "sha": "070aa4eccd93816a2f8a3e7c636f818126d44866"
+      },
+      {
+        "path": "meshes/FJ3234_BP22332_FMA8256_Left seventh rib.obj",
+        "sha": "edc7aaaabf36e6814000dc583df5deb00cec2312"
+      },
+      {
+        "path": "meshes/FJ3235_BP23684_FMA8310_Left eighth rib.obj",
+        "sha": "6bad4b91f524eaddc70cf7909c7d2e58a3ac9fbb"
+      },
+      {
+        "path": "meshes/FJ3236_BP22343_FMA8391_Left ninth rib.obj",
+        "sha": "4e2f52106746be32bdff25902474aee7b629b674"
+      },
+      {
+        "path": "meshes/FJ3330_BP22326_FMA8445_Right tenth rib.obj",
+        "sha": "9ab23014ce47c61f80b71f2ee274525e5ec9fcf6"
+      },
+      {
+        "path": "meshes/FJ3342_BP22307_FMA8066_Right fifth rib.obj",
+        "sha": "f7dadbb46de74c7741e18395fff24d036c7b234b"
+      },
+      {
+        "path": "meshes/FJ3344_BP22272_FMA8175_Right sixth rib.obj",
+        "sha": "42ccd56e3da1b31d4500c6bd58a885bf5a39a438"
+      },
+      {
+        "path": "meshes/FJ3346_BP22330_FMA8229_Right seventh rib.obj",
+        "sha": "85c2a007bb5a365f880290ed97315bc545b41fdb"
+      },
+      {
+        "path": "meshes/FJ3347_BP23993_FMA8283_Right eighth rib.obj",
+        "sha": "665840167e92f014a9b3237bd22fe0cff5a424b7"
+      },
+      {
+        "path": "meshes/FJ3348_BP23888_FMA8364_Right ninth rib.obj",
+        "sha": "9b3dc8db10de9e565625461d05411bfadce41742"
+      },
+      {
+        "path": "meshes/FJ3411_BP23913_FMA3768_Arch of aorta.obj",
+        "sha": "00226d271205af91fc758fbfc6ce50d4fb3bd9fe"
+      },
+      {
+        "path": "meshes/FJ3413_BP20272_FMA3736_Ascending aorta.obj",
+        "sha": "0d2ce6e76f504d94955a405a1e96e2f0e5321602"
+      },
+      {
+        "path": "meshes/FJ3427_BP23707_FMA3784_Descending aorta.obj",
+        "sha": "b9b9511d47383b020d0f6cff88d7f276e2354e9c"
+      },
+      {
+        "path": "meshes/FJ6595_BP29727_FMA27368_Parenchyma of apicoposterior bronchopulmonary segment.obj",
+        "sha": "853346fb680204dcfec42653c5cdd261a093f5d4"
+      },
+      {
+        "path": "meshes/FJ6596_BP29748_FMA27394_Parenchyma of left posterior basal bronchopulmonary segment.obj",
+        "sha": "28b58efab9b80a9d847c99267b4890336c91dfb1"
+      },
+      {
+        "path": "meshes/FJ6597_BP29727_FMA27368_Parenchyma of apicoposterior bronchopulmonary segment.obj",
+        "sha": "b7c84a4f89a535dda4900738dc714d43bf32eb75"
+      },
+      {
+        "path": "meshes/FJ6598_BP29733_FMA27374_Parenchyma of left anterior bronchopulmonary segment.obj",
+        "sha": "7cae930d6cebcf3a0827e714cd8a0df345a32576"
+      },
+      {
+        "path": "meshes/FJ6599_BP29752_FMA27375_Parenchyma of superior lingular bronchopulmonary segment.obj",
+        "sha": "ad0678292fc5b80ae5bff124346bdf49b0e86688"
+      },
+      {
+        "path": "meshes/FJ6600_BP29730_FMA27376_Parenchyma of inferior lingular bronchopulmonary segment.obj",
+        "sha": "d465f583ecd60810a3a325c6b60acdd9bea39062"
+      },
+      {
+        "path": "meshes/FJ6601_BP29750_FMA27386_Parenchyma of left superior bronchopulmonary segment.obj",
+        "sha": "34ca14bbad7661d1ce4381d9611d71569700740e"
+      },
+      {
+        "path": "meshes/FJ6602_BP29736_FMA27392_Parenchyma of left anterior basal bronchopulmonary segment.obj",
+        "sha": "7622845c2a63bc6480535ba4d5847efb207cd628"
+      },
+      {
+        "path": "meshes/FJ6603_BP29740_FMA27390_Parenchyma of left lateral basal bronchopulmonary segment.obj",
+        "sha": "d12abf7b109348211d0753d0ebcbf5744822f636"
+      },
+      {
+        "path": "meshes/FJ6604_BP29747_FMA27369_Parenchyma of right apical bronchopulmonary segment.obj",
+        "sha": "6f6339fda8a972f0dfe747d1c5adfbf35627edff"
+      },
+      {
+        "path": "meshes/FJ6605_BP29757_FMA27393_Parenchyma of right posterior basal bronchopulmonary segment.obj",
+        "sha": "288329d2560bf9abc0bbfafc253f39ade3482e6c"
+      },
+      {
+        "path": "meshes/FJ6606_BP29759_FMA27371_Parenchyma of right posterior bronchopulmonary segment.obj",
+        "sha": "5b6f19011cd47a31fd47d8b4158d509fc3e7fa6a"
+      },
+      {
+        "path": "meshes/FJ6607_BP29754_FMA27373_Parenchyma of right anterior bronchopulmonary segment.obj",
+        "sha": "0c4e881c280c056b7ac60683e2348b6e66429809"
+      },
+      {
+        "path": "meshes/FJ6608_BP29731_FMA27452_Parenchyma of lateral bronchopulmonary segment.obj",
+        "sha": "72813b0cdb8b11ea93dd910ef79909e43855aef4"
+      },
+      {
+        "path": "meshes/FJ6609_BP29735_FMA27448_Parenchyma of medial bronchopulmonary segment.obj",
+        "sha": "4a3ebaef83a69dbb0af6316c43dcf437f71d61a2"
+      },
+      {
+        "path": "meshes/FJ6610_BP29745_FMA27385_Parenchyma of right superior bronchopulmonary segment.obj",
+        "sha": "58ab5bbf64b888b62b67d2908290f736ba023fb1"
+      },
+      {
+        "path": "meshes/FJ6611_BP29753_FMA27391_Parenchyma of right anterior basal bronchopulmonary segment.obj",
+        "sha": "dba4641f36a0b8a8d1f0c4fdfd9326381bdf3a6c"
+      },
+      {
+        "path": "meshes/FJ6612_BP29741_FMA27389_Parenchyma of right lateral basal bronchopulmonary segment.obj",
+        "sha": "af67e66503fb11caa080d6ab2fd8c5883e897a02"
+      }
+    ]
+  }
+}

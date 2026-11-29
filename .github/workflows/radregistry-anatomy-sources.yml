@@ -1,0 +1,27 @@
+name: Acquire and register RadRegistry-credited anatomy sources
+on:
+  push:
+    paths:
+      - 'scripts/radregistry-anatomy-sources.json'
+      - 'scripts/acquire-radregistry-anatomy.py'
+      - '.github/workflows/radregistry-anatomy-sources.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy trimesh
+      - run: python scripts/acquire-radregistry-anatomy.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radregistry-credited-anatomy-review
+          path: build/radregistry-source-review/
+          retention-days: 30
