@@ -86,7 +86,15 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   for(let y=ymin;y<=ymax;y++)for(let x=xmin;x<=xmax;x++){
    const u=((x+.5-a[0])*(c[1]-a[1])-(y+.5-a[1])*(c[0]-a[0]))/det;
    const v=((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0]))/det;
-   if(u<0||v<0||u+v>1)continue;
+   if(posed.registeredChestPartition){
+    // Half-open shared-edge ownership: a ray exactly on a mesh triangle
+    // boundary must belong to only one of the two adjacent triangles.
+    // Otherwise the signed depth sum can count an entry or exit twice.
+    const eps=1e-8,wa=1-u-v;
+    if(u < -eps||v < -eps||wa < -eps)continue;
+    const edge=(p:Point,q:Point)=>{const dx=(q[0]-p[0])*Math.sign(det),dy=(q[1]-p[1])*Math.sign(det);return dy>0||(dy===0&&dx<0);};
+    if((Math.abs(v)<=eps&&!edge(a,b))||(Math.abs(u)<=eps&&!edge(c,a))||(Math.abs(wa)<=eps&&!edge(b,c)))continue;
+   }else if(u<0||v<0||u+v>1)continue;
    const z=sid?sid-1/((1-u-v)/(sid-a[2])+u/(sid-b[2])+v/(sid-c[2])):a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=y*w+x;
    layers[bone][i]+=Math.sign(det)*z;
    const chord=chords[bone];if(chord){chord.entry[i]=Math.min(chord.entry[i],z);chord.exit[i]=Math.max(chord.exit[i],z);}

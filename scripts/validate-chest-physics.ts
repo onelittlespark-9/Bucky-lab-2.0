@@ -72,4 +72,6 @@ const testSettings={...settings,sidCm:undefined,field:{x:0,y:0,width:220,height:
 const actual=projectElbow(model,testSettings,partitioned,detector).lineIntegral[109*220+113];
 const expected=registeredChestRay({envelope:120,lung:40,bone:0,airway:0,vessel:0},s);
 assert.ok(Math.abs(actual-expected)<.001,'Separated lung segments must not fill the intervening gap');
+const uniform=projectElbow(model,testSettings,partitioned,detector).lineIntegral;
+for(let y=100;y<120;y++)for(let x=100;x<120;x++)assert.ok(Math.abs(uniform[y*220+x]-expected)<.001,'Shared triangle edge must not double-count ray crossings at '+x+','+y);
 console.log('Registered disjoint material paths and nonconvex ray thickness passed.');
