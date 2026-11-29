@@ -20,10 +20,16 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  const posed=useMemo(()=>model?poseElbowWithEnvelope(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
  const anatomy=useMemo(()=>posed?elbowEnvelopeDisplay(posed,skinOpacity):null,[posed,skinOpacity]);
  const geometry={sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}};
- const preview=useMemo(()=>anatomy?renderRoomSurface(anatomy,geometry):null,[anatomy,settings.sidCm,settings.tubeAngleDeg]);
+ const preview=useMemo(()=>!exposed&&anatomy?renderRoomSurface(anatomy,geometry):null,[exposed,anatomy,settings.sidCm,settings.tubeAngleDeg]);
  const target=useMemo(()=>posed?teachingTarget(position,posed,w,h,settings):null,[position,posed,settings]);
- const result=useMemo(()=>model&&posed?projectElbow(model,settings,posed):null,[model,settings,posed]);
- useEffect(()=>{const c=canvas.current;if(!c||!result)return;const ctx=c.getContext('2d');if(!ctx)return;c.width=!exposed&&preview?preview.width:w;c.height=!exposed&&preview?preview.height:h;const img=ctx.createImageData(c.width,c.height);img.data.set(exposed?result.radiograph:preview?.data??result.surface);ctx.putImageData(img,0,0);if(exposed&&!wasExposed.current)c.closest('[data-testid="tube-eye-viewport"]')?.scrollIntoView({block:'start',behavior:'instant'});wasExposed.current=exposed},[result,exposed,preview]);
+ const result=useMemo(()=>exposed&&model&&posed?projectElbow(model,settings,posed):null,[exposed,model,settings,posed]);
+ useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
+ const surface=!exposed?preview:null,pixels=exposed?result?.radiograph:surface?.data;
+ c.width=surface?.width??w;c.height=surface?.height??h;
+ c.dataset.renderState=pixels?(exposed?'exposed':'positioning'):'unavailable';c.dataset.anatomyPixels=String(surface?.visible??0);
+ c.dataset.attenuatingPixels=String(exposed&&result?result.lineIntegral.reduce((n,v)=>n+Number(v>.05),0):0);
+ if(pixels){const img=ctx.createImageData(c.width,c.height);img.data.set(pixels);ctx.putImageData(img,0,0);}
+ if(exposed&&!wasExposed.current&&pixels)c.closest('[data-testid="tube-eye-viewport"]')?.scrollIntoView({block:'start',behavior:'instant'});wasExposed.current=exposed},[result,exposed,preview]);
  function switchMode(next:ExposureMode){if(next===mode)return;setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setSettings(s=>({...s,kVp:next==='manual'?m.kVp:position.exposure.kVp,mAs:next==='manual'?m.mAs:position.exposure.mAs,sidCm:next==='manual'?m.sidCm:position.exposure.sidCm,field:next==='manual'?m.field:{x:20,y:20,width:260,height:200},detector:{...s.detector!,grid:next==='manual'?m.grid:!!position.exposure.grid}}));}
  function update(p:Partial<ElbowSettings>){setExposed(false);setSettings(s=>({...s,...p}))}
  function field(p:Partial<ElbowSettings['field']>){setExposed(false);setSettings(s=>({...s,field:{...s.field,...p}}))}
@@ -52,5 +58,5 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  {exposed&&<details><summary>Compare with clinical reference</summary><ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/></details>}
  {showAOI&&<details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>}
  <small>Source: <a href="https://github.com/lucgrn3/anatomy-models">Anatomy 3D models / Data Value Consulting</a>, CC BY-SA 4.0. <a href="/anatomy/radregistry-source/SOURCE.txt">Attribution</a> · <a href="/anatomy/radregistry-source/credits.json">Per-structure credits</a> · <a href="/anatomy/radregistry-source/LICENSE">Licence</a>.</small>
- </div><div><TechniqueConsole mode={mode} position={position} kvp={settings.kVp} mas={settings.mAs} sid={settings.sidCm??position.exposure.sidCm} grid={settings.detector?.grid??false} onGrid={v=>update({detector:{...settings.detector!,grid:v}})} onSid={v=>update({sidCm:v})} onKvp={v=>update({kVp:v})} onMas={v=>update({mAs:v})} onExpose={()=>{setSettings(s=>({...s,detector:{...s.detector!,seed:(s.detector?.seed??1)+1}}));setExposed(true)}} ready={!!model&&!error} exposed={exposed} onAccept={onAccept} onRepeat={()=>setExposed(false)} exposeLabel="Expose skeletal model"/></div></div></section>;
+ </div><div><TechniqueConsole mode={mode} position={position} kvp={settings.kVp} mas={settings.mAs} sid={settings.sidCm??position.exposure.sidCm} grid={settings.detector?.grid??false} onGrid={v=>update({detector:{...settings.detector!,grid:v}})} onSid={v=>update({sidCm:v})} onKvp={v=>update({kVp:v})} onMas={v=>update({mAs:v})} onExpose={()=>{setSettings(s=>({...s,detector:{...s.detector!,seed:(s.detector?.seed??1)+1}}));setExposed(true)}} unavailable={!!error} ready={!!model&&!error} exposed={exposed} onAccept={onAccept} onRepeat={()=>setExposed(false)} exposeLabel="Expose skeletal model"/></div></div></section>;
 }
