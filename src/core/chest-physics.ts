@@ -3,7 +3,7 @@
 // https://www-pub.iaea.org/MTCD/Publications/PDF/Pub1479_web.pdf
 // NIST ICRU-44 reference densities: https://physics.nist.gov/PhysRefData/XrayMassCoef/tab2.html
 // Three representative energies approximate a filtered spectrum, not a measured tube spectrum.
-export type ChestPath={envelope:number;lung:number;bone:number;vessel:number;airway:number};
+export type ChestPath={envelope:number;lung:number;bone:number;vessel:number;airway:number;fat?:number};
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
 const energies=[30,40,60,80],water=[.3612,.2629,.2046,.1833],cortical=[.9534,.5089,.2727,.2082],adipose=[.2959,.2353,.1961,.1794];
 function coefficient(e:number,table:number[]){
@@ -24,11 +24,11 @@ export function chestRay(path:ChestPath,spectrum:ReturnType<typeof chestSpectrum
  const airway=clamp(path.airway,0,envelope-bone-vessel);
  const lungAir=Math.min(airway,lung-vessel),otherAir=airway-lungAir;
  const aerated=Math.max(0,lung-vessel-lungAir);
- const soft=Math.max(0,envelope-bone-lung-otherAir)+vessel;
+ const residual=Math.max(0,envelope-bone-lung-otherAir),fat=clamp(path.fat??0,0,residual),soft=residual-fat+vessel;
  let transmission=0;
  for(const s of spectrum){
   // Aerated lung effective density 0.25 g/cm3, compact/marrow mixed bone 1.35.
-  const tau=obliquity*(s.soft*(soft+.25*aerated)+s.bone*bone);
+  const tau=obliquity*(s.soft*(soft+.25*aerated)+s.bone*bone+s.fat*fat);
   transmission+=s.weight*Math.exp(-tau);
  }
  return Math.max(0,-Math.log(Math.max(1e-12,Math.min(1,transmission))));
