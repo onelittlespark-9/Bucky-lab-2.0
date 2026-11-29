@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {decodeRegionalMesh,poseRegionalMesh,atlasTorsoDisplay,type RegionalRegistration} from '../src/core/regional-mesh';
+import {loadRegisteredChestCandidate,poseRegionalMesh,atlasTorsoDisplay,type RegionalRegistration} from '../src/core/regional-mesh';
 import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
 import {renderRoomSurface} from '../src/core/room-surface-projection';
 const dir='build/radregistry-source-review/chest-review',bytes=await readFile(dir+'/chest.bin'),meta=JSON.parse(await readFile(dir+'/chest.json','utf8')) as RegionalRegistration&{binarySha256:string;sourceKind:string;structures:{name:string;voxels:number}[]};
 assert.equal(createHash('sha256').update(bytes).digest('hex'),meta.binarySha256);
 assert.equal(meta.sourceKind,'radregistry-credited-candidate');
-const mesh={...decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer),registration:meta};
+const mesh=await loadRegisteredChestCandidate(new File([new Uint8Array(bytes)],'chest.bin'),new File([JSON.stringify(meta)],'chest.json'));
+assert.equal(mesh.registration?.sourceKind,'radregistry-credited-candidate');
+await assert.rejects(()=>loadRegisteredChestCandidate(new File([new Uint8Array(bytes)],'chest.bin'),new File([JSON.stringify({...meta,binarySha256:'0'.repeat(64)})],'chest.json')),/hash mismatch/);
 assert.equal(meta.materials?.length,mesh.structures);
 assert.ok(['skin','lung_l','lung_r','heart','diaphragm','trachea','bronchi','aorta','pulmonary_vessels'].every(n=>meta.muscles.includes(n)));
 const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
