@@ -50,6 +50,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean,isSkin=false)=>{
   const A=project(a),B=project(b),C=project(c),det=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(det)<.0001)return;
   const x0=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),x1=Math.min(W-1,Math.ceil(Math.max(A[0],B[0],C[0]))),y0=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),y1=Math.min(H-1,Math.ceil(Math.max(A[1],B[1],C[1])));
+  if(x0>x1||y0>y1)return;
   const normal=unit(cross(sub(world(b),world(a)),sub(world(c),world(a)))),shade=.48+.52*Math.abs(dot(normal,unit([-.3,.8,.6])));
   const red=Math.round(colour[0]*255*shade),green=Math.round(colour[1]*255*shade),blue=Math.round(colour[2]*255*shade);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){

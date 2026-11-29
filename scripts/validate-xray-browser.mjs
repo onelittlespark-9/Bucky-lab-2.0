@@ -1,16 +1,17 @@
 // Functional smoke test of the current registered mesh-based X-ray engine.
 // Clinical accuracy is a separate review.
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
-const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
+import {chromium,webkit} from 'playwright';
+const mobile=process.env.BROWSER==='webkit';
+const browser=mobile?await webkit.launch({headless:true}):await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
 try{
- const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
  const requests=[],errors=[],assetResponses=[];
  page.on('response',r=>{if(r.url().includes('/anatomy/registered-chest/'))assetResponses.push({url:r.url(),status:r.status(),type:r.headers()['content-type'],encoding:r.headers()['content-encoding']})});
  page.on('requestfailed',r=>{if(r.url().includes('/anatomy/registered-chest/'))assetResponses.push({url:r.url(),error:r.failure()?.errorText})});
  page.on('request',r=>requests.push(new URL(r.url()).pathname));
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
+ await page.goto(process.env.BASE_URL??process.env.BUCKY_BASE_URL??'http://127.0.0.1:4173');
  await page.getByRole('button',{name:'Enter X-ray room'}).click();
  const exams=page.locator('.exam-selection');
  await exams.getByRole('searchbox').fill('chest');
@@ -33,6 +34,9 @@ try{
  assert.equal(await page.getByTestId('manual-exposure-critique').count(),0);
  const canvas=page.getByTestId('registered-detector').locator('canvas[aria-label="Regional skeletal radiograph"]');
  await canvas.waitFor({timeout:60000});
+ assert.equal(await canvas.getAttribute('data-display-orientation'),'clinical-frontal');
+ assert.equal(await canvas.getAttribute('data-display-flip'),'true');
+ assert.equal(await page.getByTestId('clinical-orientation-labels').innerText(),'R\nL');
  const stats=await canvas.evaluate(el=>{
   const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data,levels=[];
   for(let i=0;i<data.length;i+=4)levels.push(data[i]);
@@ -59,6 +63,7 @@ try{
   await page.waitForFunction(previous=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');return c instanceof HTMLCanvasElement&&c.toDataURL()!==previous&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>60)},atlas,{timeout:60000});
   assert.ok(requests.includes('/anatomy/registered-chest/chest.meshpack.bin'),'Missing hosted registered mesh');
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Review loaded independent CT volume');
+  assert.equal(await canvas.getAttribute('data-display-flip'),'true');
   console.log('Hosted registered scan geometry loaded and exposed');
  }
  if(process.env.RADREGISTRY_CHEST_REVIEW==='1'){
@@ -67,12 +72,17 @@ try{
   await page.waitForFunction(()=>['ready','error'].includes(document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')??''),null,{timeout:90000});
   assert.equal(await page.getByTestId('chest-source-panel').getAttribute('data-load-state'),'ready',await page.getByTestId('chest-source-error').textContent({timeout:1000}).catch(()=> 'Review anatomy not ready'));
   assert.match(await page.getByTestId('chest-anatomy-source').innerText(),/Registered DVC \+ BodyParts3D/);
+  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,null,{timeout:45000});
+  await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
+  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>80},null,{timeout:45000});
   await page.waitForFunction(()=>{const b=document.querySelector('[data-testid="sim-expose"]');return b instanceof HTMLButtonElement&&!b.disabled},null,{timeout:90000});
   await expose.click();
   await canvas.waitFor({timeout:60000});
   await page.waitForFunction(old=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');return c instanceof HTMLCanvasElement&&c.toDataURL()!==old},previous,{timeout:60000});
   assert.ok(requests.includes('/anatomy/radregistry-chest/chest.meshpack.bin'));
+  assert.ok(Number(await canvas.getAttribute('data-attenuating-pixels'))>100,'DVC exposure must contain actual anatomical attenuation');
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Independent CT volume loaded');
+  assert.equal(await canvas.getAttribute('data-display-flip'),'true');
   console.log('DVC + BodyParts3D hosted anatomy loaded and exposed');
  }
  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
@@ -93,6 +103,21 @@ try{
  assert.equal(await critique.count(),0);
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
  assert.equal(await page.getByLabel('Technique kVp').isDisabled(),true);
+ if(process.env.RADREGISTRY_CHEST_REVIEW==='1'){
+  // Failure must clear stale anatomy, disable exposure and permit an independent source.
+  await page.route('**/anatomy/radregistry-chest/chest.meshpack.bin',route=>route.abort());
+  await page.getByRole('button',{name:'Use reference atlas',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')==='atlas',null,{timeout:90000});
+  await page.getByRole('button',{name:'Try DVC + BodyParts3D anatomy',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')==='error',null,{timeout:90000});
+  assert.equal(await expose.isDisabled(),true);
+  assert.match(await page.getByTestId('chest-anatomy-source').innerText(),/No active model/);
+  assert.equal(await page.getByRole('button',{name:'Try registered scan anatomy',exact:true}).isEnabled(),true);
+  await page.unroute('**/anatomy/radregistry-chest/chest.meshpack.bin');
+  await page.getByRole('button',{name:'Try DVC + BodyParts3D anatomy',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')==='ready',null,{timeout:90000});
+  assert.equal(await expose.isEnabled(),true);
+ }
  assert.deepEqual(errors,[],'Browser error during acquisition');
  console.log('PA chest registered anatomy, room and receptor image passed',stats);
  await page.close();
