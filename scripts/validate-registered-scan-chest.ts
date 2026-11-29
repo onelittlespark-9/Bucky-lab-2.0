@@ -10,6 +10,8 @@ assert.equal(meta.sourceKind,'registered-ct-candidate');
 const mesh={...decodeRegionalMesh(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer),registration:meta};
 assert.equal(meta.materials?.length,mesh.structures);
 assert.ok(meta.structures.every(s=>s.voxels>0));
+const densityNames=['ct_lung_intermediate','ct_lung_dense'];
+assert.ok(densityNames.every(n=>meta.structures.some(s=>s.name===n&&s.voxels>8)));
 const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
 const w=350,h=430,cfg:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:125,mAs:2,sidCm:180,field:{x:0,y:0,width:w,height:h}};
 const geo={sidMm:1800,sourceDistanceMm:1800,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:0,beam:'horizontal' as const,field:{x:0,y:0,width:100,height:100}};
@@ -18,6 +20,10 @@ for(const projection of ['PA erect','AP','Lateral erect']){
  const pose=poseRegionalMesh(mesh,'Chest',projection,0,0,0),surface=atlasTorsoDisplay(pose,meta,true,.8);
  const output=projectElbow(dummy,cfg,pose,{width:w,height:h}),room=renderRoomSurface(surface,geo);
  assert.ok(room.visible>100&&output.lineIntegral.some(v=>v>1));
+ const weights=pose.materialWeights!.map((weight,i)=>densityNames.includes(pose.chestLayerNames![i])?0:weight);
+ const homogeneous=projectElbow(dummy,cfg,{...pose,materialWeights:weights},{width:w,height:h});
+ const densityPixels=output.lineIntegral.filter((v,i)=>v>homogeneous.lineIntegral[i]+.005).length;
+ assert.ok(densityPixels>100,projection+' insufficient CT-derived lung density contribution');
  const narrow=projectElbow(dummy,{...cfg,field:{x:0,y:0,width:w/2,height:h}},pose,{width:w,height:h});
  assert.ok(narrow.lineIntegral.every((v,i)=>i%w<w/2||v===0));
  const moved=poseRegionalMesh(mesh,'Chest',projection,0,20,0);
@@ -27,6 +33,6 @@ for(const projection of ['PA erect','AP','Lateral erect']){
  await writeFile(dir+'/'+slug+'.pgm',Buffer.concat([Buffer.from('P5\n'+w+' '+h+'\n255\n'),Buffer.from(output.radiograph.filter((_,i)=>i%4===0))]));
  const rgb=room.data.filter((_,i)=>i%4!==3);
  await writeFile(dir+'/'+slug+'-room.ppm',Buffer.concat([Buffer.from('P6\n'+room.width+' '+room.height+'\n255\n'),Buffer.from(rgb)]));
- results.push({projection,visibleRoomPixels:room.visible,attenuatedPixels:output.lineIntegral.filter(v=>v>.1).length,collimation:'passed',translation:'passed',clinicalReview:'pending'});
+ results.push({projection,visibleRoomPixels:room.visible,attenuatedPixels:output.lineIntegral.filter(v=>v>.1).length,collimation:'passed',translation:'passed',lungDensityPixels:densityPixels,clinicalReview:'pending'});
 }
 await writeFile(dir+'/validation.json',JSON.stringify(results,null,2));console.log(results);

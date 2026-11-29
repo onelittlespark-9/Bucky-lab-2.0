@@ -58,7 +58,7 @@ def main():
     body=largest(raw>-350)
     body=np.stack([ndi.binary_fill_holes(ndi.binary_closing(s,iterations=2)) for s in body])
     if body[(left|right|heart)[sl]].mean()<=.94:raise ValueError("Body envelope does not contain source organs")
-    fat=(raw>=-190)&(raw<=-30)&body
+    fat=(raw>=-190)&(raw<=-30)&body&~union[sl]
     records=[];triangles=[];names=[];materials=[]
     def emit(name,material,m,provenance,step=1):
         m=np.asarray(m,dtype=bool)
@@ -86,7 +86,14 @@ def main():
     emit("heart","soft",heart[sl],"TotalSegmentator source label")
     for n,material,key in [("trachea","airway","trachea"),("pulmonary_vein","soft","pulmonary_vessels"),("costal_cartilages","soft","costal_cartilages"),("aorta","soft","aorta")]:
         emit(key,material,mask(n)[sl],"TotalSegmentator source label")
-    emit("ct_hu_fat","soft",fat,"CT HU threshold -190 to -30; not independently annotated",2)
+    emit("ct_hu_fat","soft",fat,"CT HU threshold -190 to -30 outside lung; not independently annotated",2)
+    # Retain measured lung density heterogeneity, not invented vessel geometry.
+    # Separate from the labelled pulmonary vein to avoid counting it twice.
+    lung_tissue=union[sl]&~mask("pulmonary_vein")[sl]&~mask("trachea")[sl]
+    for name,low,high,density in [("ct_lung_intermediate",-750,-550,.35),("ct_lung_dense",-550,3072,.70)]:
+        tissue=lung_tissue&(raw>=low)&(raw<high)
+        if tissue.sum()<8:raise ValueError("Insufficient scan-derived lung density class "+name)
+        emit(name,"soft",tissue,f"Source CT HU interval [{low},{high}), within registered lung masks; approximate relative density {density}; not a vessel segmentation",2)
     # Retain all source structure geometry in one frame. A 40 MiB local-review limit is
     # enforced rather than silently dropping labels or resizing the anatomy.
     count=sum(len(t) for t in triangles);size=16+40*count
@@ -94,7 +101,7 @@ def main():
     a.out.mkdir(parents=True,exist_ok=True)
     binary=struct.pack("<4I",0x32474d52,count,len(names),bone_count)+b"".join(t.tobytes() for t in triangles)
     (a.out/"chest.bin").write_bytes(binary)
-    meta=dict(region="Chest",bones=names[:bone_count],muscles=names[bone_count:],materials=materials,source="TotalSegmentator s1397 via PyVista",licence="CC BY 4.0",sourceKind="registered-ct-candidate",referenceSex="male",displayY=[-350,350],sourceDOI="10.5281/zenodo.10047292",registrationStatus="automated checks only; clinical orientation and projection review required",binarySha256=hashlib.sha256(binary).hexdigest(),sourceGrid=dict(dimensions=dims.tolist(),spacingMm=spacing.tolist(),originMm=origin.tolist(),centreVoxel=centre_xyz.tolist(),axisSigns=[int(sx),int(sz),int(sy)],cropZ=[lo,hi]),structures=records)
+    meta=dict(region="Chest",bones=names[:bone_count],muscles=names[bone_count:],materials=materials,source="TotalSegmentator s1397 via PyVista",licence="CC BY 4.0",sourceKind="registered-ct-candidate",referenceSex="male",displayY=[-350,350],sourceDOI="10.5281/zenodo.10047292",registrationStatus="automated checks only; clinical orientation and projection review required",lungDensityModel="HU-derived classes within source lung masks; partial volume and low-resolution source limitations apply",binarySha256=hashlib.sha256(binary).hexdigest(),sourceGrid=dict(dimensions=dims.tolist(),spacingMm=spacing.tolist(),originMm=origin.tolist(),centreVoxel=centre_xyz.tolist(),axisSigns=[int(sx),int(sz),int(sy)],cropZ=[lo,hi]),structures=records)
     (a.out/"chest.json").write_text(json.dumps(meta,indent=2))
     print("Acquired and packed",len(names),"structures,",count,"triangles,",size,"bytes")
 if __name__=="__main__":main()
