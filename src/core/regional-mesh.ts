@@ -66,7 +66,9 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
 export async function loadRegisteredChestCandidate(binary:File,metadata:File):Promise<RegionalMesh>{
  if(binary.size>40*1024*1024||metadata.size>1024*1024)throw Error('Candidate exceeds review asset limits');
  const buffer=await binary.arrayBuffer(),meta=JSON.parse(await metadata.text()) as RegionalRegistration&{binarySha256?:string;sourceDOI?:string;registrationStatus?:string};
- if(meta.sourceKind!=='registered-ct-candidate'||meta.region!=='Chest'||meta.licence!=='CC BY 4.0'||meta.sourceDOI!=='10.5281/zenodo.10047292')throw Error('Unsupported candidate provenance');
+ const scan=meta.sourceKind==='registered-ct-candidate'&&meta.licence==='CC BY 4.0'&&meta.sourceDOI==='10.5281/zenodo.10047292';
+ const atlas=meta.sourceKind==='radregistry-credited-candidate'&&meta.licence==='CC BY-SA 4.0; BodyParts3D CC BY-SA 2.1 Japan';
+ if(meta.region!=='Chest'||(!scan&&!atlas))throw Error('Unsupported candidate provenance');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),v=>v.toString(16).padStart(2,'0')).join('');
  if(digest!==meta.binarySha256)throw Error('Candidate geometry and metadata hash mismatch');
  const mesh=decodeRegionalMesh(buffer),names=[...meta.bones,...meta.muscles];
