@@ -19,7 +19,8 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection),a=(rotation+(lateral?(region==='Chest'?-90:90):torso&&/^PA\b/i.test(projection)?180:oblique?45:mortise?15:0))*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
  const distal=new Set(distalLayers),norm=Math.hypot(...axis)||1,ax=axis[0]/norm,ay=axis[1]/norm,az=axis[2]/norm;
  const positions=new Float32Array(mesh.positions.length),colours=new Float32Array(positions.length);
- let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){let px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];const layer=mesh.layers[Math.floor(i/9)];if(flexion&&(distal.has(layer)||layer>=mesh.boneCount)){const u=px-joint[0],v=py-joint[1],w=pz-joint[2],d=ax*u+ay*v+az*w;const t=distal.has(layer)?1:Math.max(0,Math.min(1,.5+(u*direction[0]+v*direction[1]+w*direction[2])/80));const angle=flexion*Math.PI/180*t*t*(3-2*t),co=Math.cos(angle),si=Math.sin(angle);px=joint[0]+u*co+(ay*w-az*v)*si+ax*d*(1-co);py=joint[1]+v*co+(az*u-ax*w)*si+ay*d*(1-co);pz=joint[2]+w*co+(ax*v-ay*u)*si+az*d*(1-co);}positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);const material=mesh.registration?.materials?.[layer];colours.set(material==='envelope'?[.85,.66,.53]:material==='lung'?[.69,.56,.54]:mesh.registration?.connective?.includes(mesh.registration.muscles[layer-mesh.boneCount])?[.88,.84,.72]:layer<mesh.boneCount?[.91,.83,.68]:[.72,.38,.30],i);}
+ const palette=Array.from({length:mesh.structures},(_,layer)=>{const material=mesh.registration?.materials?.[layer];return material==='envelope'?[.85,.66,.53]:material==='lung'?[.69,.56,.54]:mesh.registration?.connective?.includes(mesh.registration.muscles[layer-mesh.boneCount])?[.88,.84,.72]:layer<mesh.boneCount?[.91,.83,.68]:[.72,.38,.30]});
+ let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){let px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];const layer=mesh.layers[Math.floor(i/9)];if(flexion&&(distal.has(layer)||layer>=mesh.boneCount)){const u=px-joint[0],v=py-joint[1],w=pz-joint[2],d=ax*u+ay*v+az*w;const t=distal.has(layer)?1:Math.max(0,Math.min(1,.5+(u*direction[0]+v*direction[1]+w*direction[2])/80));const angle=flexion*Math.PI/180*t*t*(3-2*t),co=Math.cos(angle),si=Math.sin(angle);px=joint[0]+u*co+(ay*w-az*v)*si+ax*d*(1-co);py=joint[1]+v*co+(az*u-ax*w)*si+ay*d*(1-co);pz=joint[2]+w*co+(ax*v-ay*u)*si+az*d*(1-co);}positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);const colour=palette[layer];colours[i]=colour[0];colours[i+1]=colour[1];colours[i+2]=colour[2];}
  // Position the selected rigid regional anatomy above the receptor without changing shape.
  for(let i=2;i<positions.length;i+=3)positions[i]+=8-(Number.isFinite(contactZ)?contactZ:minZ);
  const connectiveSet=new Set(mesh.registration?.connective??[]);
@@ -31,27 +32,30 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  return {positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?tissueNames.map(n=>n==='skin'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
+/** Copy only selected triangles into exact-size typed buffers. Avoid retaining
+ * enormous boxed-number arrays on mobile; the acquisition pose is unchanged. */
+function displaySubset(pose:PosedElbow,classification:Uint8Array,kind:number){
+ let count=0;for(const c of classification)if(c===kind)count++;
+ const positions=new Float32Array(count*9),colours=new Float32Array(count*9);
+ let cursor=0;
+ for(let i=0;i<classification.length;i++)if(classification[i]===kind){
+  const start=i*9;for(let j=0;j<9;j++){positions[cursor+j]=pose.positions[start+j];colours[cursor+j]=pose.colours[start+j];}cursor+=9;
+ }
+ return {positions,colours};
+}
 /** Display selection never changes the exposure's posed buffer or material labels. */
 export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
  if(showMuscles)return {positions:pose.positions,colours:pose.colours,kind:'triangles' as const};
- const positions:number[]=[],colours:number[]=[];
- for(let i=0;i<pose.layers.length;i++){if(pose.layers[i]>=(pose.boneCount??3))continue;positions.push(...pose.positions.subarray(i*9,i*9+9));colours.push(...pose.colours.subarray(i*9,i*9+9));}
- return {positions:new Float32Array(positions),colours:new Float32Array(colours),kind:'triangles' as const};
+ const selected=Uint8Array.from(pose.layers,l=>l<(pose.boneCount??3)?1:0);
+ return {...displaySubset(pose,selected,1),kind:'triangles' as const};
 }
-
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
 export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number){
- const positions:number[]=[],colours:number[]=[],skinPositions:number[]=[],skinColours:number[]=[],limit=registration.displayY??[-Infinity,Infinity];
- const names=[...registration.bones,...registration.muscles];
- for(let i=0;i<pose.layers.length;i++){
-  const l=pose.layers[i],o=i*9,material=registration.materials?.[l],p=pose.positions.subarray(o,o+9),c=pose.colours.subarray(o,o+9);
-  const y=(p[1]+p[4]+p[7])/3;
-  if(y<limit[0]||y>limit[1])continue;
-  if(material==='envelope'){skinPositions.push(...p);skinColours.push(...c);continue;}
-  if(!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(names[l]??''):l>=(pose.boneCount??3)))continue;
-  positions.push(...p);colours.push(...c);
- }
- return {positions:new Float32Array(positions),colours:new Float32Array(colours),kind:'triangles' as const,skin:{positions:new Float32Array(skinPositions),colours:new Float32Array(skinColours),opacity}};
+ const limit=registration.displayY??[-Infinity,Infinity],names=[...registration.bones,...registration.muscles];
+ const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
+ const selected=new Uint8Array(pose.layers.length);
+ for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=limit[1])selected[i]=layerKinds[pose.layers[i]];}
+ return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};
 }
 
 export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{

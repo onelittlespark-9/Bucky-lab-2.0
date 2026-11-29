@@ -1,0 +1,39 @@
+import {chromium} from 'playwright';
+import {spawn} from 'node:child_process';
+import {mkdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions.ts';
+const url='http://127.0.0.1:4173',server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:'inherit'});
+let browser;
+try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250))}
+ browser=await chromium.launch({headless:true,args:['--disable-webgl','--disable-gpu']});
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,isMobile:true}),failures=[];
+ await mkdir('browser-artifacts',{recursive:true});
+ for(const p of RADIOGRAPHIC_POSITIONS){
+  const errors=[];const record=e=>errors.push(String(e));page.on('pageerror',record);
+  try{
+   await page.goto(url);
+   await page.getByRole('button',{name:'Radiography',exact:true}).click();
+   const exams=page.locator('.exam-selection');
+   await exams.locator('.area-card').filter({has:page.getByText(p.region,{exact:true})}).click();
+   await exams.locator('.area-card').filter({has:page.getByText(p.projection,{exact:true})}).click();
+   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
+   await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
+   const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
+   await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>0},null,{timeout:60000});
+   const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
+   await page.getByTestId('sim-expose').click();
+   await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='exposed'},null,{timeout:60000});
+   const attenuating=Number(await canvas.getAttribute('data-attenuating-pixels'));
+   assert.ok(attenuating>0,'No attenuating anatomy in preset field');
+   const range=await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<d.length;i+=4){min=Math.min(min,d[i]);max=Math.max(max,d[i])}return max-min});
+   assert.ok(range>10,'Radiograph lacks visible grayscale variation');
+   assert.deepEqual(errors,[]);
+   console.log('PASS',p.id,{surface,attenuating,range});
+  }catch(e){failures.push({projection:p.id,error:String(e),errors});await page.screenshot({path:'browser-artifacts/'+p.id+'-render-failure.png',fullPage:true,timeout:5000}).catch(()=>{});console.error('FAIL',p.id,String(e));}
+  finally{page.off('pageerror',record)}
+ }
+ assert.deepEqual(failures,[],'Projection rendering failures');
+ console.log('Validated all',RADIOGRAPHIC_POSITIONS.length,'projection workspaces. Functional nonblank check, not clinical image qualification.');
+}finally{await browser?.close();server.kill()}

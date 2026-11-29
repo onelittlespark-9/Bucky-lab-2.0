@@ -15,6 +15,7 @@ export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,off
  for(let i=0;i+8<p.length;i+=9){
   const a=point(i),b=point(i+3),d=point(i+6),det=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);if(Math.abs(det)<1e-6)continue;
   const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(width-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(height-1,Math.ceil(Math.max(a[1],b[1],d[1])));
+  if(x0>x1||y0>y1)continue;
   const ux=p[i+3]-p[i],uy=p[i+4]-p[i+1],uz=p[i+5]-p[i+2],vx=p[i+6]-p[i],vy=p[i+7]-p[i+1],vz=p[i+8]-p[i+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,normal=Math.hypot(nx,ny,nz)||1;
   const shade=.46+.54*Math.abs((-.25*nx+.38*ny+.89*nz)/normal);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){

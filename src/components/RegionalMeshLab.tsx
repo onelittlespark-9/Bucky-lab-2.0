@@ -5,7 +5,7 @@ import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {loadRegionalMesh,loadRegisteredChestCandidate,loadHostedChestCandidate,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,type RegionalMesh} from '../core/regional-mesh';
-import {meshRegion,type MeshRegion} from '../core/mesh-regions';
+import {type MeshRegion} from '../core/mesh-regions';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,positioningViewport} from '../core/detector-workspace';
 import {processChestImage} from '../core/chest-image';
