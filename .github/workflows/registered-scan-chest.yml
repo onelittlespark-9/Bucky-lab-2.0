@@ -4,6 +4,10 @@ on:
     paths:
       - 'scripts/acquire-registered-chest.py'
       - 'scripts/validate-registered-scan-chest.ts'
+      - 'src/core/mesh-elbow.ts'
+      - 'src/core/regional-mesh.ts'
+      - 'src/core/chest-physics.ts'
+      - 'src/core/chest-image.ts'
       - '.github/workflows/registered-scan-chest.yml'
   workflow_dispatch:
 permissions:
