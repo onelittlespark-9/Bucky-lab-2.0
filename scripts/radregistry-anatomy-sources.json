@@ -232,6 +232,26 @@
       {
         "path": "meshes/FJ6612_BP29741_FMA27389_Parenchyma of right lateral basal bronchopulmonary segment.obj",
         "sha": "af67e66503fb11caa080d6ab2fd8c5883e897a02"
+      },
+      {
+        "path": "meshes/FJ2541_BP21463_FMA7394_Trachea.obj",
+        "sha": "9666e7d864eb280449fb72004b2b7243a003af0f"
+      },
+      {
+        "path": "meshes/FJ6533_BP23336_FMA7396_Left main bronchus.obj",
+        "sha": "a55d10efab3ede093e65754d7025b64a0732ad8b"
+      },
+      {
+        "path": "meshes/FJ2539_BP22407_FMA68418_Right main bronchus proper.obj",
+        "sha": "04d9179cec2276dfc2ac72820ea1814ad91d0df0"
+      },
+      {
+        "path": "meshes/FJ2924_BP23660_FMA8614_Trunk of left pulmonary artery.obj",
+        "sha": "e9bd6892e2176b688fbe755706cf07fa6bac2a15"
+      },
+      {
+        "path": "meshes/FJ3019_BP23698_FMA8613_Trunk of right pulmonary artery.obj",
+        "sha": "cd3e15521ff7c4ea68476f4473e4d5bb202e89bd"
       }
     ]
   }
