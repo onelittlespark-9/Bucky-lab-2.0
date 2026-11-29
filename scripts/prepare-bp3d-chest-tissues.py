@@ -8,7 +8,7 @@ root=Path("build/radregistry-source-review")
 provenance=json.loads((root/"provenance.json").read_text())
 assert provenance["registration"]["passed"]
 out=root/"chest-tissues";out.mkdir(exist_ok=True)
-groups={"skin":[],"lung_l":[],"lung_r":[],"heart":[],"diaphragm":[],"trachea":[],"bronchi":[],"aorta":[],"pulmonary_vessels":[]}
+groups={"skin":[],"lung_l":[],"lung_r":[],"heart":[],"diaphragm":[],"trachea":[],"bronchi":[],"aorta":[],"pulmonary_vessels":[],"pulmonary_segmental_arteries":[],"pulmonary_segmental_veins":[]}
 for path in sorted((root/"registered-organs").glob("*.npz")):
     name=path.stem.split("_",3)[-1]
     data=np.load(path)
@@ -21,10 +21,26 @@ for path in sorted((root/"registered-organs").glob("*.npz")):
     elif "main bronchus" in name:key="bronchi"
     elif "aorta" in name:key="aorta"
     elif "pulmonary" in name:key="pulmonary_vessels"
+    elif any(term in name.lower() for term in ("segmental artery","lingular artery")):key="pulmonary_segmental_arteries"
+    elif any(term in name.lower() for term in ("segmental vein","lingular vein")):key="pulmonary_segmental_veins"
     else:continue
+    # Signed crossing integration requires consistently oriented closed volumes.
+    # Repair only small holes supported by the library; omit unresolved open
+    # vascular pieces rather than treating an unbounded ray as blood thickness.
+    if key.startswith("pulmonary_"):
+        trimesh.repair.fill_holes(mesh)
+        trimesh.repair.fix_normals(mesh,multibody=True)
+        if not mesh.is_watertight or not mesh.is_volume:
+            print("Excluded non-volume vascular source",path.name,flush=True)
+            continue
     groups[key].append((name,mesh))
 assert len(groups["lung_l"])>=8 and len(groups["lung_r"])>=8
 assert all(groups.values()), "Required tissue group missing"
+for key in ("pulmonary_segmental_arteries","pulmonary_segmental_veins"):
+    # Require actual source geometry from both sides, not just hilar trunks.
+    assert len(groups[key])>=12,key+" insufficient qualified source segments"
+    assert sum(m.bounds.mean(axis=0)[0]>10 for _,m in groups[key])>=4,key+" left branches missing"
+    assert sum(m.bounds.mean(axis=0)[0]<-10 for _,m in groups[key])>=4,key+" right branches missing"
 records=[]
 skin=groups["skin"][0][1]
 assert skin.is_watertight, "Source skin surface is not closed"
