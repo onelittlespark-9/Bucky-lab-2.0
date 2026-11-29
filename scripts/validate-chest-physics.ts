@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {chestRay,chestSpectrum,relativeDetectorFluence} from '../src/core/chest-physics';
+import {chestRay,registeredChestRay,chestSpectrum,relativeDetectorFluence} from '../src/core/chest-physics';
 import {processChestImage} from '../src/core/chest-image';
 const path={envelope:220,lung:150,bone:0,vessel:0,airway:0},s=chestSpectrum(120);
 const lung=chestRay(path,s),soft=chestRay({...path,lung:0},s);
@@ -53,3 +53,23 @@ const plain=projectElbow(model,settings,before,detector),vascular=projectElbow(m
 assert.ok(vascular.lineIntegral.some((v,i)=>v>plain.lineIntegral[i]+.005));
 assert.equal(vascular.fieldMask[0],0);assert.equal(vascular.detectorSignal[0],0);
 console.log('Shared vessel geometry, pose, exposure contribution and field mask regression passed.');
+
+ // Disjoint scan paths: a superimposed heart must not erase lung thickness
+ // from an anatomically distinct segment along the same detector ray.
+const scanPath={envelope:220,lung:100,bone:10,vessel:0,airway:20,fat:20};
+assert.ok(registeredChestRay(scanPath,s)<registeredChestRay({...scanPath,airway:0},s));
+assert.equal(registeredChestRay({...scanPath,vessel:20},s),registeredChestRay(scanPath,s));
+assert.ok(registeredChestRay({...scanPath,lungDense:20},s)>registeredChestRay(scanPath,s));
+assert.ok(registeredChestRay({...scanPath,lung:0},s)>registeredChestRay(scanPath,s));
+ // Two separated lung slabs on the same ray: the gap is soft tissue, not lung.
+coordinates.length=0;labels.length=0;
+box(0,100,0,0,10,10,10);box(1,-100,0,0,10,10,10);
+box(2,0,0,0,100,100,120);box(3,0,0,-35,80,80,20);box(3,0,0,35,80,80,20);
+box(4,0,0,0,30,30,20);
+const disjoint:RegionalMesh={positions:new Float32Array(coordinates),layers:new Uint16Array(labels),structures:5,boneCount:2,registration:{region:'Chest',bones:['bone_a','bone_b'],muscles:['skin','lung_l','heart'],materials:['bone','bone','envelope','lung','soft'],sourceKind:'registered-ct-candidate',materialPartitionVersion:1}};
+const partitioned=poseRegionalMesh(disjoint,'Chest','AP',0,0,0);
+const testSettings={...settings,sidCm:undefined,field:{x:0,y:0,width:220,height:220}};
+const actual=projectElbow(model,testSettings,partitioned,detector).lineIntegral[109*220+113];
+const expected=registeredChestRay({envelope:120,lung:40,bone:0,airway:0,vessel:0},s);
+assert.ok(Math.abs(actual-expected)<.001,'Separated lung segments must not fill the intervening gap');
+console.log('Registered disjoint material paths and nonconvex ray thickness passed.');

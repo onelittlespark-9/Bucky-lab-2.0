@@ -1,4 +1,4 @@
-import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
+import {chestRay,registeredChestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processChestImage} from './chest-image';
 import {buildSoftTissueEnvelope} from './soft-tissue-envelope';
@@ -43,7 +43,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;registeredChestPartition?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -111,19 +111,19 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   if(inside){fieldMask[i]=1;lineIntegral[i]=Math.max(0,mm)*mu; }
   if(inside&&spectrum&&skinLayer>=0){
    const enabled=(l:number)=>posed.materialWeights?.[l]!==0;
-   const skin=chords[skinLayer],envelope=skin&&enabled(skinLayer)?Math.max(0,skin.exit[i]-skin.entry[i]):0;
+   const skin=chords[skinLayer],length=(l:number)=>enabled(l)?Math.abs(layers[l][i]):0;
+   const envelope=posed.registeredChestPartition?length(skinLayer):skin&&enabled(skinLayer)?Math.max(0,skin.exit[i]-skin.entry[i]):0;
    let lung=0;
-   for(const l of lungChordLayers){const c=chords[l];if(!c||!skin||!enabled(l))continue;
+   for(const l of lungChordLayers){if(posed.registeredChestPartition){lung+=length(l);continue;}const c=chords[l];if(!c||!skin||!enabled(l))continue;
     const lo=Math.max(c.entry[i],skin.entry[i]),hi=Math.min(c.exit[i],skin.exit[i]);
     if(hi>lo)lung+=hi-lo-(heartChord?chordOverlap(lo,hi,heartChord.entry[i],heartChord.exit[i]):0);
    }
-   const length=(l:number)=>enabled(l)?Math.abs(layers[l][i]):0;
    let bone=0;for(let l=0;l<boneCount;l++)bone+=length(l);
    const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0),airway=airwayLayers.reduce((sum,l)=>sum+length(l),0);
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
    const fatLayer=chestNames?.indexOf('ct_hu_fat')??-1,fat=fatLayer>=0?length(fatLayer):0;
    const intermediateLayer=chestNames?.indexOf('ct_lung_intermediate')??-1,denseLayer=chestNames?.indexOf('ct_lung_dense')??-1;
-   lineIntegral[i]=chestRay({envelope,lung,bone,vessel,airway,fat,lungIntermediate:intermediateLayer>=0?length(intermediateLayer):0,lungDense:denseLayer>=0?length(denseLayer):0},spectrum,obliquity);
+   lineIntegral[i]=(posed.registeredChestPartition?registeredChestRay:chestRay)({envelope,lung,bone,vessel,airway,fat,lungIntermediate:intermediateLayer>=0?length(intermediateLayer):0,lungDense:denseLayer>=0?length(denseLayer):0},spectrum,obliquity);
   }
   if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   if(inside&&spectrum&&regionalLayer!==undefined){

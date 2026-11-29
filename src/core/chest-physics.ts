@@ -49,3 +49,17 @@ export function regionalRay(envelope:number,bone:number,muscle:number,cortex:num
  for(const s of spectrum)transmission+=s.weight*Math.exp(-obliquity*(s.cortex*c+s.bone*(b-c)*.75+s.soft*(m+fat*backgroundSoftFraction)+s.fat*fat*(1-backgroundSoftFraction)));
  return Math.max(0,-Math.log(Math.max(1e-12,Math.min(1,transmission))));
 }
+
+/** Single-source disjoint material paths, unlike the fitted atlas.
+ * Pulmonary veins, cardiac tissue and cartilage are already soft-tissue
+ * residual; airway air replaces envelope independently of lung. */
+export function registeredChestRay(path:ChestPath,spectrum:ReturnType<typeof chestSpectrum>,obliquity=1){
+ const envelope=Math.max(0,path.envelope),bone=clamp(path.bone,0,envelope);
+ const air=clamp(path.airway,0,envelope-bone),lung=clamp(path.lung,0,envelope-bone-air);
+ const dense=clamp(path.lungDense??0,0,lung),intermediate=clamp(path.lungIntermediate??0,0,lung-dense);
+ const fat=clamp(path.fat??0,0,envelope-bone-air-lung),soft=envelope-bone-air-lung-fat;
+ const lungWater=.25*(lung-dense-intermediate)+.35*intermediate+.70*dense;
+ let transmission=0;
+ for(const s of spectrum)transmission+=s.weight*Math.exp(-obliquity*(s.soft*(soft+lungWater)+s.bone*bone+s.fat*fat));
+ return Math.max(0,-Math.log(Math.max(1e-12,Math.min(1,transmission))));
+}
