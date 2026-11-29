@@ -53,3 +53,14 @@ const plain=projectElbow(model,settings,before,detector),vascular=projectElbow(m
 assert.ok(vascular.lineIntegral.some((v,i)=>v>plain.lineIntegral[i]+.005));
 assert.equal(vascular.fieldMask[0],0);assert.equal(vascular.detectorSignal[0],0);
 console.log('Shared vessel geometry, pose, exposure contribution and field mask regression passed.');
+
+import {chestDisplayOrientation,orientRadiograph} from '../src/core/radiograph-orientation';
+const pa=chestDisplayOrientation(before,'PA erect')!,ap=chestDisplayOrientation(poseRegionalMesh(mesh,'Chest','AP',0,0,0),'AP')!;
+assert.notEqual(pa.flip,ap.flip);
+assert.equal(chestDisplayOrientation(before,'Lateral erect'),null);
+const asymmetric=new Uint8ClampedArray([11,12,13,255,21,22,23,255,31,32,33,255,41,42,43,255]);
+assert.deepEqual(orientRadiograph(asymmetric,2,2,true),new Uint8ClampedArray([21,22,23,255,11,12,13,255,41,42,43,255,31,32,33,255]));
+assert.equal(orientRadiograph(asymmetric,2,2,false),asymmetric);
+assert.equal(asymmetric[0],11);
+for(const o of [pa,ap])assert.ok((o.flip?-o.leftX:o.leftX)>(o.flip?-o.rightX:o.rightX));
+console.log('Frontal clinical orientation, asymmetric field reflection, immutable acquisition and lateral exclusion passed.');

@@ -34,6 +34,9 @@ try{
  assert.equal(await page.getByTestId('manual-exposure-critique').count(),0);
  const canvas=page.getByTestId('registered-detector').locator('canvas[aria-label="Regional skeletal radiograph"]');
  await canvas.waitFor({timeout:60000});
+ assert.equal(await canvas.getAttribute('data-display-orientation'),'clinical-frontal');
+ assert.equal(await canvas.getAttribute('data-display-flip'),'true');
+ assert.equal(await page.getByTestId('clinical-orientation-labels').innerText(),'R\nL');
  const stats=await canvas.evaluate(el=>{
   const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data,levels=[];
   for(let i=0;i<data.length;i+=4)levels.push(data[i]);
@@ -60,6 +63,7 @@ try{
   await page.waitForFunction(previous=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');return c instanceof HTMLCanvasElement&&c.toDataURL()!==previous&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>60)},atlas,{timeout:60000});
   assert.ok(requests.includes('/anatomy/registered-chest/chest.meshpack.bin'),'Missing hosted registered mesh');
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Review loaded independent CT volume');
+  assert.equal(await canvas.getAttribute('data-display-flip'),'true');
   console.log('Hosted registered scan geometry loaded and exposed');
  }
  if(process.env.RADREGISTRY_CHEST_REVIEW==='1'){
@@ -78,6 +82,7 @@ try{
   assert.ok(requests.includes('/anatomy/radregistry-chest/chest.meshpack.bin'));
   assert.ok(Number(await canvas.getAttribute('data-attenuating-pixels'))>100,'DVC exposure must contain actual anatomical attenuation');
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Independent CT volume loaded');
+  assert.equal(await canvas.getAttribute('data-display-flip'),'true');
   console.log('DVC + BodyParts3D hosted anatomy loaded and exposed');
  }
  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();

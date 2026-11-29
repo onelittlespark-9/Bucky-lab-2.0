@@ -8,6 +8,7 @@ import {loadRegionalMesh,loadRegisteredChestCandidate,loadHostedChestCandidate,p
 import {type MeshRegion} from '../core/mesh-regions';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,positioningViewport} from '../core/detector-workspace';
+import {chestDisplayOrientation,frontalChest,orientRadiograph} from '../core/radiograph-orientation';
 import {processChestImage} from '../core/chest-image';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -35,6 +36,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,detector:{grid,seed,scatterStrength:.08},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  
  const target=useMemo(()=>posed?teachingTarget(position,posed,w,h,settings):null,[position,posed,w,h,sid,angle,x,y]);
+ const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
  const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed]);
  const relativeFluence=useMemo(()=>{if(!result)return null;let sum=0,count=0;for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i]){sum+=result.detectorSignal[i];count++;}return count?sum/count:0;},[result,region]);
  const processed=useMemo(()=>exposed&&region==='Chest'&&result?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail}):null,[exposed,region,result,w,h,brightness,contrast,detail,mas]);
@@ -42,13 +44,14 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
   const preview=!exposed?torsoPreview:null, pixels=exposed?(processed??result?.radiograph):preview?.data;
   c.width=preview?.width??w;c.height=preview?.height??h;
+  c.dataset.displayOrientation=exposed&&orientation?'clinical-frontal':'acquisition';c.dataset.displayFlip=String(!!(exposed&&orientation?.flip));
   c.dataset.renderState=pixels?(exposed?'exposed':'positioning'):'unavailable';
   c.dataset.anatomyPixels=String(preview?.visible??0);
   c.dataset.attenuatingPixels=String(exposed&&result?result.lineIntegral.reduce((n,v)=>n+Number(v>.05),0):0);
-  if(pixels){const image=ctx.createImageData(c.width,c.height);image.data.set(pixels);ctx.putImageData(image,0,0);}
+  if(pixels){const image=ctx.createImageData(c.width,c.height);image.data.set(exposed?orientRadiograph(pixels,w,h,!!orientation?.flip):pixels);ctx.putImageData(image,0,0);}
   if(exposed&&!wasExposed.current&&pixels)c.closest('[data-testid="tube-eye-viewport"]')?.scrollIntoView({block:'start',behavior:'instant'});
   wasExposed.current=exposed;
- },[result,torsoPreview,processed,exposed,w,h]);
+ },[result,torsoPreview,processed,exposed,w,h,orientation]);
  function chooseSource(next:'atlas'|'scan'|'radregistry'){
   setCandidateLoading(true);setExposed(false);setError('');setModel(null);setSource(next);setRetry(v=>v+1);
  }
@@ -67,8 +70,9 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  {error?<div role="alert">{error}<button onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></div>:!model?<p role="status">Loading regional anatomy…</p>:null}
  {region==='Chest'&&<div className="sim-console" aria-label="Chest anatomy source" data-testid="chest-source-panel" data-load-state={candidateLoading?'loading':error?'error':!model?'loading':['registered-ct-candidate','radregistry-credited-candidate'].includes(model?.registration?.sourceKind??'')?'ready':'atlas'}><small>Active model: <strong data-testid="chest-anatomy-source">{!model?'No active model':model?.registration?.sourceKind==='registered-ct-candidate'?'Registered scan-derived chest (experimental)':model?.registration?.sourceKind==='radregistry-credited-candidate'?'Registered DVC + BodyParts3D chest (experimental)':'Reference atlas'}</strong></small><button type="button" disabled={candidateLoading||model?.registration?.sourceKind==='radregistry-credited-candidate'} onClick={()=>chooseSource('radregistry')}>{candidateLoading?'Loading anatomy…':'Try DVC + BodyParts3D anatomy'}</button><button type="button" disabled={candidateLoading||model?.registration?.sourceKind==='registered-ct-candidate'} onClick={()=>chooseSource('scan')}>{candidateLoading?'Loading registered anatomy…':'Try registered scan anatomy'}</button>{error&&<p data-testid="chest-source-error" role="status">{error}</p>}<button disabled={candidateLoading} onClick={()=>chooseSource('atlas')}>Use reference atlas</button><small>All source models share the room and exposure state. DVC + BodyParts3D uses the upstream sources credited by RadRegistry, not its proprietary fitted model. Experimental anatomy is not clinically approved.</small></div>}
  <AcquisitionMode mode={mode} showAOI={showAOI} onMode={switchMode} onAOI={v=>{setExposed(false);setShowAOI(v)}}/>
- <RegionalXrayRoom region={region} projection={position.projection} available={!!model&&!exposed&&!candidateLoading&&!error} exposed={exposed} anatomy={anatomy} onAngle={v=>change(()=>setAngle(v))} onSid={v=>change(()=>setSid(v))} lockSid={mode==='preset'} geometry={geometry}>{light=><div ref={frame} data-testid="registered-detector" className={exposed?'exposure-result-frame':undefined} style={{position:'relative',aspectRatio:w+'/'+h,maxWidth:exposed?`min(480px, max(160px, calc(${100*w/h}dvh - ${260*w/h}px)))`:480,margin:'auto',background:'#111e2b',border:'1px solid #7893a8',overflow:'hidden',touchAction:'none'}} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
+ <RegionalXrayRoom region={region} projection={position.projection} available={!!model&&!exposed&&!candidateLoading&&!error} exposed={exposed} clinicalFrontal={!!orientation} anatomy={anatomy} onAngle={v=>change(()=>setAngle(v))} onSid={v=>change(()=>setSid(v))} lockSid={mode==='preset'} geometry={geometry}>{light=><div ref={frame} data-testid="registered-detector" className={exposed?'exposure-result-frame':undefined} style={{position:'relative',aspectRatio:w+'/'+h,maxWidth:exposed?`min(480px, max(160px, calc(${100*w/h}dvh - ${260*w/h}px)))`:480,margin:'auto',background:'#111e2b',border:'1px solid #7893a8',overflow:'hidden',touchAction:'none'}} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Regional skeletal radiograph':'Regional skeletal positioning surface'} style={{width:'100%',height:'100%',display:'block'}}/>
+ {exposed&&orientation&&<div className="clinical-orientation-labels" data-testid="clinical-orientation-labels" aria-label="Digital orientation labels, not physical exposure markers"><span aria-label="Patient right">R</span><span aria-label="Patient left">L</span></div>}
  {torso&&!exposed&&<div data-testid="physical-receptor" style={{position:'absolute',pointerEvents:'none',left:viewport.receptor.x+'%',top:viewport.receptor.y+'%',width:viewport.receptor.width+'%',height:viewport.receptor.height+'%',border:'1px dashed #a7c0d4',boxSizing:'border-box'}}/>}
  {showAOI&&!exposed&&target&&<RecommendedAOI field={target.field} w={w} h={h} transform={torso?viewport.toViewport:undefined} basis={target.basis} position={position}/>}
  {light&&model&&!exposed&&<div data-testid="registered-light-field" className="light-field" style={{left:displayField.x+'%',top:displayField.y+'%',width:displayField.width+'%',height:displayField.height+'%',minWidth:0,minHeight:0}} onPointerDown={e=>start(e,false)}><span className="field-centre"/><span className="field-label">LIGHT FIELD</span><button className="field-handle" aria-label="Resize collimation" onPointerDown={e=>start(e,true)}/></div>}

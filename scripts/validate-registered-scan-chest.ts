@@ -3,6 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {decodeRegionalMesh,poseRegionalMesh,atlasTorsoDisplay,type RegionalRegistration} from '../src/core/regional-mesh';
 import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
+import {chestDisplayOrientation,orientRadiograph} from '../src/core/radiograph-orientation';
 import {renderRoomSurface} from '../src/core/room-surface-projection';
 const dir='build/registered-scan-chest',bytes=await readFile(dir+'/chest.bin'),meta=JSON.parse(await readFile(dir+'/chest.json','utf8')) as RegionalRegistration&{binarySha256:string;sourceKind:string;structures:{name:string;voxels:number}[]};
 assert.equal(createHash('sha256').update(bytes).digest('hex'),meta.binarySha256);
@@ -29,10 +30,13 @@ for(const projection of ['PA erect','AP','Lateral erect']){
  const moved=poseRegionalMesh(mesh,'Chest',projection,0,20,0);
  const changed=projectElbow(dummy,cfg,moved,{width:w,height:h});
  assert.ok(changed.lineIntegral.some((v,i)=>Math.abs(v-output.lineIntegral[i])>.1));
+ const orientation=chestDisplayOrientation(pose,projection);
+ if(projection!=='Lateral erect'){assert.ok(orientation,'Missing labelled lung orientation');assert.equal(orientation.flip,projection==='PA erect','Unexpected source laterality or acquisition pose');}
+ const display=orientRadiograph(output.radiograph,w,h,!!orientation?.flip);
  const slug=projection.toLowerCase().replaceAll(' ','-');
- await writeFile(dir+'/'+slug+'.pgm',Buffer.concat([Buffer.from('P5\n'+w+' '+h+'\n255\n'),Buffer.from(output.radiograph.filter((_,i)=>i%4===0))]));
+ await writeFile(dir+'/'+slug+'.pgm',Buffer.concat([Buffer.from('P5\n'+w+' '+h+'\n255\n'),Buffer.from(display.filter((_,i)=>i%4===0))]));
  const rgb=room.data.filter((_,i)=>i%4!==3);
  await writeFile(dir+'/'+slug+'-room.ppm',Buffer.concat([Buffer.from('P6\n'+room.width+' '+room.height+'\n255\n'),Buffer.from(rgb)]));
- results.push({projection,visibleRoomPixels:room.visible,attenuatedPixels:output.lineIntegral.filter(v=>v>.1).length,collimation:'passed',translation:'passed',lungDensityPixels:densityPixels,clinicalReview:'pending'});
+ results.push({projection,visibleRoomPixels:room.visible,attenuatedPixels:output.lineIntegral.filter(v=>v>.1).length,collimation:'passed',translation:'passed',lungDensityPixels:densityPixels,clinicalDisplay:orientation?'patient left on viewer right':'unchanged lateral',clinicalReview:'pending'});
 }
 await writeFile(dir+'/validation.json',JSON.stringify(results,null,2));console.log(results);
