@@ -7,7 +7,7 @@ export function addChestVessels(mesh:RegionalMesh):RegionalMesh{
  const reg=mesh.registration;
  if(!reg||reg.region!=='Chest'||!reg.materials||reg.muscles.includes('synthetic_pulmonary_vessels'))return mesh;
  const names=[...reg.bones,...reg.muscles],extra:number[]=[];
- const cell=8;
+ const cell=4;
  for(const name of ['lung_l','lung_r']){
   const layer=names.indexOf(name);if(layer<0)continue;
   let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
@@ -32,32 +32,61 @@ export function addChestVessels(mesh:RegionalMesh):RegionalMesh{
   }
   const medial=Math.abs(xmin)<Math.abs(xmax)?0:1;
   function sample(fx:number,fy:number,fz:number){
-   const x=Math.round((medial?1-fx:fx)*(w-1)),y=Math.round(fy*(h-1)),k=y*w+x;
-   if(high[k]-low[k]<16)return null;
-   return new THREE.Vector3(xmin+x*cell,ymin+y*cell,low[k]+fz*(high[k]-low[k]));
+   const x=Math.round((medial?1-fx:fx)*(w-1)),y=Math.round(fy*(h-1));
+   // Search a small neighbourhood when a segment boundary leaves a gap
+   // in the sampled envelope. Never extend beyond the lung depth bounds.
+   for(let r=0;r<=2;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+    const xx=x+dx,yy=y+dy,k=yy*w+xx;
+    if(xx<0||xx>=w||yy<0||yy>=h||!(high[k]-low[k]>=16))continue;
+    return new THREE.Vector3(xmin+xx*cell,ymin+yy*cell,low[k]+fz*(high[k]-low[k]));
+   }
+   return null;
   }
   function inside(p:THREE.Vector3,r:number){
    const x=Math.round((p.x-xmin)/cell),y=Math.round((p.y-ymin)/cell),k=y*w+x;
    return x>=0&&x<w&&y>=0&&y<h&&p.z>=low[k]+r&&p.z<=high[k]-r;
   }
-  function tube(a:THREE.Vector3,b:THREE.Vector3,r:number){
-   const d=b.clone().sub(a),length=d.length();if(length<4)return false;
-   for(let j=0;j<=Math.ceil(length/4);j++){const t=j/Math.ceil(length/4);if(!inside(a.clone().lerp(b,t),r))return false;}
-   const g=new THREE.CylinderGeometry(r*.65,r,length,8,1,false);
+  function tube(a:THREE.Vector3,b:THREE.Vector3,r:number,endRadius=r*.65){
+   const d=b.clone().sub(a),length=d.length();if(length<2)return false;
+   for(let j=0;j<=Math.ceil(length/2);j++){const t=j/Math.ceil(length/2);if(!inside(a.clone().lerp(b,t),r+(endRadius-r)*t))return false;}
+   const g=new THREE.CylinderGeometry(endRadius,r,length,12,1,false);
    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));
    const centre=a.clone().add(b).multiplyScalar(.5);g.translate(centre.x,centre.y,centre.z);
    const p=g.getAttribute('position'),ix=g.getIndex()!;
    for(let j=0;j<ix.count;j++){const k=ix.getX(j);extra.push(p.getX(k),p.getY(k),p.getZ(k));}
    g.dispose();return true;
   }
-  const root=sample(.32,.48,.5)??sample(.45,.48,.5);if(!root)continue;
-  for(const [fy,fz] of [[.22,.35],[.35,.65],[.55,.3],[.70,.65],[.82,.48]]){
-   const mid=sample(.52,fy,fz);if(!mid||!tube(root,mid,2.8))continue;
-   for(const dy of [-.09,.07]){
-    const end=sample(.73,fy+dy,fz);if(!end||!tube(mid,end,1.8))continue;
-    for(const dz of [-.15,.15]){
-     const tip=sample(.85,fy+dy*.65,Math.max(.2,Math.min(.8,fz+dz)));
-     if(tip)tube(end,tip,.9);
+  // Two depth-separated branching networks. Proximal vessels have a
+  // greater calibre than peripheral vessels; all are explicitly synthetic.
+  // A curved path sampled within the source envelope avoids the many
+  // rejected straight root-to-periphery chords of the original supplement.
+  type Sample=[number,number,number];
+  function route(start:Sample,end:Sample,r0:number,r1:number,steps:number){
+   let prev=sample(...start);if(!prev)return false;
+   const initial=extra.length;
+   for(let i=1;i<=steps;i++){
+    const t=i/steps,pt:Sample=[start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t,start[2]+(end[2]-start[2])*t];
+    const next=sample(...pt);
+    if(!next){extra.length=initial;return false;}
+    if(prev.distanceTo(next)<2)continue;
+    if(!tube(prev,next,r0+(r1-r0)*(i-1)/steps,r0+(r1-r0)*t)){extra.length=initial;return false;}
+    prev=next;
+   }
+   return extra.length>initial;
+  }
+  for(const depth of [.37,.63]){
+   const root:Sample=[.30,.48,depth];
+   for(const fy of [.19,.31,.44,.57,.70,.82]){
+    const mid:Sample=[.52,fy,depth];
+    if(!route(root,mid,4.0,2.4,5))continue;
+    for(const dy of [-.075,.065]){
+     const end:Sample=[.73,Math.max(.12,Math.min(.88,fy+dy)),depth];
+     if(!route(mid,end,2.4,1.25,3))continue;
+     for(const dz of [-.10,.10]){
+      const tip:Sample=[.86,Math.max(.12,Math.min(.88,fy+dy*1.35)),depth+dz];
+      route(end,tip,1.25,.65,3);
+     }
     }
    }
   }

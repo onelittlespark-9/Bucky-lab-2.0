@@ -51,6 +51,11 @@ const settings:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY
 const detector={width:220,height:220};
 const plain=projectElbow(model,settings,before,detector),vascular=projectElbow(model,settings,after,detector);
 assert.ok(vascular.lineIntegral.some((v,i)=>v>plain.lineIntegral[i]+.005));
+const atlasVascularPixels=vascular.lineIntegral.filter((v,i)=>v>plain.lineIntegral[i]+.015).length;
+assert.ok(atlasVascularPixels>100,'Synthetic atlas vascular network must measurably contribute beyond hilar roots');
+const atlasVisiblePixels=vascular.lineIntegral.filter((v,i)=>v>plain.lineIntegral[i]+.015&&vascular.radiograph[i*4]>plain.radiograph[i*4]+1).length;
+assert.ok(atlasVisiblePixels>50,'Synthetic vascular attenuation must survive display processing');
+console.log({atlasVascularPixels,atlasVisiblePixels});
 assert.equal(vascular.fieldMask[0],0);assert.equal(vascular.detectorSignal[0],0);
 console.log('Shared vessel geometry, pose, exposure contribution and field mask regression passed.');
 
