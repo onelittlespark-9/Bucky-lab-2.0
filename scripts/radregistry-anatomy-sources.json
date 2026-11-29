@@ -256,6 +256,1338 @@
       {
         "path": "meshes/FJ3019_BP23698_FMA8613_Trunk of right pulmonary artery.obj",
         "sha": "cd3e15521ff7c4ea68476f4473e4d5bb202e89bd"
+      },
+      {
+        "path": "meshes/FJ2881_BP24000_FMA8647_Left posterior basal segmental artery.obj",
+        "sha": "1b6a33cf8eddc22bf72ab3d0343451265823a614"
+      },
+      {
+        "path": "meshes/FJ2882_BP22408_FMA8646_Left lateral basal segmental artery.obj",
+        "sha": "dfcad5eba1c3490f5a05c3b88f9bf708b826553e"
+      },
+      {
+        "path": "meshes/FJ2883_BP22452_FMA8645_Left anterior basal segmental artery.obj",
+        "sha": "61c8a2e3f1ee6907e7e74cc491494190cff29857"
+      },
+      {
+        "path": "meshes/FJ2884_BP22450_FMA8644_Left medial basal segmental artery.obj",
+        "sha": "a1aa690265bc474139bba006b60f4cb0a1d2af55"
+      },
+      {
+        "path": "meshes/FJ2885_BP22450_FMA8644_Left medial basal segmental artery.obj",
+        "sha": "d1e86587caba5094e42f19d2f04cad6f2294e48a"
+      },
+      {
+        "path": "meshes/FJ2886_BP22452_FMA8645_Left anterior basal segmental artery.obj",
+        "sha": "aed0e0ebabf5dd52c670bb67f66cebe8a9af8a3b"
+      },
+      {
+        "path": "meshes/FJ2887_BP22452_FMA8645_Left anterior basal segmental artery.obj",
+        "sha": "d43d46c869670437144b6cacca9b1215ab5bd97b"
+      },
+      {
+        "path": "meshes/FJ2888_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "1b1e5cf40ca3b6944acb3d1d608057dd10a887dd"
+      },
+      {
+        "path": "meshes/FJ2889_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "bdc6be59eb11618434a68a1ac88439802a36269c"
+      },
+      {
+        "path": "meshes/FJ2890_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "814434dbde1868b138c699df1e89f158ebc7947c"
+      },
+      {
+        "path": "meshes/FJ2891_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "b687f1bd0087212361464a6c2cb4c3d918d2a2b3"
+      },
+      {
+        "path": "meshes/FJ2892_BP24000_FMA8647_Left posterior basal segmental artery.obj",
+        "sha": "06075994da99d66e02866878e81f3ee5ca66c3eb"
+      },
+      {
+        "path": "meshes/FJ2893_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "d69feb80f6370984f523ea3136617bed451e64de"
+      },
+      {
+        "path": "meshes/FJ2894_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "5f7a6d2697ec8005035f4489362adc3626160625"
+      },
+      {
+        "path": "meshes/FJ2895_BP22379_FMA8642_Left superior segmental artery.obj",
+        "sha": "556e64434886718d2f38d010d51d39803c22a807"
+      },
+      {
+        "path": "meshes/FJ2896_BP22377_FMA8640_Inferior lingular artery.obj",
+        "sha": "dd45f4cb1ba27af4e9f0034dd564a1a8354a3dd3"
+      },
+      {
+        "path": "meshes/FJ2897_BP22377_FMA8640_Inferior lingular artery.obj",
+        "sha": "20d519ceb373a081c2bb0e780c1de4361e42760c"
+      },
+      {
+        "path": "meshes/FJ2898_BP22362_FMA8639_Superior lingular artery.obj",
+        "sha": "eb5c16e3d795c461df99af35137467af3b1cf256"
+      },
+      {
+        "path": "meshes/FJ2899_BP22362_FMA8639_Superior lingular artery.obj",
+        "sha": "d6a0142922c8140a074faf26d6d57f73e8afb0b6"
+      },
+      {
+        "path": "meshes/FJ2900_BP22362_FMA8639_Superior lingular artery.obj",
+        "sha": "920c3c731e58f0ffa6c4c63935c0d7efc0954d42"
+      },
+      {
+        "path": "meshes/FJ2901_BP22362_FMA8639_Superior lingular artery.obj",
+        "sha": "808f5b8445d21f365c43c80437a4fe1d5c60ea6f"
+      },
+      {
+        "path": "meshes/FJ2902_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "84f6f46ec51985632a2d72eeaefe46842798bcf5"
+      },
+      {
+        "path": "meshes/FJ2903_BP24000_FMA8647_Left posterior basal segmental artery.obj",
+        "sha": "b0409fe38d8f42254cf7f08f5029755e7b1af685"
+      },
+      {
+        "path": "meshes/FJ2904_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "56fe9f1bd3d2de76c207d303d835d3e8405ad0fd"
+      },
+      {
+        "path": "meshes/FJ2905_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "a6a4db3b12e021515e3e8daeafacdc1a3380c8e4"
+      },
+      {
+        "path": "meshes/FJ2906_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "4ccbedf7164a75c9f91013844e038507803a4960"
+      },
+      {
+        "path": "meshes/FJ2907_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "8e0138079cf3b43c10b141f309d6792c475197fb"
+      },
+      {
+        "path": "meshes/FJ2908_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "4a66924b6fbc554f55ee73c5696df269f29915ad"
+      },
+      {
+        "path": "meshes/FJ2909_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "310de5b91f6bb744e4a3ab0e88d8f158cedb2e44"
+      },
+      {
+        "path": "meshes/FJ2910_BP22360_FMA13279_Left anterior segmental artery.obj",
+        "sha": "093dba27e1c8fec21635b0c8fb1879d41b9b0995"
+      },
+      {
+        "path": "meshes/FJ2911_BP22382_FMA8635_Left posterior segmental artery.obj",
+        "sha": "cd6e24f886667b0a3749fab29da9eef85950456e"
+      },
+      {
+        "path": "meshes/FJ2912_BP22382_FMA8635_Left posterior segmental artery.obj",
+        "sha": "4bee4ce39261754c81380c08d94b8d972834abf5"
+      },
+      {
+        "path": "meshes/FJ2913_BP22382_FMA8635_Left posterior segmental artery.obj",
+        "sha": "24a98822b36690fe986495eec495d9a6f3bd4e55"
+      },
+      {
+        "path": "meshes/FJ2914_BP24000_FMA8647_Left posterior basal segmental artery.obj",
+        "sha": "9defea1921abeb2637e2eab3ac01f7a48ba20edc"
+      },
+      {
+        "path": "meshes/FJ2915_BP22439_FMA8634_Left apical segmental artery.obj",
+        "sha": "0c3bd78bdb4f360ae3b84cd2873814446bad7ab3"
+      },
+      {
+        "path": "meshes/FJ2916_BP22439_FMA8634_Left apical segmental artery.obj",
+        "sha": "bd23ddd619cdfe50e1f0c1111d680c518179c594"
+      },
+      {
+        "path": "meshes/FJ2917_BP22439_FMA8634_Left apical segmental artery.obj",
+        "sha": "c5ffa729b0416ee77b16c812b252339b4056473d"
+      },
+      {
+        "path": "meshes/FJ2918_BP22439_FMA8634_Left apical segmental artery.obj",
+        "sha": "5dad00e470170935fcb40e07582ab7182c363001"
+      },
+      {
+        "path": "meshes/FJ2919_BP24000_FMA8647_Left posterior basal segmental artery.obj",
+        "sha": "f492c222da863d4d2fa03306293126140a51bed7"
+      },
+      {
+        "path": "meshes/FJ2920_BP24000_FMA8647_Left posterior basal segmental artery.obj",
+        "sha": "72e15740113f972be5a921aed4d978f393032f57"
+      },
+      {
+        "path": "meshes/FJ2921_BP22408_FMA8646_Left lateral basal segmental artery.obj",
+        "sha": "1e729369a9d8cbff3eb27c2bed48db599b63ff1d"
+      },
+      {
+        "path": "meshes/FJ2922_BP22408_FMA8646_Left lateral basal segmental artery.obj",
+        "sha": "cfd6ac71de3cada1678a1c147e1aa7df9fb215ba"
+      },
+      {
+        "path": "meshes/FJ2923_BP22408_FMA8646_Left lateral basal segmental artery.obj",
+        "sha": "ec0f85769eb0b7b6be639c79bff22b19f122369c"
+      },
+      {
+        "path": "meshes/FJ2925_BP22893_FMA50305_Trunk of left superior pulmonary vein.obj",
+        "sha": "269054a95c76d228ba80ed77504879048f34aea5"
+      },
+      {
+        "path": "meshes/FJ2926_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "d15e8191a4af0d9cb152df3afe83174290eac570"
+      },
+      {
+        "path": "meshes/FJ2927_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "742dfa5f22b4d0cc9efb45db97d0c41d3db6e329"
+      },
+      {
+        "path": "meshes/FJ2928_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "67cec31ea7ccc52c71ef3ae86b43f62594f4d581"
+      },
+      {
+        "path": "meshes/FJ2929_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "4b06645bfa6871522c5f2aec4992853cfd6d58d5"
+      },
+      {
+        "path": "meshes/FJ2930_BP22406_FMA8667_Left anterior segmental vein.obj",
+        "sha": "d4ab3dcdcfef63a851fd12d0b56fe5a27cd71f23"
+      },
+      {
+        "path": "meshes/FJ2931_BP22406_FMA8667_Left anterior segmental vein.obj",
+        "sha": "f9773ad7b6b5d62c5ea3b3da0249af1fd5da38d2"
+      },
+      {
+        "path": "meshes/FJ2932_BP22406_FMA8667_Left anterior segmental vein.obj",
+        "sha": "645312056e71fc934754c483f8abd6785cdd8b19"
+      },
+      {
+        "path": "meshes/FJ2933_BP22893_FMA50305_Trunk of left superior pulmonary vein.obj",
+        "sha": "fbc40b574c19229decb6cb572915bb0267725efe"
+      },
+      {
+        "path": "meshes/FJ2934_BP22405_FMA8669_Inferior lingular vein.obj",
+        "sha": "eec4bcc278512bc397cda1c1ad77723d174d78f7"
+      },
+      {
+        "path": "meshes/FJ2935_BP22405_FMA8669_Inferior lingular vein.obj",
+        "sha": "52ca0f7e6cbf6fff1f09ee73f023b65ff285fd76"
+      },
+      {
+        "path": "meshes/FJ2936_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "4ba8ace95aa2377da283158019bb54bb1e8967d9"
+      },
+      {
+        "path": "meshes/FJ2937_BP22393_FMA8668_Superior lingular vein.obj",
+        "sha": "ced6bf88fc1fa52cb23a831d5fddbbd30a37977a"
+      },
+      {
+        "path": "meshes/FJ2938_BP22393_FMA8668_Superior lingular vein.obj",
+        "sha": "0bdfc599ba700398336e63060b861550fc41fc53"
+      },
+      {
+        "path": "meshes/FJ2939_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "beb05f0fe60950429424f9115509d961728a92fd"
+      },
+      {
+        "path": "meshes/FJ2940_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "7bc19e8b95869459aab28769a30c95e92e35fc74"
+      },
+      {
+        "path": "meshes/FJ2941_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "f7c9725392f5274a065f7cb85a193a257f08c4af"
+      },
+      {
+        "path": "meshes/FJ2942_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "d8fd10f2c337d6656634ac8a14e0386fd2e7a114"
+      },
+      {
+        "path": "meshes/FJ2943_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "717f12cc66b2d1bc79f330199b19e1a60147756b"
+      },
+      {
+        "path": "meshes/FJ2944_BP22896_FMA50306_Trunk of left inferior pulmonary vein.obj",
+        "sha": "de0bd9581ad1e641cae378a9bbad3c2ace7d25f6"
+      },
+      {
+        "path": "meshes/FJ2945_BP24001_FMA9451_Left posterior basal segmental vein.obj",
+        "sha": "ba7d8970aefada2ee7b57b0304e5c21c448352dc"
+      },
+      {
+        "path": "meshes/FJ2946_BP24001_FMA9451_Left posterior basal segmental vein.obj",
+        "sha": "5cbc054db7245e0bc1ae16bd9621b6787bc9d88d"
+      },
+      {
+        "path": "meshes/FJ2947_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "efd30b60d63ecbfdd7d2cb416004f509fd82415f"
+      },
+      {
+        "path": "meshes/FJ2948_BP24001_FMA9451_Left posterior basal segmental vein.obj",
+        "sha": "419e4d431c267e00de8e10e0108e6f501b89804d"
+      },
+      {
+        "path": "meshes/FJ2949_BP24001_FMA9451_Left posterior basal segmental vein.obj",
+        "sha": "c5458be9758792b1bc6213425252c6c5639a6360"
+      },
+      {
+        "path": "meshes/FJ2950_BP22896_FMA50306_Trunk of left inferior pulmonary vein.obj",
+        "sha": "661183faeb8afb3158a595b18b4439a4a3cb37b5"
+      },
+      {
+        "path": "meshes/FJ2951_BP21488_FMA9450_Left lateral basal segmental vein.obj",
+        "sha": "6155c5d7402778d5ab3d563a3415fe926793b2f0"
+      },
+      {
+        "path": "meshes/FJ2952_BP21488_FMA9450_Left lateral basal segmental vein.obj",
+        "sha": "e1060a65b6943f6fcd9d7fe62e22a99f167aeeb6"
+      },
+      {
+        "path": "meshes/FJ2953_BP21488_FMA9450_Left lateral basal segmental vein.obj",
+        "sha": "fc963341847306116d861f02fbd97218611d17db"
+      },
+      {
+        "path": "meshes/FJ2954_BP21488_FMA9450_Left lateral basal segmental vein.obj",
+        "sha": "82062d5acc89bf4dc558cb446a12a5f525e1f71d"
+      },
+      {
+        "path": "meshes/FJ2955_BP22896_FMA50306_Trunk of left inferior pulmonary vein.obj",
+        "sha": "8f51f9d9950145914917bbcfab1607f619406596"
+      },
+      {
+        "path": "meshes/FJ2956_BP22438_FMA8678_Left anterior basal segmental vein.obj",
+        "sha": "09b6494561043dd0535808bca499ca61834936bd"
+      },
+      {
+        "path": "meshes/FJ2957_BP22438_FMA8678_Left anterior basal segmental vein.obj",
+        "sha": "069b9af810dfb037b9501b6adc3c7e8a4cc40a1e"
+      },
+      {
+        "path": "meshes/FJ2958_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "7cc2d070924ad59321b0a115dac669a897205816"
+      },
+      {
+        "path": "meshes/FJ2959_BP22438_FMA8678_Left anterior basal segmental vein.obj",
+        "sha": "f13926c466e67e6d304792d547400034be308e4c"
+      },
+      {
+        "path": "meshes/FJ2960_BP22438_FMA8678_Left anterior basal segmental vein.obj",
+        "sha": "2b0c1a17375e63a2d51296e7d2b2adb7206ee712"
+      },
+      {
+        "path": "meshes/FJ2961_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "468811c0fcf3631ba3ca1d0b4d100dceb9b069fe"
+      },
+      {
+        "path": "meshes/FJ2962_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "dd15ce26358cf324c3ec66df674291b726b62b6e"
+      },
+      {
+        "path": "meshes/FJ2963_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "d29bf96b8f1f4d6538d4192a2d97e0b072a21886"
+      },
+      {
+        "path": "meshes/FJ2964_BP22422_FMA9437_Left apical segmental vein.obj",
+        "sha": "73a76ca7b289b5e99644aed14c8b76da708b75af"
+      },
+      {
+        "path": "meshes/FJ2965_BP22465_FMA9438_Left posterior segmental vein.obj",
+        "sha": "73158bb95fb58066b5e47cebe03d8d53c02511a6"
+      },
+      {
+        "path": "meshes/FJ2967_BP21386_FMA68662_Apical part of right apical segmental artery.obj",
+        "sha": "3851291581229558e98f1bf1cf8e234a803c910c"
+      },
+      {
+        "path": "meshes/FJ2968_BP22472_FMA68670_Apical part of right posterior segmental artery.obj",
+        "sha": "1249bd8ba279561dff8be5271993cde43c33eed4"
+      },
+      {
+        "path": "meshes/FJ2969_BP22472_FMA68670_Apical part of right posterior segmental artery.obj",
+        "sha": "a4c5f52143610106c30b0cdc75eecc60ae9d985b"
+      },
+      {
+        "path": "meshes/FJ2970_BP22481_FMA68673_Posterior part of right posterior segmental artery.obj",
+        "sha": "3d45f34965fb684ff3badadff449308da5d87093"
+      },
+      {
+        "path": "meshes/FJ2971_BP22481_FMA68673_Posterior part of right posterior segmental artery.obj",
+        "sha": "ba13bab1f3726a6d9038be1eb81e901a3683da0c"
+      },
+      {
+        "path": "meshes/FJ2972_BP22481_FMA68673_Posterior part of right posterior segmental artery.obj",
+        "sha": "2989273c321789054dccb55da44cc239957e85e7"
+      },
+      {
+        "path": "meshes/FJ2974_BP22456_FMA68677_Posterior branch of right anterior segmental artery.obj",
+        "sha": "bb3ab3094c411161ac900c3be6e6906e294cdeda"
+      },
+      {
+        "path": "meshes/FJ2975_BP21788_FMA68683_Anterior branch of right anterior segmental artery.obj",
+        "sha": "d9f97862329bf0fd2674ef1af276d4dced31a1dd"
+      },
+      {
+        "path": "meshes/FJ2976_BP21788_FMA68683_Anterior branch of right anterior segmental artery.obj",
+        "sha": "624220464c54c2255777c0c28544260c5f513fa7"
+      },
+      {
+        "path": "meshes/FJ2977_BP21788_FMA68683_Anterior branch of right anterior segmental artery.obj",
+        "sha": "67c1887c408cb5173af78bfcd96a1573a40b383c"
+      },
+      {
+        "path": "meshes/FJ2978_BP22479_FMA68665_Anterior part of right apical segmental artery.obj",
+        "sha": "aa8d364843e9bbd0475426fc0ccb8feaa89ecbeb"
+      },
+      {
+        "path": "meshes/FJ2979_BP21788_FMA68683_Anterior branch of right anterior segmental artery.obj",
+        "sha": "9c26a336dca3b4e8f8277c9b69163aa67e3b20c1"
+      },
+      {
+        "path": "meshes/FJ2980_BP22456_FMA68677_Posterior branch of right anterior segmental artery.obj",
+        "sha": "5aff70bb7869dc569b3d9423a765f64dcce99198"
+      },
+      {
+        "path": "meshes/FJ2981_BP22456_FMA68677_Posterior branch of right anterior segmental artery.obj",
+        "sha": "0b2721dd87f933ecbd746afd1b1b78e7da7dfbec"
+      },
+      {
+        "path": "meshes/FJ2982_BP22451_FMA68691_Anterior branch of lateral segmental artery.obj",
+        "sha": "c56c6a31dd31d8211b011add04484f88fe1f64ec"
+      },
+      {
+        "path": "meshes/FJ2983_BP22475_FMA68690_Posterior branch of lateral segmental artery.obj",
+        "sha": "19b7e5d030a6b731d08d5571db73b297020c2ed5"
+      },
+      {
+        "path": "meshes/FJ2984_BP22475_FMA68690_Posterior branch of lateral segmental artery.obj",
+        "sha": "9eebd404acdbc7fede744213547ca8bc3590ed9f"
+      },
+      {
+        "path": "meshes/FJ2985_BP22451_FMA68691_Anterior branch of lateral segmental artery.obj",
+        "sha": "b9925b7f2531298b4da4375b70d94f79e3d015b7"
+      },
+      {
+        "path": "meshes/FJ2986_BP22470_FMA68693_Superior branch of medial segmental artery.obj",
+        "sha": "102cd2107a08ee4aed349c818336264859ca1f7c"
+      },
+      {
+        "path": "meshes/FJ2987_BP20428_FMA68694_Inferior branch of medial segmental artery.obj",
+        "sha": "8e17ccfabd49a12bc31be77cf03844ad846c7787"
+      },
+      {
+        "path": "meshes/FJ2988_BP20428_FMA68694_Inferior branch of medial segmental artery.obj",
+        "sha": "523b8ea8173aa2c9cf98e4561b70a9431e3b9e41"
+      },
+      {
+        "path": "meshes/FJ2989_BP22479_FMA68665_Anterior part of right apical segmental artery.obj",
+        "sha": "7fcc36116898dccdbdcd76ad89720e6985c74717"
+      },
+      {
+        "path": "meshes/FJ2990_BP22470_FMA68693_Superior branch of medial segmental artery.obj",
+        "sha": "f425789b54a7853c31b980beb7c930a5e2701a39"
+      },
+      {
+        "path": "meshes/FJ2991_BP21385_FMA68712_Lateral branch of right superior segmental artery.obj",
+        "sha": "07bee61624a4697aedbea1f06a7350b38cee3a62"
+      },
+      {
+        "path": "meshes/FJ2992_BP21385_FMA68712_Lateral branch of right superior segmental artery.obj",
+        "sha": "2287379e7f6604e71b50b45a287fe726690830bd"
+      },
+      {
+        "path": "meshes/FJ2993_BP21385_FMA68712_Lateral branch of right superior segmental artery.obj",
+        "sha": "2f807a189a5a3040f3e379abd81753ee13d56bf8"
+      },
+      {
+        "path": "meshes/FJ2994_BP21398_FMA68706_Medial branch of right superior segmental artery.obj",
+        "sha": "5a9bdcb2b95171360d22c3e133663e8e7a474c28"
+      },
+      {
+        "path": "meshes/FJ2995_BP21398_FMA68706_Medial branch of right superior segmental artery.obj",
+        "sha": "b4b13505b9a93632654f7e2e29ee13dcab1a3bb4"
+      },
+      {
+        "path": "meshes/FJ2996_BP21398_FMA68706_Medial branch of right superior segmental artery.obj",
+        "sha": "c6377d61bad239a81525714ceb59c6df8aac3283"
+      },
+      {
+        "path": "meshes/FJ2997_BP22065_FMA68709_Superior branch of right superior segmental artery.obj",
+        "sha": "b13ab263ac62dd75d00fa43ba812c7be3924db23"
+      },
+      {
+        "path": "meshes/FJ2998_BP22065_FMA68709_Superior branch of right superior segmental artery.obj",
+        "sha": "055bba73048873f26e5d126d7fb584c25957e799"
+      },
+      {
+        "path": "meshes/FJ2999_BP22065_FMA68709_Superior branch of right superior segmental artery.obj",
+        "sha": "122e8e6a017cafcae845ff3de2571662d1ed2e34"
+      },
+      {
+        "path": "meshes/FJ3000_BP22479_FMA68665_Anterior part of right apical segmental artery.obj",
+        "sha": "b68972b0216511f2b96f92f6b0c7a91353c00c7a"
+      },
+      {
+        "path": "meshes/FJ3001_BP24010_FMA68725_Lateral branch of right anterior basal segmental artery.obj",
+        "sha": "45c5f7cc4e845d8bdcb19635519f86cbd942166f"
+      },
+      {
+        "path": "meshes/FJ3002_BP21005_FMA68723_Basal branch of right anterior basal segmental artery.obj",
+        "sha": "8b0845f354d47ebc3a93ec5729028bef4712af6e"
+      },
+      {
+        "path": "meshes/FJ3003_BP21005_FMA68723_Basal branch of right anterior basal segmental artery.obj",
+        "sha": "b021f470f2fcebd96a60780c198e7046a09b74f5"
+      },
+      {
+        "path": "meshes/FJ3004_BP20023_FMA68728_Lateral branch of right lateral basal segmental artery.obj",
+        "sha": "9fd4964633e64bfc86cb9580ea204102a8e4c120"
+      },
+      {
+        "path": "meshes/FJ3005_BP20023_FMA68728_Lateral branch of right lateral basal segmental artery.obj",
+        "sha": "c9693646273d8dfd853e916255a723e87c9507ed"
+      },
+      {
+        "path": "meshes/FJ3006_BP20023_FMA68728_Lateral branch of right lateral basal segmental artery.obj",
+        "sha": "4feafe2b9df38b071ae4b3a464f2104a85291937"
+      },
+      {
+        "path": "meshes/FJ3007_BP20023_FMA68728_Lateral branch of right lateral basal segmental artery.obj",
+        "sha": "59880c67cd7786790d1756065f030ddf75a1956d"
+      },
+      {
+        "path": "meshes/FJ3008_BP24009_FMA68741_Mediobasal branch of right posterior basal segmental artery.obj",
+        "sha": "d779f90c85a5b00b0a3eff09b739cfa7b46f40bb"
+      },
+      {
+        "path": "meshes/FJ3009_BP20860_FMA68735_Accessory subsuperior branch of right posterior basal segmental artery.obj",
+        "sha": "fda76defea7c1d35801f408773643f23078ccad7"
+      },
+      {
+        "path": "meshes/FJ3010_BP20860_FMA68735_Accessory subsuperior branch of right posterior basal segmental artery.obj",
+        "sha": "99f9dba7146ffdfcf3ee9d383b4028b83ae7f09d"
+      },
+      {
+        "path": "meshes/FJ3011_BP22479_FMA68665_Anterior part of right apical segmental artery.obj",
+        "sha": "c98d960aee687ade66d84ae9134a1ba9b297703d"
+      },
+      {
+        "path": "meshes/FJ3012_BP24009_FMA68741_Mediobasal branch of right posterior basal segmental artery.obj",
+        "sha": "7f435cdf3f773ca2e159da5c100565d0d095c1c2"
+      },
+      {
+        "path": "meshes/FJ3013_BP24004_FMA68738_Laterobasal branch of right posterior basal segmental artery.obj",
+        "sha": "7ee183cb1da9dcd6762a2a07bdbdba34ac70d648"
+      },
+      {
+        "path": "meshes/FJ3014_BP24004_FMA68738_Laterobasal branch of right posterior basal segmental artery.obj",
+        "sha": "6181372e935a8f300cb37ef33b1da3df9241dae3"
+      },
+      {
+        "path": "meshes/FJ3015_BP21386_FMA68662_Apical part of right apical segmental artery.obj",
+        "sha": "99ed6b3d9d2a9a3ad1557f1d6ad1df6aa9d0e614"
+      },
+      {
+        "path": "meshes/FJ3016_BP21386_FMA68662_Apical part of right apical segmental artery.obj",
+        "sha": "68859444894b7e13892d0983d9c1635b0d3c2dfb"
+      },
+      {
+        "path": "meshes/FJ3017_BP21386_FMA68662_Apical part of right apical segmental artery.obj",
+        "sha": "635ca5e694fc6c2a3ec851526be2ef1d0812c847"
+      },
+      {
+        "path": "meshes/FJ3018_BP22472_FMA68670_Apical part of right posterior segmental artery.obj",
+        "sha": "b375f2b0c2ff8780998cdc821764385f1a500b61"
+      },
+      {
+        "path": "meshes/FJ3020_BP23802_FMA50302_Trunk of right superior pulmonary vein.obj",
+        "sha": "b476311cf0e34b8150c599cb88de798737a35dae"
+      },
+      {
+        "path": "meshes/FJ3021_BP23217_FMA68926_Superior part of right anterior segmental vein.obj",
+        "sha": "0cc4c249ab8e282b0e3c2526a6f97ba15ccf9735"
+      },
+      {
+        "path": "meshes/FJ3022_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "e7a49136a7dda9f4c54fa0e673db97faa366f531"
+      },
+      {
+        "path": "meshes/FJ3023_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "559e7ac99c37119fe2ca31d1db3326e5db28b8eb"
+      },
+      {
+        "path": "meshes/FJ3024_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "053750095d388ba27b4dc3862a0fcfd8227cf698"
+      },
+      {
+        "path": "meshes/FJ3025_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "d2f8fd1c2c5a6e2b44c2ad7f7da9fdd4aaf795df"
+      },
+      {
+        "path": "meshes/FJ3026_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "b7f5f5908616f7692ffe5fbdc86ae33be139687d"
+      },
+      {
+        "path": "meshes/FJ3027_BP23217_FMA68926_Superior part of right anterior segmental vein.obj",
+        "sha": "f3ea95ba4d29822d4240fbddef6129a67226551b"
+      },
+      {
+        "path": "meshes/FJ3028_BP23218_FMA68928_Inferior part of right anterior segmental vein.obj",
+        "sha": "8c9dfea9c22081755244d6eda4da2d8c6f1776a0"
+      },
+      {
+        "path": "meshes/FJ3029_BP23218_FMA68928_Inferior part of right anterior segmental vein.obj",
+        "sha": "9fa12118bf4dc1656381086c5f97c4fc83da0680"
+      },
+      {
+        "path": "meshes/FJ3030_BP22432_FMA68982_Superior part of medial segmental vein.obj",
+        "sha": "5a46bb1e8b3a9f7c426d25ea421371a48742288c"
+      },
+      {
+        "path": "meshes/FJ3031_BP22430_FMA68880_Trunk of right apical segmental vein.obj",
+        "sha": "82e11d77ccffab8245943dfee39d212fb9fa5c72"
+      },
+      {
+        "path": "meshes/FJ3032_BP22952_FMA68983_Inferior part of medial segmental vein.obj",
+        "sha": "b4a015410b7c7c7ce9a5308511819e1d0f26061b"
+      },
+      {
+        "path": "meshes/FJ3033_BP22952_FMA68983_Inferior part of medial segmental vein.obj",
+        "sha": "2e94484ec1cb19e1a64a3417a0372c4693baca36"
+      },
+      {
+        "path": "meshes/FJ3034_BP21724_FMA68945_Anterior part of lateral segmental vein.obj",
+        "sha": "29b6312d98ea4f5564009ab1a14e63b641b753fb"
+      },
+      {
+        "path": "meshes/FJ3035_BP21724_FMA68945_Anterior part of lateral segmental vein.obj",
+        "sha": "89f568aef2e29ba079a5e7059e2d0699e0dfb20a"
+      },
+      {
+        "path": "meshes/FJ3036_BP21724_FMA68945_Anterior part of lateral segmental vein.obj",
+        "sha": "f1005881993d942c227adb70a73275cf71a5ac96"
+      },
+      {
+        "path": "meshes/FJ3037_BP22423_FMA68944_Posterior part of lateral segmental vein.obj",
+        "sha": "1286ee23aa6972657cebf4de6d61668b801bd9d2"
+      },
+      {
+        "path": "meshes/FJ3038_BP22423_FMA68944_Posterior part of lateral segmental vein.obj",
+        "sha": "3d041c81b2a7ba2753aa8dcbdb9e956891e5fb22"
+      },
+      {
+        "path": "meshes/FJ3039_BP22423_FMA68944_Posterior part of lateral segmental vein.obj",
+        "sha": "677390a07ca16eeddb67b004bd5ed2a20ef24fd8"
+      },
+      {
+        "path": "meshes/FJ3040_BP22871_FMA50303_Trunk of right inferior pulmonary vein.obj",
+        "sha": "f00273a82b34b4bed0a16f407b03582b0c86b977"
+      },
+      {
+        "path": "meshes/FJ3041_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "3fd6779b61ff0c972bc83ab82afa90481acf4786"
+      },
+      {
+        "path": "meshes/FJ3042_BP24070_FMA68921_Anterior part of right apical segmental vein.obj",
+        "sha": "44fca7324910fb64422e1751968c4ab9fcedcc38"
+      },
+      {
+        "path": "meshes/FJ3043_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "690fc43a236c87be580ee9e48b37ff7e262b2ca9"
+      },
+      {
+        "path": "meshes/FJ3044_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "da912a3763edf2cee0eae0eb857936b1d2f5f595"
+      },
+      {
+        "path": "meshes/FJ3045_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "768c3dc43f2ded6e67f9bd0723d3ad301deb236e"
+      },
+      {
+        "path": "meshes/FJ3046_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "e3c5e03b50b31f9b8f764325e8b5e56886434339"
+      },
+      {
+        "path": "meshes/FJ3047_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "68aed69db14dacaee9aa0f41d38d88c0434ab8bb"
+      },
+      {
+        "path": "meshes/FJ3048_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "05f8dc8112e2883a4d3d8c394def84b07f7d6f68"
+      },
+      {
+        "path": "meshes/FJ3049_BP23998_FMA8673_Right anterior basal segmental vein.obj",
+        "sha": "4755d781cdca631ffa04c739698ff6db41ce1263"
+      },
+      {
+        "path": "meshes/FJ3050_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "d0b2665f29177fa2260ba393c980d95fa7c01147"
+      },
+      {
+        "path": "meshes/FJ3051_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "e05910ab07ec7bafd2ee6f5d063db2e03ea3596f"
+      },
+      {
+        "path": "meshes/FJ3052_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "5d38bb625daeeebeb0f646e0b46b6f2b649c0c22"
+      },
+      {
+        "path": "meshes/FJ3053_BP24070_FMA68921_Anterior part of right apical segmental vein.obj",
+        "sha": "884c97aee5c3ea90cbf018981370161e4006f1fd"
+      },
+      {
+        "path": "meshes/FJ3054_BP22431_FMA9422_Right medial basal segmental vein.obj",
+        "sha": "ebda9b3d775e16a550455448f3eeffee59821b40"
+      },
+      {
+        "path": "meshes/FJ3055_BP22431_FMA9422_Right medial basal segmental vein.obj",
+        "sha": "bde5ae10a017294300dc949fed80d7a9a373e667"
+      },
+      {
+        "path": "meshes/FJ3056_BP23998_FMA8673_Right anterior basal segmental vein.obj",
+        "sha": "5012e2823ad57455c1a7d50e2b49dda7b14c4d34"
+      },
+      {
+        "path": "meshes/FJ3057_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "95e57595fbf758ee0e9249ed82add4a18f2939c1"
+      },
+      {
+        "path": "meshes/FJ3058_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "a5c763f600607524712293a6fc35512f9cce2355"
+      },
+      {
+        "path": "meshes/FJ3059_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "0ae41a6db69a29f60b613b9d1750c4b854bf747e"
+      },
+      {
+        "path": "meshes/FJ3060_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "99a354ec1ccd1aeb36320de887ecf5c10ae64ffb"
+      },
+      {
+        "path": "meshes/FJ3061_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "a4f3c1bfa0702a4f45e204bae125962eee75bfba"
+      },
+      {
+        "path": "meshes/FJ3062_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "3d34b5f22fe11795b135f64a7d78c800e3e09199"
+      },
+      {
+        "path": "meshes/FJ3063_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "e9813cfa520c1fee4c7315b2d60bc17a779d08e0"
+      },
+      {
+        "path": "meshes/FJ3064_BP22389_FMA8681_Apical part of right apical segmental vein.obj",
+        "sha": "2acab73739e3f5a7a43da810910bcaa24e0fe852"
+      },
+      {
+        "path": "meshes/FJ3065_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "9d2d4c0a20f8d49a37fed3b9bd92cbfae9f2f80b"
+      },
+      {
+        "path": "meshes/FJ3066_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "1f28ea14d8dfbe948ca40cbd12863a64c6d8ba3c"
+      },
+      {
+        "path": "meshes/FJ3067_BP22389_FMA8681_Apical part of right apical segmental vein.obj",
+        "sha": "eaa07f4e77c33d3eb457f9f081b9d43f26969611"
+      },
+      {
+        "path": "meshes/FJ3068_BP22389_FMA8681_Apical part of right apical segmental vein.obj",
+        "sha": "2b18a5179b67d434ea96d94ff37ba020d9537ff0"
+      },
+      {
+        "path": "meshes/FJ3069_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "212283dbd83c19fb5600ef68c2b990d0b096b0e7"
+      },
+      {
+        "path": "meshes/FJ3070_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "6ca4db5b8062b9e56a97c5e19d25b7528d0561cd"
+      },
+      {
+        "path": "meshes/FJ5981_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "666573d481c675771f69baba2380b0a2e04a9062"
+      },
+      {
+        "path": "meshes/FJ5982_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "48e3c8f15ccae41c8682232144d2541ea3c70e44"
+      },
+      {
+        "path": "meshes/FJ5983_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "e38170c6cc2b1febe6ef5990053f87a44bcdc04a"
+      },
+      {
+        "path": "meshes/FJ5985_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "98af9243036de79a4a3b36c48702c1077dfa5168"
+      },
+      {
+        "path": "meshes/FJ5986_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "f36cc0456b5ab650ddc18c23f8a8400dd0271df1"
+      },
+      {
+        "path": "meshes/FJ5987_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "5a4abbd45ba32a1fdb6218c4611fd66fa548915f"
+      },
+      {
+        "path": "meshes/FJ5988_BP29758_FMA13281_Apicoposterior segmental artery.obj",
+        "sha": "7e61948925130ec1d052b3862fc69778e3b1cef0"
+      },
+      {
+        "path": "meshes/FJ5994_BP22893_FMA50305_Trunk of left superior pulmonary vein.obj",
+        "sha": "3bbc22597db89a129c3e9a219b5b14cb42579486"
+      },
+      {
+        "path": "meshes/FJ5995_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "954cbd928e4dbd4079e8171528d8753c5eab045d"
+      },
+      {
+        "path": "meshes/FJ5996_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "c93fbe2c75525f4013b272defb074dfd7a978f77"
+      },
+      {
+        "path": "meshes/FJ5997_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "ba958a75a64222d207bb9baaad71e8611f1cccfa"
+      },
+      {
+        "path": "meshes/FJ5998_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "49a587d9849398f7b9e1f379fa871100420ebc06"
+      },
+      {
+        "path": "meshes/FJ5999_BP22406_FMA8667_Left anterior segmental vein.obj",
+        "sha": "b6f5754425779e655b405968a73d5304055eb90e"
+      },
+      {
+        "path": "meshes/FJ6000_BP22406_FMA8667_Left anterior segmental vein.obj",
+        "sha": "4fb537514f3fc485697b42199878827acfebbdb3"
+      },
+      {
+        "path": "meshes/FJ6001_BP22406_FMA8667_Left anterior segmental vein.obj",
+        "sha": "9fba4d0466a112332348abb2b6a7ddfb655c80c7"
+      },
+      {
+        "path": "meshes/FJ6002_BP22893_FMA50305_Trunk of left superior pulmonary vein.obj",
+        "sha": "9041ced88d279c44c98cf0a70845ad98f0b60892"
+      },
+      {
+        "path": "meshes/FJ6003_BP22405_FMA8669_Inferior lingular vein.obj",
+        "sha": "6e1b5a89cee989a1f9ced6ad9d27990ddc048fd0"
+      },
+      {
+        "path": "meshes/FJ6004_BP22405_FMA8669_Inferior lingular vein.obj",
+        "sha": "bf13d2bf14fff47669adbc9eb3d3e8849b084918"
+      },
+      {
+        "path": "meshes/FJ6005_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "f826aa3364bd22690bb7c623c8d1a5018d08b97b"
+      },
+      {
+        "path": "meshes/FJ6006_BP22393_FMA8668_Superior lingular vein.obj",
+        "sha": "714e9c8e5c8d28ec700c2ed46a753679f557494c"
+      },
+      {
+        "path": "meshes/FJ6007_BP22393_FMA8668_Superior lingular vein.obj",
+        "sha": "0fd60096a8b7712375650afdbfc733f58d08d0ad"
+      },
+      {
+        "path": "meshes/FJ6008_BP29744_FMA8675_Left superior segmental vein.obj",
+        "sha": "2d5843484705a6432f4b28340da02f8d64193a17"
+      },
+      {
+        "path": "meshes/FJ6009_BP29744_FMA8675_Left superior segmental vein.obj",
+        "sha": "3f2f77cca3971ef05d1e2736c0ae078c7577fa40"
+      },
+      {
+        "path": "meshes/FJ6010_BP29744_FMA8675_Left superior segmental vein.obj",
+        "sha": "ba3deef8994093218ce85af42d6836b5f7473547"
+      },
+      {
+        "path": "meshes/FJ6011_BP29744_FMA8675_Left superior segmental vein.obj",
+        "sha": "f428275f3084655ee44cbdb92b21353352f2703b"
+      },
+      {
+        "path": "meshes/FJ6012_BP29744_FMA8675_Left superior segmental vein.obj",
+        "sha": "6aefbe23b9f8d412414c7b3c3ee63a8d3719d2a6"
+      },
+      {
+        "path": "meshes/FJ6013_BP22896_FMA50306_Trunk of left inferior pulmonary vein.obj",
+        "sha": "0a7a8eaf16aa80f8911d928b1fe52515b352c730"
+      },
+      {
+        "path": "meshes/FJ6014_BP29785_FMA13292_Posterior basal segmental vein.obj",
+        "sha": "849ea4ec5a9c285415f4d92c5775242800b62d4f"
+      },
+      {
+        "path": "meshes/FJ6015_BP29785_FMA13292_Posterior basal segmental vein.obj",
+        "sha": "c02a9a806de3eb10c2e9783d2b303c27b1670530"
+      },
+      {
+        "path": "meshes/FJ6016_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "d580faa2ae77ffd163e7106977186794b6208655"
+      },
+      {
+        "path": "meshes/FJ6017_BP29785_FMA13292_Posterior basal segmental vein.obj",
+        "sha": "f89857f4f7aacd78055f43850cb77233ac19ce52"
+      },
+      {
+        "path": "meshes/FJ6018_BP29785_FMA13292_Posterior basal segmental vein.obj",
+        "sha": "8d9948b57b1de97999ebe6b414e0be887fe5757b"
+      },
+      {
+        "path": "meshes/FJ6019_BP22896_FMA50306_Trunk of left inferior pulmonary vein.obj",
+        "sha": "4c0c626dcfd04055575590f7c7d679bca235e4e4"
+      },
+      {
+        "path": "meshes/FJ6020_BP29784_FMA13291_Lateral basal segmental vein.obj",
+        "sha": "0af9538d3c0d18cac7ae1dbf580791943286a984"
+      },
+      {
+        "path": "meshes/FJ6021_BP29784_FMA13291_Lateral basal segmental vein.obj",
+        "sha": "a68af67537bace4a711cb76e9df01364ef2eaf48"
+      },
+      {
+        "path": "meshes/FJ6022_BP29780_FMA13290_Anterior basal segmental vein.obj",
+        "sha": "6bb5b068be1eb0138af2d5c3bc30f67f4b324014"
+      },
+      {
+        "path": "meshes/FJ6023_BP29780_FMA13290_Anterior basal segmental vein.obj",
+        "sha": "c93fd558ff325e1c7773a57ffe64a1dc0251dbbf"
+      },
+      {
+        "path": "meshes/FJ6024_BP22896_FMA50306_Trunk of left inferior pulmonary vein.obj",
+        "sha": "6a5c61f70343d5191016a790b44541a2a154fc28"
+      },
+      {
+        "path": "meshes/FJ6025_BP29779_FMA13289_Medial basal segmental vein.obj",
+        "sha": "f23715e783d0b8a235aff22063344174053a359c"
+      },
+      {
+        "path": "meshes/FJ6026_BP29779_FMA13289_Medial basal segmental vein.obj",
+        "sha": "7bf020720a23d8aeae26012b55a65e34775418fd"
+      },
+      {
+        "path": "meshes/FJ6027_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "b04087555bf855ea01ed548a4b0803136dbdd8c0"
+      },
+      {
+        "path": "meshes/FJ6028_BP29779_FMA13289_Medial basal segmental vein.obj",
+        "sha": "31262f3a836db3d38444cfc120338a24a05dcdc6"
+      },
+      {
+        "path": "meshes/FJ6029_BP29779_FMA13289_Medial basal segmental vein.obj",
+        "sha": "c3ad7877030b36f56ba15f56b743aabdb03ac887"
+      },
+      {
+        "path": "meshes/FJ6030_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "9fe9b09b11190e9e30e2d430131aa539c668493b"
+      },
+      {
+        "path": "meshes/FJ6031_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "bf50265cf2e9744e965d137944d4afe31476cf46"
+      },
+      {
+        "path": "meshes/FJ6032_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "998c0b2417df95db443a37d47d90562d5b16c66d"
+      },
+      {
+        "path": "meshes/FJ6033_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "211337a40cc7f71ab1706abdff6ac5a86975a982"
+      },
+      {
+        "path": "meshes/FJ6034_BP29287_FMA8666_Apicoposterior segmental vein.obj",
+        "sha": "50062cdf884f34818cd3fdc262e4fb232ed2cb62"
+      },
+      {
+        "path": "meshes/FJ6037_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "585aa3eaae17ed5aef2eefa4a4922d8f57e36eca"
+      },
+      {
+        "path": "meshes/FJ6038_BP29243_FMA8619_Right posterior segmental artery.obj",
+        "sha": "73a888f4ace10a3f8ea182e20a273f5725cb9aa8"
+      },
+      {
+        "path": "meshes/FJ6039_BP29243_FMA8619_Right posterior segmental artery.obj",
+        "sha": "4ebf1a41df07312e46fc57e6dbd716c744a70d29"
+      },
+      {
+        "path": "meshes/FJ6040_BP29243_FMA8619_Right posterior segmental artery.obj",
+        "sha": "6ed4f022d6a8ce0f17aa7f431a57c0d15bbc69e2"
+      },
+      {
+        "path": "meshes/FJ6041_BP29243_FMA8619_Right posterior segmental artery.obj",
+        "sha": "5d6b952f940bc34e1bfbd3b13d7ad5992f6e1e96"
+      },
+      {
+        "path": "meshes/FJ6042_BP29243_FMA8619_Right posterior segmental artery.obj",
+        "sha": "b67b90fae58a557106c15031e2bcd2513891161e"
+      },
+      {
+        "path": "meshes/FJ6044_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "2c6c1665d67fa42960b1100273bcac48234264da"
+      },
+      {
+        "path": "meshes/FJ6045_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "aef61784b40e7056a01ec9d0f1bb040885e722c5"
+      },
+      {
+        "path": "meshes/FJ6046_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "a0a247f47ff38acf7e13ca9b895c3d1cbab69749"
+      },
+      {
+        "path": "meshes/FJ6047_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "c4565f05f4d925106906019a39779eaf7e0acca2"
+      },
+      {
+        "path": "meshes/FJ6048_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "c9a1054180e52c37d0c310be88c91fc6e3eab606"
+      },
+      {
+        "path": "meshes/FJ6049_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "fef27a1f781c94b18a8436646a8ed3452e2e9f74"
+      },
+      {
+        "path": "meshes/FJ6050_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "eaa58c402eab0e0ec609e06b8a0d8805772fa2c7"
+      },
+      {
+        "path": "meshes/FJ6051_BP22387_FMA8620_Right anterior segmental artery.obj",
+        "sha": "a118ffa03cc2701b990184ccbcab0673d3d7624f"
+      },
+      {
+        "path": "meshes/FJ6052_BP29298_FMA68194_Lateral segmental artery.obj",
+        "sha": "0c92f15a62aef3d4e26c271ee268aeca9e497ea6"
+      },
+      {
+        "path": "meshes/FJ6053_BP29298_FMA68194_Lateral segmental artery.obj",
+        "sha": "800580e7d8e588197c3db24d85182dbe086d3ebf"
+      },
+      {
+        "path": "meshes/FJ6054_BP29279_FMA8664_Lateral segmental vein.obj",
+        "sha": "8543a6d293cad6718c2ca0becb5f7de20ca1115c"
+      },
+      {
+        "path": "meshes/FJ6055_BP29298_FMA68194_Lateral segmental artery.obj",
+        "sha": "dd3c7325a8931b9e9624dd22a30d2410743c6b80"
+      },
+      {
+        "path": "meshes/FJ6056_BP29386_FMA68193_Medial segmental artery.obj",
+        "sha": "1d3737a35aa9e51514173e932a716b8ee14bd1b2"
+      },
+      {
+        "path": "meshes/FJ6057_BP29386_FMA68193_Medial segmental artery.obj",
+        "sha": "6a0b47219dfe7b1082a1ce3bb8f2ac2bb4850da0"
+      },
+      {
+        "path": "meshes/FJ6058_BP29386_FMA68193_Medial segmental artery.obj",
+        "sha": "53ce0ba9506364dc96212c03e7de8d3fa7b31262"
+      },
+      {
+        "path": "meshes/FJ6059_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "3cad1d01feb5084100a4a268e57228e6e7d375b6"
+      },
+      {
+        "path": "meshes/FJ6060_BP29386_FMA68193_Medial segmental artery.obj",
+        "sha": "c210a49186ec4cbd845e1cb48a26609a115d6d33"
+      },
+      {
+        "path": "meshes/FJ6061_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "5048a5048f38e72610691c70d24a8739d967f806"
+      },
+      {
+        "path": "meshes/FJ6062_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "52750c086728b943539335269173d07c1d7f2101"
+      },
+      {
+        "path": "meshes/FJ6063_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "96538e3a775d2c673a0133d7a856c235fd4765a4"
+      },
+      {
+        "path": "meshes/FJ6064_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "921aa85b1b6efc255b5eabf820a9f0adffb92d00"
+      },
+      {
+        "path": "meshes/FJ6065_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "e857aa3b92454f2e873ebb92c4db264b66983f88"
+      },
+      {
+        "path": "meshes/FJ6066_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "5042894a7c78a5a318fc0b7fecfea4fc98a9b9c6"
+      },
+      {
+        "path": "meshes/FJ6067_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "77e4296517787e6aabf3dc675ed11b2c312167a0"
+      },
+      {
+        "path": "meshes/FJ6068_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "9ba32f0c4c3c7dc84138577da384fd0f575cad35"
+      },
+      {
+        "path": "meshes/FJ6069_BP29189_FMA8627_Right superior segmental artery.obj",
+        "sha": "5dc4d41d9ae530c706729470948e89e763ebb9b4"
+      },
+      {
+        "path": "meshes/FJ6070_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "6d495e96bd4ca91dd3bfa3e9d35836c85e560d95"
+      },
+      {
+        "path": "meshes/FJ6071_BP29149_FMA8630_Right anterior basal segmental artery.obj",
+        "sha": "613262cd231660c3cccfcafb8427ed749abfa8ac"
+      },
+      {
+        "path": "meshes/FJ6072_BP29149_FMA8630_Right anterior basal segmental artery.obj",
+        "sha": "df0a94796c89f3a167ad0c67ea11aa812bb9084e"
+      },
+      {
+        "path": "meshes/FJ6073_BP29149_FMA8630_Right anterior basal segmental artery.obj",
+        "sha": "db0cc0bec1c82350f5e7f25308d1715b51a42d26"
+      },
+      {
+        "path": "meshes/FJ6074_BP29220_FMA8631_Right lateral basal segmental artery.obj",
+        "sha": "cdae6aec050ca23dc092ab3f8cbe06698df387e0"
+      },
+      {
+        "path": "meshes/FJ6075_BP29220_FMA8631_Right lateral basal segmental artery.obj",
+        "sha": "bcbec81953a942f7de943e3a7611dad5957a13af"
+      },
+      {
+        "path": "meshes/FJ6076_BP29220_FMA8631_Right lateral basal segmental artery.obj",
+        "sha": "c3a6130a93a45b7382fbedab8ae2364e733d21e8"
+      },
+      {
+        "path": "meshes/FJ6077_BP29220_FMA8631_Right lateral basal segmental artery.obj",
+        "sha": "d1b7f6e84801a6f04ce3015e6efd6d0799aeeb87"
+      },
+      {
+        "path": "meshes/FJ6079_BP29263_FMA8632_Right posterior basal segmental artery.obj",
+        "sha": "b8c2ddf157b249679bb767e70937602ffd70a4b1"
+      },
+      {
+        "path": "meshes/FJ6080_BP29263_FMA8632_Right posterior basal segmental artery.obj",
+        "sha": "5e1b2d1d7ead03427abc2d825cd8807361c79b4e"
+      },
+      {
+        "path": "meshes/FJ6081_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "8e1e2efab869cf8f02bfabc782b14f8b0285b4e7"
+      },
+      {
+        "path": "meshes/FJ6082_BP29263_FMA8632_Right posterior basal segmental artery.obj",
+        "sha": "cab79f504deb57efd96124329ac7d9e1842e4125"
+      },
+      {
+        "path": "meshes/FJ6083_BP29263_FMA8632_Right posterior basal segmental artery.obj",
+        "sha": "ccca280e9e96321280a3d329da0d1c10ea20adf9"
+      },
+      {
+        "path": "meshes/FJ6084_BP29263_FMA8632_Right posterior basal segmental artery.obj",
+        "sha": "1d3772472140c76902fc66e47f3b9c4c4e4edb3e"
+      },
+      {
+        "path": "meshes/FJ6085_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "514a2d5d58cfb675dd330b365256e0846941d3f3"
+      },
+      {
+        "path": "meshes/FJ6086_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "8d212d7f808d226884f0f8549478d01143ef79a6"
+      },
+      {
+        "path": "meshes/FJ6087_BP29125_FMA8617_Right apical segmental artery.obj",
+        "sha": "f3d7208fed0ed38f1fd91af83546517da6bed21a"
+      },
+      {
+        "path": "meshes/FJ6088_BP29243_FMA8619_Right posterior segmental artery.obj",
+        "sha": "ce58476d83bfd23d84c85f6d944c029ec4d23f23"
+      },
+      {
+        "path": "meshes/FJ6089_BP23802_FMA50302_Trunk of right superior pulmonary vein.obj",
+        "sha": "b092f06b2a4f1ff8abf5c8eebc06d43ab089aba9"
+      },
+      {
+        "path": "meshes/FJ6090_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "3ec49b19720e45c1f7754b166d7adc1470e10e35"
+      },
+      {
+        "path": "meshes/FJ6091_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "3d188779128bbe0b8488ba8e24f269a330937046"
+      },
+      {
+        "path": "meshes/FJ6092_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "81d1ac8f2ae79c5f5b62026ae068cab27e84f5af"
+      },
+      {
+        "path": "meshes/FJ6093_BP20545_FMA8663_Right posterior segmental vein.obj",
+        "sha": "b292dbedba177ae6ea3964aa4e8ab80377cc0968"
+      },
+      {
+        "path": "meshes/FJ6094_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "ce4a39635ab0394d0e6ae81001c7b9ab74d98bd3"
+      },
+      {
+        "path": "meshes/FJ6095_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "b2983bd2115849be1493c02941406b4a9d9cf872"
+      },
+      {
+        "path": "meshes/FJ6096_BP23233_FMA8662_Right anterior segmental vein.obj",
+        "sha": "d9d58697d256de224a316aad725202c52cc9e538"
+      },
+      {
+        "path": "meshes/FJ6097_BP23233_FMA8662_Right anterior segmental vein.obj",
+        "sha": "0051a75a573513cfc8eb4efd3d9182f59b9b0ca2"
+      },
+      {
+        "path": "meshes/FJ6098_BP23233_FMA8662_Right anterior segmental vein.obj",
+        "sha": "6df6411d9e058d550d68d7fb065846776e9fe470"
+      },
+      {
+        "path": "meshes/FJ6099_BP29295_FMA8665_Medial segmental vein.obj",
+        "sha": "f70ac7123ac89e144f74c044bbf8431786e2398c"
+      },
+      {
+        "path": "meshes/FJ6100_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "d4e5f93f38451c5292fea24140c16a564cec5894"
+      },
+      {
+        "path": "meshes/FJ6101_BP29295_FMA8665_Medial segmental vein.obj",
+        "sha": "1b9301500c36555da753ebda24ad9e8fae3e29de"
+      },
+      {
+        "path": "meshes/FJ6102_BP29295_FMA8665_Medial segmental vein.obj",
+        "sha": "5300f820146ab5a17b7e6b1afba9919da9240199"
+      },
+      {
+        "path": "meshes/FJ6103_BP29279_FMA8664_Lateral segmental vein.obj",
+        "sha": "ea31b2236c4fd0ec76c61b88ee1caa9fb5ef5b28"
+      },
+      {
+        "path": "meshes/FJ6104_BP29279_FMA8664_Lateral segmental vein.obj",
+        "sha": "212845ae11d799ef141cf0af4b2676c10c61c0e8"
+      },
+      {
+        "path": "meshes/FJ6105_BP29279_FMA8664_Lateral segmental vein.obj",
+        "sha": "4caeb7c2c7a9f65ddddba6ac27d5e391ff174573"
+      },
+      {
+        "path": "meshes/FJ6106_BP29295_FMA8665_Medial segmental vein.obj",
+        "sha": "9ee39860578fd73d43cf4848353b36ba4b809909"
+      },
+      {
+        "path": "meshes/FJ6107_BP29295_FMA8665_Medial segmental vein.obj",
+        "sha": "844dc4ac6371f1c7ed7cca6b99437274fe6261e0"
+      },
+      {
+        "path": "meshes/FJ6108_BP29295_FMA8665_Medial segmental vein.obj",
+        "sha": "9f9b97cb932de41f6e285c338b5421474a51a519"
+      },
+      {
+        "path": "meshes/FJ6111_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "18e3c6c880ef30e3da4f46bc8398fdee64a0b26a"
+      },
+      {
+        "path": "meshes/FJ6112_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "71011a1847e9ffc4706d15d03f701ee5899cc856"
+      },
+      {
+        "path": "meshes/FJ6113_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "d41ecb847901fb68e57787c41cad3bf4bf200d29"
+      },
+      {
+        "path": "meshes/FJ6114_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "a4706c21df98cb62487585096d850b62a7c20f14"
+      },
+      {
+        "path": "meshes/FJ6115_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "2dabf45beb0ea58f07d8e797ab39368e672c775f"
+      },
+      {
+        "path": "meshes/FJ6116_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "b1177a053bc735463e24a0ea7e7e3f3c6912816c"
+      },
+      {
+        "path": "meshes/FJ6117_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "b220a5de251a5ff61f3605846a2d3d6d7940047d"
+      },
+      {
+        "path": "meshes/FJ6118_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "a50a3c86512d117b35651e8ce8013cfe81fba0f2"
+      },
+      {
+        "path": "meshes/FJ6120_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "6ac578578e04847f7908a6660c7c6b549abd9247"
+      },
+      {
+        "path": "meshes/FJ6121_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "dc22d8ce7bbf2ae2c69e2f2e1a8ad3749ffc543b"
+      },
+      {
+        "path": "meshes/FJ6122_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "0c998a6c9a32e63f95ed8ede24caf1f797383626"
+      },
+      {
+        "path": "meshes/FJ6123_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "ad7f0082ad9d92f06b2b06617a7a741c730db544"
+      },
+      {
+        "path": "meshes/FJ6124_BP22533_FMA8670_Right superior segmental vein.obj",
+        "sha": "1572ec7975fbff61b367e6f091a4b39ddf778f82"
+      },
+      {
+        "path": "meshes/FJ6125_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "3e75a5e38094f82b3547f847cadbbc7e653ccf21"
+      },
+      {
+        "path": "meshes/FJ6126_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "1c8b425e13bb9d777fc4375efa6b78cd362a9770"
+      },
+      {
+        "path": "meshes/FJ6127_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "0b1c481e146f9369c505ef7c7b9a18129fac3a70"
+      },
+      {
+        "path": "meshes/FJ6128_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "9925d666a588922de22431ba5c1220defa2ebb74"
+      },
+      {
+        "path": "meshes/FJ6129_BP23998_FMA8673_Right anterior basal segmental vein.obj",
+        "sha": "79e16dd8e6d2647d96ea61a1d072bf5a3e93de5e"
+      },
+      {
+        "path": "meshes/FJ6130_BP23998_FMA8673_Right anterior basal segmental vein.obj",
+        "sha": "5e3ce170720ab89aac5af33cfca4bf34cef441c8"
+      },
+      {
+        "path": "meshes/FJ6131_BP23998_FMA8673_Right anterior basal segmental vein.obj",
+        "sha": "fed6d14aac2ca9bcfaee4c9bfa3870df2f83d3d6"
+      },
+      {
+        "path": "meshes/FJ6132_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "6338d76afd0985f5f22c147680eba869dcd346f7"
+      },
+      {
+        "path": "meshes/FJ6133_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "0a817cf03bd8c9e20e4ef17c02beba2ac63556ef"
+      },
+      {
+        "path": "meshes/FJ6134_BP22650_FMA9428_Right posterior basal segmental vein.obj",
+        "sha": "ac27b2c3285c7ef321a8e3fce50d34f8ea307adb"
+      },
+      {
+        "path": "meshes/FJ6135_BP22388_FMA9425_Right lateral basal segmental vein.obj",
+        "sha": "5bc8ba5bda59c3b4c652c4ecc2c624ede5fbe719"
+      },
+      {
+        "path": "meshes/FJ6136_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "1ecaa474d628ddb3654fcfae5d3e0fd528fa63ca"
+      },
+      {
+        "path": "meshes/FJ6137_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "f395782af2fead49ef750e87affd2ed0853d3a00"
+      },
+      {
+        "path": "meshes/FJ6138_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "7ac6028f750b561b633e6823b13b4f4ecd84c7bd"
+      },
+      {
+        "path": "meshes/FJ6139_BP29169_FMA8661_Right apical segmental vein.obj",
+        "sha": "89eb705fb807c5b7c4dd2ee2d155bd06b63aaef8"
+      },
+      {
+        "path": "meshes/FJ6140_BP23698_FMA8613_Trunk of right pulmonary artery.obj",
+        "sha": "c786ba33bc4f5f76e808981b41647a2ad20a921d"
       }
     ]
   }

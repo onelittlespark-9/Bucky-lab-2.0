@@ -5,6 +5,7 @@ Outputs an experimental review candidate, never silently alters live anatomy.
 """
 import hashlib,json,re,urllib.request,urllib.parse,time
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import trimesh
 ROOT=Path("build/radregistry-source-review")
@@ -40,8 +41,9 @@ for item in CONFIG["skin"]["files"]:
     records.append(dict(source="MakeHuman",path=item["path"],sha256=sha(b),bytes=len(b),licence=CONFIG["skin"]["licence"],status="acquired, not fitted"))
 src=CONFIG["organs"]
 meshes={}
-for item in src["files"]:
-    b=verified(src,item,True)
+with ThreadPoolExecutor(max_workers=10) as pool:
+    acquired=list(pool.map(lambda item:verified(src,item,True),src["files"]))
+for item,b in zip(src["files"],acquired):
     dst=ROOT/"bodyparts3d"/Path(item["path"]).name;dst.parent.mkdir(exist_ok=True);dst.write_bytes(b)
     mesh=trimesh.load(dst,force="mesh",process=False)
     if len(mesh.faces)<4 or not np.isfinite(mesh.vertices).all():raise ValueError("Invalid anatomical mesh "+str(dst))

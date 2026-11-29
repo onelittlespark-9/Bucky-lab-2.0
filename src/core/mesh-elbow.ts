@@ -64,7 +64,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  // organ envelopes use the entry/exit chord, independent of triangle orientation.
  const chords=Array.from({length:layerCount},(_,i)=>posed.chordLayers?.[i]?{entry:new Float32Array(n).fill(Infinity),exit:new Float32Array(n).fill(-Infinity)}:null);
  const chestNames=posed.chestLayerNames,regionalLayer=posed.regionalEnvelopeLayer,spectrum=chestNames||regionalLayer!==undefined?chestSpectrum(settings.kVp):null;
- const skinLayer=chestNames?.indexOf('skin')??-1,vesselLayers=chestNames?.flatMap((name,i)=>/^(pulmonary_vessels|synthetic_pulmonary_vessels)$/.test(name)?[i]:[])??[],airwayLayers=chestNames?.flatMap((name,i)=>/^(trachea|bronchi)$/.test(name)?[i]:[])??[];
+ const skinLayer=chestNames?.indexOf('skin')??-1,vesselLayers=chestNames?.flatMap((name,i)=>/^(pulmonary_vessels|pulmonary_segmental_arteries|pulmonary_segmental_veins|synthetic_pulmonary_vessels)$/.test(name)?[i]:[])??[],airwayLayers=chestNames?.flatMap((name,i)=>/^(trachea|bronchi)$/.test(name)?[i]:[])??[];
  const heartChord=posed.heartChordLayer===undefined?null:chords[posed.heartChordLayer];
  const heartWeight=posed.heartChordLayer===undefined?0:posed.materialWeights?.[posed.heartChordLayer]??0;
  const lungChordLayers=posed.lungChordLayers??[];
