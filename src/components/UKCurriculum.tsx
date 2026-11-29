@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {RegionalStudyWorkbook} from './RegionalStudyWorkbook';
 import {UK_CURRICULUM,SOURCES,PLATECAANN,GLOSSARY,type TopicKey} from '../core/uk-curriculum';
 import {EXPOSURE_REFERENCE_LIBRARY} from '../core/exposure-reference-library';
 export function UKCurriculum({topic}:{topic:TopicKey}){
@@ -13,6 +14,7 @@ export function UKCurriculum({topic}:{topic:TopicKey}){
   </div>}
   {tab==='cases'&&<div className="curriculum-cases">{unit.cases.map((c,i)=><div className="curriculum-case" key={i}><h3>Case {i+1}</h3><p>{c.scenario}</p><p><strong>Task:</strong> {c.task}</p><label>Your reasoning<textarea value={answers[i]??''} onChange={e=>setAnswers(a=>({...a,[i]:e.target.value}))} placeholder="Describe your findings, rationale, uncertainty and next action." rows={4}/></label><button aria-expanded={!!revealed[i]} onClick={()=>setRevealed(a=>({...a,[i]:!a[i]}))}>{revealed[i]?'Hide model reasoning':'Reveal model reasoning'}</button>{revealed[i]&&<div className="curriculum-answer"><p>{c.answer}</p><h4>Self-assessment criteria</h4><ul>{c.rubric.map(r=><li key={r}>{r}</li>)}</ul><small>Compare your rationale with the model answer. This is formative self-assessment, not automated clinical grading.</small></div>}</div>)}</div>}
   {tab==='enquiry'&&<div className="curriculum-enquiry"><h3>Level 7 critical enquiry</h3><p>{unit.enquiry}</p><p>Structure your response around the clinical question, evidence quality and applicability, alternative explanations, ethical implications, uncertainty and a defensible conclusion. Identify limitations of your sources and propose an evaluation method.</p><p>Use a documented search strategy, appraise relevant peer-reviewed literature and compare with local policy; distinguish primary research from guidance and teaching material.</p></div>}
+  {['anatomy','pathology','positioning','reference','exposure','reporting'].includes(topic)&&<RegionalStudyWorkbook/>}
   <details className="curriculum-sources"><summary>UK standards and further reading</summary><ul>{[...new Set([...unit.sources,'qaa' as const])].map(k=><li key={k}><a href={SOURCES[k].url} target="_blank" rel="noreferrer">{SOURCES[k].title}</a></li>)}</ul><small>Reference points reviewed 29 November 2026. Check current legislation, employer procedures and professional guidance before clinical use.</small></details>
  </div>
 }

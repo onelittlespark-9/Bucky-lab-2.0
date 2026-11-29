@@ -43,6 +43,14 @@ try{
    await curriculum.getByRole('button',{name:'Critical enquiry',exact:true}).click();
    assert.ok(await curriculum.getByRole('heading',{name:'Level 7 critical enquiry'}).isVisible());
    await curriculum.getByRole('button',{name:'Study notes',exact:true}).click();
+   if(['Radiographic anatomy','Pathology search strategy','Positioning and projection','Examination reference','Exposure factors','Image critique & reporting'].includes(title)){
+    const workbook=curriculum.locator('.regional-workbook');assert.equal(await workbook.count(),1);
+    await workbook.locator('summary').click();
+    assert.equal(await workbook.getByLabel('Workbook projection').locator('option').count(),38);
+    await workbook.getByLabel('Workbook projection').selectOption('knee-ap');
+    assert.match(await workbook.innerText(),/tibial plateaux/i);
+    await workbook.locator('summary').click();
+   }
    if(title==='Image critique & reporting'){
     assert.equal(await curriculum.getByRole('checkbox').count(),10);
     await curriculum.getByRole('checkbox').first().check();
