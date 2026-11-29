@@ -5,7 +5,9 @@ import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
- const requests=[],errors=[];
+ const requests=[],errors=[],assetResponses=[];
+ page.on('response',r=>{if(r.url().includes('/anatomy/registered-chest/'))assetResponses.push({url:r.url(),status:r.status(),type:r.headers()['content-type'],encoding:r.headers()['content-encoding']})});
+ page.on('requestfailed',r=>{if(r.url().includes('/anatomy/registered-chest/'))assetResponses.push({url:r.url(),error:r.failure()?.errorText})});
  page.on('request',r=>requests.push(new URL(r.url()).pathname));
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
@@ -38,12 +40,20 @@ try{
  if(process.env.REGISTERED_CHEST_REVIEW==='1'){
   const atlas=await canvas.evaluate(c=>c.toDataURL());
   await page.getByRole('button',{name:'Try registered scan anatomy',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('[data-testid="chest-anatomy-source"]')?.textContent?.includes('Registered scan-derived'),null,{timeout:120000});
+  try{
+   await page.waitForFunction(()=>['ready','error'].includes(document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')??''),null,{timeout:90000});
+   assert.equal(await page.getByTestId('chest-source-panel').getAttribute('data-load-state'),'ready',await page.getByTestId('chest-source-error').textContent({timeout:1000}).catch(()=> 'Registered anatomy not ready'));
+   assert.match(await page.getByTestId('chest-anatomy-source').innerText(),/Registered scan-derived/);
+  }catch(e){
+   console.error('Registered chest source diagnostic',JSON.stringify({assetResponses,errors,source:await page.getByTestId('chest-source-panel').innerText().catch(()=> 'missing')}));
+   await page.screenshot({path:'/tmp/registered-chest-load-failure.png',fullPage:true}).catch(()=>{});
+   throw e;
+  }
   await page.waitForFunction(()=>{const b=document.querySelector('[data-testid="sim-expose"]');return b instanceof HTMLButtonElement&&!b.disabled},null,{timeout:90000});
   await expose.click();
   await canvas.waitFor({timeout:60000});
   await page.waitForFunction(previous=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');return c instanceof HTMLCanvasElement&&c.toDataURL()!==previous&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>60)},atlas,{timeout:60000});
-  assert.ok(requests.includes('/anatomy/registered-chest/chest.mesh.gz'),'Missing hosted registered mesh');
+  assert.ok(requests.includes('/anatomy/registered-chest/chest.meshpack.bin'),'Missing hosted registered mesh');
   assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Review loaded independent CT volume');
   console.log('Hosted registered scan geometry loaded and exposed');
  }

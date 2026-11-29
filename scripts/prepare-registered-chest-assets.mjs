@@ -7,5 +7,5 @@ const validation=JSON.parse(await readFile(src+'/validation.json','utf8'));
 if(bytes.length>40*1024*1024||createHash('sha256').update(bytes).digest('hex')!==meta.binarySha256||meta.sourceKind!=='registered-ct-candidate'||meta.licence!=='CC BY 4.0')throw Error('Invalid registered chest candidate');
 if(!['PA erect','AP','Lateral erect'].every(p=>validation.some(v=>v.projection===p&&v.collimation==='passed'&&v.translation==='passed'&&v.visibleRoomPixels>100)))throw Error('Registered chest geometry checks missing');
 const gz=gzipSync(bytes,{level:9});if(gz.length>25*1024*1024)throw Error('Compressed candidate exceeds hosting limit');
-await mkdir(dst,{recursive:true});await writeFile(dst+'/chest.mesh.gz',gz);await writeFile(dst+'/chest.json',JSON.stringify(meta));await writeFile(dst+'/validation.json',JSON.stringify(validation));
+await mkdir(dst,{recursive:true});await writeFile(dst+'/chest.meshpack.bin',gz);await writeFile(dst+'/chest.json',JSON.stringify({...meta,transportEncoding:'gzip',transportBytes:gz.length,transportSha256:createHash('sha256').update(gz).digest('hex')}));await writeFile(dst+'/validation.json',JSON.stringify(validation));
 console.log('Published experimental registered mesh candidate:',gz.length,'compressed bytes; clinical review pending');
