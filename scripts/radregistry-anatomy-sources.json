@@ -21,6 +21,10 @@
       {
         "path": "LICENSE.md",
         "sha": "5d1a49d31ebdaa46b06c52eae2c005c678a63ffa"
+      },
+      {
+        "path": "makehuman/data/rigs/default_weights.mhw",
+        "sha": "66185806afacf87749be8e5cf6dbf66496b2a6b0"
       }
     ]
   },

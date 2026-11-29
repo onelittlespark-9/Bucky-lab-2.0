@@ -52,7 +52,10 @@ for item in src["files"]:
 # Use homologous bony landmarks, not independent organ-by-organ scaling.
 # Fit an orientation/scale/translation between the original BP3D world and
 # the DVC skeletal world; held-out rib pairs test registration error.
-index=json.loads(raw(CONFIG["skeleton"],"index.json"))["nodes"]
+index_bytes=raw(CONFIG["skeleton"],"index.json")
+if gitsha(index_bytes)!="0dd567ae92268daa59fb232b07467de93e9011d4":raise ValueError("DVC index integrity failure")
+(ROOT/"dvc-index.json").write_bytes(index_bytes)
+index=json.loads(index_bytes)["nodes"]
 pairs=[]
 for filename,(name,mesh) in meshes.items():
     m=re.fullmatch(r"(Left|Right) (fifth|sixth|seventh|eighth|ninth|tenth) rib",name)

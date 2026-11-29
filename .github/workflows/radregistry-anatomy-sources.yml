@@ -5,6 +5,7 @@ on:
       - 'scripts/radregistry-anatomy-sources.json'
       - 'scripts/acquire-radregistry-anatomy.py'
       - 'scripts/prepare-bp3d-chest-tissues.py'
+      - 'scripts/fit-makehuman-review.py'
       - 'scripts/pack-radregistry-chest-review.ts'
       - 'scripts/validate-radregistry-chest.ts'
       - '.github/workflows/radregistry-anatomy-sources.yml'
@@ -23,6 +24,7 @@ jobs:
       - run: python -m pip install numpy trimesh
       - run: python scripts/acquire-radregistry-anatomy.py
       - run: python scripts/prepare-bp3d-chest-tissues.py
+      - run: python scripts/fit-makehuman-review.py
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
