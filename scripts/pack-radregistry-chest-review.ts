@@ -16,7 +16,7 @@ if(bones.length<35)throw Error('Incomplete thoracic skeleton');
 const centre=[0,1290,0],blocks:Buffer[]=[],names=[...bones,...tissue.map(t=>t.name)];
 function append(layer:number,xyz:Float32Array){if(xyz.length%9||!xyz.length)throw Error('Invalid geometry '+names[layer]);const b=Buffer.alloc(xyz.length/9*40);for(let i=0;i<xyz.length/9;i++){b.writeUInt32LE(layer,i*40);for(let j=0;j<9;j++)b.writeFloatLE(xyz[i*9+j]-centre[j%3],i*40+4+j*4);}blocks.push(b);}
 for(let l=0;l<bones.length;l++){
- const node=gltf.scene.getObjectByName(bones[l]);if(!node)throw Error('Missing source bone '+bones[l]);const pts:number[]=[];
+ const id=gltf.parser.json.nodes.findIndex((n:{name?:string})=>n.name===bones[l]);if(id<0)throw Error('Missing source bone '+bones[l]);const node=await gltf.parser.getDependency('node',id) as THREE.Object3D;const pts:number[]=[];
  node.traverse(o=>{if(!(o instanceof THREE.Mesh))return;const g=o.geometry,p=g.getAttribute('position'),ix=g.getIndex();for(let i=0;i<(ix?ix.count:p.count);i++){const q=new THREE.Vector3().fromBufferAttribute(p,ix?ix.getX(i):i).applyMatrix4(o.matrixWorld);pts.push(q.x*1000,q.y*1000,q.z*1000);}});
  append(l,new Float32Array(pts));
 }
