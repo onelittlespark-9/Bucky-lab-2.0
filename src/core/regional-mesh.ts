@@ -73,3 +73,21 @@ export async function loadRegisteredChestCandidate(binary:File,metadata:File):Pr
  if(meta.bones.length!==mesh.boneCount||names.length!==mesh.structures||new Set(names).size!==names.length||meta.materials?.length!==mesh.structures||!['skin','lung_l','lung_r','heart'].every(n=>names.includes(n))||meta.materials[names.indexOf('skin')]!=='envelope'||!['lung_l','lung_r'].every(n=>meta.materials![names.indexOf(n)]==='lung'))throw Error('Incomplete candidate structure registration');
  return {...mesh,registration:meta};
 }
+
+/** Fetch an opaque mesh asset, not a .gz HTTP representation or a CT volume. */
+export async function loadHostedChestCandidate():Promise<RegionalMesh>{
+ const root='/anatomy/registered-chest/';
+ const [mesh,metadata]=await Promise.all([fetch(root+'chest.meshpack.bin',{cache:'no-cache',signal:AbortSignal.timeout(45000)}),fetch(root+'chest.json',{cache:'no-cache',signal:AbortSignal.timeout(45000)})]);
+ if(!mesh.ok||!metadata.ok)throw Error('Review assets HTTP '+mesh.status+' / '+metadata.status);
+ if(mesh.headers.get('content-type')?.includes('text/html')||metadata.headers.get('content-type')?.includes('text/html'))throw Error('Review asset returned an HTML page instead of geometry');
+ const text=await metadata.text();if(text.length>1024*1024)throw Error('Review metadata too large');
+ const meta=JSON.parse(text) as {transportEncoding?:string;transportBytes?:number;transportSha256?:string};
+ const packed=await mesh.arrayBuffer(),magic=new Uint8Array(packed,0,Math.min(4,packed.byteLength));
+ if(packed.byteLength>25*1024*1024||meta.transportEncoding!=='gzip'||packed.byteLength!==meta.transportBytes||magic[0]!==31||magic[1]!==139)throw Error('Review transport size or gzip signature mismatch');
+ if(!globalThis.crypto?.subtle)throw Error('Secure browser context required to verify anatomy');
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',packed)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(digest!==meta.transportSha256)throw Error('Compressed review geometry hash mismatch');
+ const reader=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),chunks:Uint8Array<ArrayBuffer>[]=[];let length=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>40*1024*1024)throw Error('Decompressed chest exceeds review limit');chunks.push(new Uint8Array(value));}}finally{await reader.cancel().catch(()=>{});}
+ return loadRegisteredChestCandidate(new File(chunks,'chest.bin'),new File([text],'chest.json'));
+}

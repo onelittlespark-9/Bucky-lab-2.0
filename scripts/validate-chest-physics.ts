@@ -5,6 +5,10 @@ const path={envelope:220,lung:150,bone:0,vessel:0,airway:0},s=chestSpectrum(120)
 const lung=chestRay(path,s),soft=chestRay({...path,lung:0},s);
 assert.ok(lung>0&&soft>lung);
 assert.ok(chestRay({...path,vessel:5},s)>lung);
+assert.ok(chestRay({...path,lungIntermediate:10},s)>lung);
+assert.ok(chestRay({...path,lungDense:10},s)>chestRay({...path,lungIntermediate:10},s));
+assert.equal(chestRay({...path,lung:0,lungDense:100},s),soft);
+assert.ok(chestRay({...path,lungDense:10000,lungIntermediate:10000},s)<=soft);
 assert.ok(chestRay({...path,bone:12},s)>lung);
 assert.ok(chestRay({...path,airway:10},s)<lung);
 assert.ok(chestRay(path,chestSpectrum(70))>lung);
