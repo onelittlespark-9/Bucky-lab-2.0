@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {changeField,fieldCentre,manualStart,critiqueExposure,intersection} from '../src/core/manual-exposure';
+import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
+const p=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='chest-pa-erect')!;
+const w=350,h=430,t={x:50,y:50,width:250,height:330},full={x:0,y:0,width:w,height:h},data={fieldMask:new Uint8Array(w*h).fill(1),lineIntegral:new Float32Array(w*h).fill(1)};
+const s={view:'AP' as const,flexion:0,rotation:0,patientX:0,patientY:0,kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,field:full};
+assert.equal(critiqueExposure(p,s,t,w,h,data).coverage,100);
+assert.equal(critiqueExposure(p,s,t,w,h,data).fluenceRatio,1);
+const narrow=changeField(full,w,h,'width',80);
+assert.deepEqual(fieldCentre(narrow),fieldCentre(full));
+assert.ok(intersection(narrow,t)<intersection(full,t));
+const moved=changeField(narrow,w,h,'cx',w);
+assert.ok(critiqueExposure(p,{...s,field:moved},t,w,h,data).outside>0);
+assert.ok(critiqueExposure(p,{...s,field:moved},t,w,h,data).coverage<50);
+assert.equal(critiqueExposure(p,{...s,mAs:s.mAs*2},t,w,h,data).fluenceRatio,2);
+assert.equal(critiqueExposure(p,{...s,sidCm:s.sidCm/2},t,w,h,data).fluenceRatio,4);
+assert.equal(manualStart(w,h).field.width,w/2);
+console.log('Manual field centre, independent width, coverage, off-receptor field and relative fluence validated.');
