@@ -48,6 +48,15 @@ jobs:
           /tmp/bucky-chest-venv/bin/python scripts/acquire-registered-chest.py --out build/registered-scan-chest
           node --import tsx scripts/validate-registered-scan-chest.ts
           node scripts/prepare-registered-chest-assets.mjs
+      - name: Assemble RadRegistry-credited chest review anatomy
+        run: |
+          /tmp/bucky-chest-venv/bin/pip install trimesh
+          /tmp/bucky-chest-venv/bin/python scripts/acquire-radregistry-anatomy.py
+          /tmp/bucky-chest-venv/bin/python scripts/prepare-bp3d-chest-tissues.py
+          node scripts/import-anatomy-models.mjs
+          node --import tsx scripts/pack-radregistry-chest-review.ts
+          node --import tsx scripts/validate-radregistry-chest.ts
+          node scripts/prepare-registered-chest-assets.mjs radregistry
 
       - name: Typecheck
         run: npm run typecheck
@@ -74,7 +83,7 @@ jobs:
             sleep 1
           done
           npm run validate:reference
-          REGISTERED_CHEST_REVIEW=1 node scripts/validate-xray-browser.mjs
+          REGISTERED_CHEST_REVIEW=1 RADREGISTRY_CHEST_REVIEW=1 node scripts/validate-xray-browser.mjs
 
       - name: Verify Cloudflare credentials
         shell: bash
