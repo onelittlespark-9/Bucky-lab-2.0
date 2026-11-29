@@ -35,6 +35,18 @@ try{
  });
  assert.equal(stats.width,350);assert.equal(stats.height,430);
  assert.ok(stats.levels>=20&&stats.dynamicRange>25,'Receptor image lacks grayscale information');
+ if(process.env.REGISTERED_CHEST_REVIEW==='1'){
+  const atlas=await canvas.evaluate(c=>c.toDataURL());
+  await page.getByRole('button',{name:'Try registered scan anatomy',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="chest-anatomy-source"]')?.textContent?.includes('Registered scan-derived'),null,{timeout:120000});
+  await page.waitForFunction(()=>{const b=document.querySelector('[data-testid="sim-expose"]');return b instanceof HTMLButtonElement&&!b.disabled},null,{timeout:90000});
+  await expose.click();
+  await canvas.waitFor({timeout:60000});
+  await page.waitForFunction(previous=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');return c instanceof HTMLCanvasElement&&c.toDataURL()!==previous&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>60)},atlas,{timeout:60000});
+  assert.ok(requests.includes('/anatomy/registered-chest/chest.mesh.gz'),'Missing hosted registered mesh');
+  assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Review loaded independent CT volume');
+  console.log('Hosted registered scan geometry loaded and exposed');
+ }
  assert.deepEqual(errors,[],'Browser error during acquisition');
  console.log('PA chest registered anatomy, room and receptor image passed',stats);
  await page.close();

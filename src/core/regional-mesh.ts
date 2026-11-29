@@ -73,3 +73,14 @@ export async function loadRegisteredChestCandidate(binary:File,metadata:File):Pr
  if(meta.bones.length!==mesh.boneCount||names.length!==mesh.structures||new Set(names).size!==names.length||meta.materials?.length!==mesh.structures||!['skin','lung_l','lung_r','heart'].every(n=>names.includes(n))||meta.materials[names.indexOf('skin')]!=='envelope'||!['lung_l','lung_r'].every(n=>meta.materials![names.indexOf(n)]==='lung'))throw Error('Incomplete candidate structure registration');
  return {...mesh,registration:meta};
 }
+
+/** Fetch the hosted review mesh, not an independent CT volume. Fail closed. */
+export async function loadHostedChestCandidate():Promise<RegionalMesh>{
+ const root='/anatomy/registered-chest/';
+ const [mesh,metadata]=await Promise.all([fetch(root+'chest.mesh.gz',{cache:'no-cache',signal:AbortSignal.timeout(45000)}),fetch(root+'chest.json',{cache:'no-cache',signal:AbortSignal.timeout(45000)})]);
+ if(!mesh.ok||!metadata.ok||!mesh.body||mesh.headers.get('content-type')?.includes('text/html'))throw Error('Registered chest review assets unavailable');
+ const reader=mesh.body.pipeThrough(new DecompressionStream('gzip')).getReader(),chunks:Uint8Array<ArrayBuffer>[]=[];let length=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>40*1024*1024)throw Error('Decompressed chest exceeds review limit');chunks.push(new Uint8Array(value));}}finally{await reader.cancel().catch(()=>{});}
+ const text=await metadata.text();if(text.length>1024*1024)throw Error('Review metadata too large');
+ return loadRegisteredChestCandidate(new File(chunks,'chest.bin'),new File([text],'chest.json'));
+}
