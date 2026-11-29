@@ -19,13 +19,13 @@ try{
   await page.getByRole('button',{name:'Dashboard',exact:true}).click();
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
-  assert.equal(await hub.locator('.area-card').count(),8);
-  assert.equal(await hub.locator('.learning-card-preview').count(),8);
+  assert.equal(await hub.locator('.area-card').count(),9);
+  assert.equal(await hub.locator('.learning-card-preview').count(),9);
   assert.equal(await hub.locator('.learning-topic-group').count(),3);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('no-matching-topic');
   assert.equal(await hub.locator('.area-card').count(),0);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('');
-  assert.equal(await hub.locator('.area-card').count(),8);
+  assert.equal(await hub.locator('.area-card').count(),9);
   for(const image of await hub.locator('.learning-card-preview').all()){
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
@@ -35,6 +35,33 @@ try{
   for(const title of titles){
    await hub.getByRole('button',{name:title,exact:false}).click();
    assert.equal(await hub.locator('h1').innerText(),title);
+   const curriculum=hub.getByTestId('uk-curriculum');assert.equal(await curriculum.count(),1);
+   await curriculum.getByRole('button',{name:'Clinical cases',exact:true}).click();
+   await curriculum.getByRole('textbox',{name:'Your reasoning'}).first().fill('Clinical reasoning test');
+   await curriculum.getByRole('button',{name:'Reveal model reasoning'}).first().click();
+   assert.ok(await curriculum.locator('.curriculum-answer').first().isVisible());
+   await curriculum.getByRole('button',{name:'Critical enquiry',exact:true}).click();
+   assert.ok(await curriculum.getByRole('heading',{name:'Level 7 critical enquiry'}).isVisible());
+   await curriculum.getByRole('button',{name:'Study notes',exact:true}).click();
+   if(['Radiographic anatomy','Pathology search strategy','Positioning and projection','Examination reference','Exposure factors','Image critique & reporting'].includes(title)){
+    const workbook=curriculum.locator('.regional-workbook');assert.equal(await workbook.count(),1);
+    await workbook.locator('summary').click();
+    assert.equal(await workbook.getByLabel('Workbook projection').locator('option').count(),38);
+    await workbook.getByLabel('Workbook projection').selectOption('knee-ap');
+    assert.match(await workbook.innerText(),/tibial plateaux/i);
+    await workbook.locator('summary').click();
+   }
+   if(title==='Image critique & reporting'){
+    assert.equal(await curriculum.getByRole('checkbox').count(),10);
+    await curriculum.getByRole('checkbox').first().check();
+    assert.match(await curriculum.getByRole('status').innerText(),/1\/10/);
+    await curriculum.getByLabel('PLATECAANN projection').selectOption('elbow-ap');
+    assert.match(await curriculum.getByRole('status').innerText(),/0\/10/);
+   }
+   if(title==='Radiographic terminology'){
+    await curriculum.getByRole('searchbox').fill('radiolucent');
+    assert.equal(await curriculum.locator('.curriculum-glossary dt').count(),1);
+   }
    assert.equal(await hub.locator('canvas, .reference-patient').count(),0);
    if(title==='X-ray physics' || title==='Exposure factors' || title==='Room setup' || title==='Image critique & reporting'){
     assert.equal(await hub.locator('.learning-example--clinical').count(),2);
