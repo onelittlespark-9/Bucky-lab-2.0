@@ -1,42 +1,41 @@
-// Functional X-ray smoke test, NOT validation of the clinical anatomy.
+// Functional smoke test of the current registered mesh-based X-ray engine.
+// Clinical accuracy is a separate review.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  const requests=[],errors=[];
- page.on('request',request=>{
-  const path=new URL(request.url()).pathname;
-  if(path.startsWith('/cases/'))requests.push(path);
- });
- page.on('pageerror',error=>errors.push(error.message));
+ page.on('request',r=>requests.push(new URL(r.url()).pathname));
+ page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
  await page.getByRole('button',{name:'Enter X-ray room'}).click();
  const exams=page.locator('.exam-selection');
  await exams.getByRole('searchbox').fill('chest');
  await exams.locator('.area-card').click();
  await exams.getByRole('button',{name:'Chest PA erect Open positioning workspace'}).click();
- await page.locator('.patient-positioner').waitFor();
- await page.waitForFunction(()=>{
-  const el=document.querySelector('.expose-button');
-  return el instanceof HTMLButtonElement&&!el.disabled;
- },null,{timeout:60000});
- assert.match(await page.locator('.case-pill').innerText(),/regional CT-derived attenuation/i);
- assert.ok(requests.includes('/cases/regional/male/chest/manifest.json'),'Missing chest regional manifest');
- assert.ok(requests.includes('/cases/regional/male/chest/volume.i16.gz'),'Missing chest regional voxels');
- assert.ok(!requests.includes('/cases/totalseg-s1397/volume.i16.gz'),'Full CT volume loaded in X-ray workspace');
- await page.locator('.expose-button').first().click();
- const canvas=page.locator('.radiograph-stage canvas[data-rendered="true"]');
+ const workspace=page.getByTestId('sim-case');
+ assert.equal(await workspace.locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
+ const expose=page.getByTestId('sim-expose');
+ await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="sim-expose"]');return el instanceof HTMLButtonElement&&!el.disabled},null,{timeout:90000});
+ assert.ok(requests.includes('/anatomy/regional/chest.bin'),'Missing chest mesh');
+ assert.ok(requests.includes('/anatomy/regional/chest.json'),'Missing anatomical registration');
+ assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Independent CT volume loaded in mesh workspace');
+ const room=page.getByTestId('regional-xray-room');
+ assert.equal(await room.getAttribute('data-beam'),'horizontal');
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,null,{timeout:45000});
+ await expose.click();
+ const canvas=page.getByTestId('registered-detector').locator('canvas[aria-label="Regional skeletal radiograph"]');
  await canvas.waitFor({timeout:60000});
  const stats=await canvas.evaluate(el=>{
-  const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
-  const levels=[];for(let i=0;i<data.length;i+=4)levels.push(data[i]);
+  const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data,levels=[];
+  for(let i=0;i<data.length;i+=4)levels.push(data[i]);
   levels.sort((a,b)=>a-b);
   return {width:el.width,height:el.height,dynamicRange:levels[Math.floor(levels.length*.9)]-levels[Math.floor(levels.length*.1)],levels:new Set(levels).size};
  });
- assert.ok(stats.width>=100&&stats.height>=100,'No receptor image');
+ assert.equal(stats.width,350);assert.equal(stats.height,430);
  assert.ok(stats.levels>=20&&stats.dynamicRange>25,'Receptor image lacks grayscale information');
- assert.deepEqual(errors,[],'Browser error during X-ray image acquisition');
- console.log('PA chest regional acquisition and canvas rendering passed',stats);
+ assert.deepEqual(errors,[],'Browser error during acquisition');
+ console.log('PA chest registered anatomy, room and receptor image passed',stats);
  await page.close();
 }finally{await browser.close()}

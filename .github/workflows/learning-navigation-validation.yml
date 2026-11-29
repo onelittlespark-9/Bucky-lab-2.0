@@ -1,0 +1,37 @@
+name: Learning and acquisition navigation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/prepare-clinical-radiographs.mjs
+      - run: node scripts/prepare-learning-anatomy.mjs
+      - run: node scripts/prepare-learning-photos.mjs
+      - run: |
+          python3 -m pip install --user Pillow==11.3.0
+          python3 scripts/create-exposure-demonstrations.py
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Validate built learning and exposure workflows
+        run: |
+          npm exec vite -- preview --host 127.0.0.1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID"' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173 > /dev/null; then break; fi
+            sleep 1
+          done
+          npm run validate:reference
+          node scripts/validate-xray-browser.mjs

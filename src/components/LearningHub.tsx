@@ -12,6 +12,8 @@ const AREAS = [
   {id: 'reporting', title: 'Image critique & reporting', summary: 'Practise a systematic image review in the radiography workspace.'},
 ];
 
+const LEARNING_GROUPS=[{title:'Anatomy & image interpretation',ids:['anatomy','pathology','reporting']},{title:'Positioning & practical skills',ids:['positioning','reference','room']},{title:'Image production & physics',ids:['exposure','physics']}];
+
 function LearningExample({item}: {item: LearningVisual}) {
   const [labelled,setLabelled]=useState(true);
   const sourced=item.kind==='clinical'||item.kind==='photograph'||item.kind==='derived';
@@ -48,10 +50,12 @@ function VisualExamples({items}: {items: LearningVisual[]}) {
   </section>;
 }
 
-export function LearningHub({pathology, onXray, onCt, onPractiseProjection}: {
-  pathology: ReactNode; onXray: () => void; onCt: () => void; onPractiseProjection:(id:string)=>void;
+export function LearningHub({pathology, onXray, onPractiseProjection,initialArea}: {
+  initialArea?:string; pathology: ReactNode; onXray: () => void; onPractiseProjection:(id:string)=>void;
 }) {
-  const [area, setArea] = useState<string | null>(null);
+  const [area, setArea] = useState<string | null>(AREAS.some(a=>a.id===initialArea)?initialArea!:null);
+  const [search,setSearch]=useState('');
+  const matches=AREAS.filter(a=>`${a.title} ${a.summary}`.toLowerCase().includes(search.trim().toLowerCase()));
   const [referenceProjection,setReferenceProjection]=useState('chest-pa-erect');
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {title.current?.focus(); window.scrollTo(0, 0);}, [area]);
@@ -61,23 +65,26 @@ export function LearningHub({pathology, onXray, onCt, onPractiseProjection}: {
     {selected && <button className="back-link" onClick={() => setArea(null)}>← All learning areas</button>}
     <p className="eyebrow">LEARNING</p>
     <h1 ref={title} id="learning-title" tabIndex={-1}>{selected?.title ?? 'Choose a learning area'}</h1>
-    <p className="page-intro">{selected?.summary ?? 'Open one topic at a time. Return here whenever you want to change focus.'}</p>
-    {!selected && <div className="area-grid">{AREAS.map(a => <button className="area-card" key={a.id} onClick={() => setArea(a.id)}>
+    <p className="page-intro">{selected?.summary ?? 'Choose a subject, review clinical examples and practise the corresponding examination.'}</p>
+    {!selected && <div className="learning-directory"><label className="learning-search">Search learning topics<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Anatomy, exposure, positioning…"/></label>
+      {LEARNING_GROUPS.map(group=>{const topics=group.ids.map(id=>matches.find(a=>a.id===id)).filter(a=>a!==undefined);return topics.length>0&&<section key={group.title} className="learning-topic-group" aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{topics.map(a=><button className="area-card" key={a.id} onClick={()=>{setSearch('');setArea(a.id)}}>
       <img className="learning-card-preview" src={LEARNING_VISUALS[a.id][0].src} alt="" loading="lazy" decoding="async"/>
-      <strong>{a.title}</strong><span>{a.summary}</span><span className="area-link">Open area →</span>
-    </button>)}</div>}
+      <span className="learning-topic-card-copy"><strong>{a.title}</strong><span>{a.summary}</span><span className="area-link">Open area →</span></span>
+      </button>)}</div></section>})}
+      {!matches.length&&<p role="status">No learning topics match your search.</p>}
+    </div>}
     {area === 'anatomy' && <><ExposureReferenceLibrary mode="atlas" onPractise={onPractiseProjection}/><AdditionalAnatomy/></>}
     {area && area !== 'anatomy' && area !== 'pathology' && area !== 'reference' && <VisualExamples items={LEARNING_VISUALS[area]}/>}
     {module && area !== 'pathology' && <article className="learning-topic learning-detail"><h2>{module.title}</h2>
       <ul>{module.points.map(point => <li key={point}>{point}</li>)}</ul>
     </article>}
     {area === 'anatomy' && <article className="learning-detail"><h2>Anatomy labelling</h2>
-      <p>Open an acquired X-ray or CT image, then activate Learning overlay to review the available labels.</p>
-      <div className="learning-actions"><button onClick={onXray}>Choose an X-ray examination</button><button onClick={onCt}>Open CT lab</button></div>
+      <p>Review the published radiographic anatomy and labels above, then practise the corresponding projection in the radiography workspace.</p>
+      <div className="learning-actions"><button onClick={onXray}>Choose an X-ray examination</button></div>
     </article>}
     {area === 'pathology' && <>{pathology}<details className="pathology-search-reminder"><summary>Systematic search reminder</summary>
       <ul><li>Inspect the complete image before focusing on the suspected abnormality.</li><li>Describe location, morphology and effect on adjacent structures.</li><li>Reveal the findings after forming an initial interpretation.</li></ul>
-    </details><div className="learning-actions"><button onClick={onCt}>Practise CT review</button></div></>}
+    </details></>}
     {area === 'exposure' && <ProjectionExposureGuide onReference={id=>{setReferenceProjection(id);setArea('reference')}} onPractise={onPractiseProjection}/>}
     {area === 'reference' && <ExposureReferenceLibrary key={referenceProjection} initialId={referenceProjection}/>}
     {(area === 'positioning' || area === 'exposure' || area === 'room') && <div className="learning-actions">

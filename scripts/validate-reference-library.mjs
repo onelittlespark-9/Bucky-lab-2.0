@@ -9,11 +9,23 @@ try{
   const errors=[], anatomyRequests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(/\/cases\/|\.glb|\/references\//.test(r.url()))anatomyRequests.push(r.url())});
+  const volumeRequests=[];page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/cases/'))volumeRequests.push(r.url())});
   await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
+  assert.equal(await page.getByRole('button',{name:'CT',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Enter CT',exact:true}).count(),0);
+  assert.equal(await page.getByTestId('accepted-projection-count').innerText(),'0/38');
+  await page.getByRole('button',{name:'Browse anatomy atlas'}).click();
+  await page.getByRole('heading',{name:'Radiographic anatomy',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
   assert.equal(await hub.locator('.area-card').count(),8);
   assert.equal(await hub.locator('.learning-card-preview').count(),8);
+  assert.equal(await hub.locator('.learning-topic-group').count(),3);
+  await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('no-matching-topic');
+  assert.equal(await hub.locator('.area-card').count(),0);
+  await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('');
+  assert.equal(await hub.locator('.area-card').count(),8);
   for(const image of await hub.locator('.learning-card-preview').all()){
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
@@ -211,7 +223,7 @@ try{
   await hub.getByLabel('Exposure anatomical area').selectOption('Chest');
   await hub.getByLabel('Exposure projection').selectOption('chest-pa-erect');
   await hub.getByRole('button',{name:'Open this projection in the X-ray workspace'}).click();
-  assert.equal(await page.locator('.lab-heading h1').innerText(),'Chest · PA erect');
+  assert.equal(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
   await page.getByRole('button',{name:'Learning',exact:true}).click();
   await hub.getByRole('heading',{name:'Choose a learning area'}).waitFor();
   // The Learning view remounts at the home screen, so no back link is rendered.
@@ -221,7 +233,7 @@ try{
   await hub.getByLabel('Anatomical region',{exact:true}).selectOption('Hand');
   await hub.getByLabel('Projection',{exact:true}).selectOption('hand-oblique');
   await hub.getByRole('button',{name:/^Practise Hand/}).click();
-  assert.match(await page.locator('.lab-heading h1').innerText(),/Hand.*oblique/i);
+  assert.match(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),/Hand.*oblique/i);
   await page.getByRole('button',{name:'Learning',exact:true}).click();
   // The anatomy practice link must enter examination selection as well.
   await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
@@ -229,27 +241,32 @@ try{
   const exams=page.locator('.exam-selection');
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.locator('.patient-positioner, canvas').count(),0);
+  assert.equal(await exams.locator('.exam-region-group').count(),4);
   await exams.getByRole('searchbox').fill('no-matching-exam');
   assert.match(await exams.getByRole('status').innerText(),/No examinations match/);
   await exams.getByRole('searchbox').fill('elbow');
   await exams.locator('.area-card').click();
   assert.equal(await exams.locator('.area-card').count(),2);
-  assert.match(await exams.locator('.availability-note').innerText(),/Exposure is unavailable/);
+  assert.match(await exams.locator('.availability-note').filter({hasText:'Articulated left musculoskeletal teaching model'}).innerText(),/Articulated left musculoskeletal teaching model/);
   await exams.getByRole('button',{name:'All examinations'}).click();
   await exams.getByRole('searchbox').fill('chest');
   await exams.locator('.area-card').click();
   // Avoid downloading large assets: navigation and selected projection are the assertion.
   await page.route('**/cases/**',route=>route.abort());
+  await page.route('**/anatomy/regional/**',route=>route.abort());
   await exams.getByRole('button',{name:'Chest PA erect Open positioning workspace'}).click();
-  await page.waitForSelector('.patient-positioner');
-  assert.equal(await page.locator('.lab-heading h1').innerText(),'Chest · PA erect');
+  await page.getByTestId('sim-case').waitFor();
+  assert.equal(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
   await page.getByRole('button',{name:'Change examination'}).click();
   assert.equal(await exams.isVisible(),true);
-  assert.equal(await page.locator('.patient-positioner').count(),0);
-  await page.getByRole('button',{name:'CT',exact:true}).click();
+  assert.equal(await page.getByTestId('sim-case').count(),0);
+  assert.equal(await page.getByRole('button',{name:'CT',exact:true}).count(),0,'Retired CT navigation must not appear');
+  assert.equal(await page.getByRole('button',{name:/Enter CT|Open CT lab|Practise CT review/}).count(),0);
+  await page.getByRole('button',{name:'Learning',exact:true}).click();
   await page.getByRole('button',{name:'Radiography',exact:true}).click();
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.deepEqual(volumeRequests,[],'Active app must not request archived CT or fallback volumes');
   assert.deepEqual(errors,[]);
   console.log(`Learning areas, pathology images/reveal/enlargement/error recovery, projection-specific positioning schematics and exam navigation passed (${viewport.width}px).`);
   await page.close();

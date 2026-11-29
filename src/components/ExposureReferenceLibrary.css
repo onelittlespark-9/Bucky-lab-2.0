@@ -55,3 +55,5 @@
 .reference-anatomy-key button{text-align:left;max-width:100%}
 .reference-real-grid>*{min-width:0}
 @media(max-width:600px){.reference-region-nav{gap:6px}.reference-region-nav button{padding:8px 10px;font-size:.8rem}.reference-exam-banner button{width:100%}.reference-real-figure{padding:10px}.reference-viewer-toolbar{gap:6px}.reference-library-head label{width:100%}}
+
+.reference-region-nav{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}.reference-region-nav button{flex:0 0 auto;white-space:nowrap}.atlas-stepper{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#b4cddd;font-size:12px}.reference-anatomy-pin{pointer-events:auto;cursor:pointer;min-height:26px;padding:0;z-index:1}.reference-anatomy-pin[aria-pressed=true]{background:#ffe17a;color:#103045}.reference-anatomy-pin:focus-visible{outline:2px solid white;outline-offset:2px}

@@ -2,3 +2,17 @@
 /* Keep the release identifier from pushing the mobile header beyond the viewport. */
 main>header [data-testid="release-revision"]{position:absolute;top:100%;right:8px;font-size:9px;line-height:1.2;color:#9eb5c6;background:#0a1521;border-radius:0 0 4px 4px;padding:2px 4px;white-space:nowrap}
 @media(max-width:600px){main>header{flex-wrap:wrap;height:auto;min-height:64px;padding:7px 8px;gap:6px}main>header>strong{font-size:17px;white-space:nowrap}main>header>nav{display:flex;flex:1 1 100%;gap:4px;justify-content:space-between}main>header>nav button{flex:1;min-width:0;font-size:11px;padding:6px 4px}.sim-workspace-grid>div>p{font-size:12px;line-height:1.5}}
+
+/* Persistent acquisition controls for touch and desktop. */
+html:has(.exposure-dock){scroll-padding-top:100px;scroll-padding-bottom:165px}
+.sim-workspace{padding-bottom:calc(165px + env(safe-area-inset-bottom,0px))}
+.exposure-dock{position:fixed;z-index:40;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,620px);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#0b1828f7;box-shadow:0 -6px 26px #0009;border:1px solid #38546b;border-radius:14px 14px 0 0;display:grid;gap:6px;backdrop-filter:blur(12px)}
+.exposure-dock-info{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.exposure-dock-info>div{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;font-size:12px;color:#a9c0d0}
+.exposure-dock-info b{font-size:15px;color:#edf7ff;font-variant-numeric:tabular-nums}
+.exposure-dock .exposure-settings-link{font-size:12px;min-height:36px;padding:6px 9px}
+.exposure-dock-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.exposure-review-state{font-size:12px;color:#b8d9e7}
+.exposure-dock .sim-expose{width:100%;min-height:48px;letter-spacing:.035em}
+.sim-workspace .exposure-result-frame canvas{object-fit:contain;background:#05090e}
+@media(max-width:760px){.sim-workspace{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}.sim-case h1{font-size:20px;margin:5px 0 8px}.sim-case-detail{padding:8px}.exposure-dock{border-left:0;border-right:0;border-radius:12px 12px 0 0}.exposure-dock-info>div{gap:4px 8px}.exposure-dock-info b{font-size:14px}}
