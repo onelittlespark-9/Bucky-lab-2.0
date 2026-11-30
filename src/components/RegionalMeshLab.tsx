@@ -1,6 +1,7 @@
 import {AcquisitionMode,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
 import {manualStart,teachingTarget,type ExposureMode,type Field} from '../core/manual-exposure';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {regionalPresetField} from '../core/projection-material-path';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
@@ -24,7 +25,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const [flexion,setFlexion]=useState(position.region==='Knee'&&/lateral/i.test(position.projection)?25:0),[showMuscles,setShowMuscles]=useState(!torso),[skinOpacity,setSkinOpacity]=useState(torso?.32:.8),[rotation,setRotation]=useState(0),[x,setX]=useState(0),[y,setY]=useState(0),[kvp,setKvp]=useState(position.exposure.kVp),[mas,setMas]=useState(position.exposure.mAs),[angle,setAngle]=useState(position.tubeAngleDeg),[sid,setSid]=useState(position.exposure.sidCm);
  const [grid,setGrid]=useState(!!position.exposure.grid),[seed,setSeed]=useState(1);
  const [brightness,setBrightness]=useState(0),[contrast,setContrast]=useState(1),[detail,setDetail]=useState(1);
- const [field,setField]=useState(region==='Chest'?{x:0,y:0,width:100,height:100}:{x:10,y:10,width:80,height:80});
+ const [field,setField]=useState(()=>regionalPresetField(region));
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;field:typeof field;resize:boolean}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);setCandidateLoading(true);setExposed(false);
   const task=region==='Chest'&&source!=='atlas'?loadHostedChestCandidate(source):loadRegionalMesh(region);
@@ -65,7 +66,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  }
  function switchMode(next:ExposureMode,fresh=false){if(!fresh&&next===mode){if(next==='preset')setUsedAid(true);return;}
   if(fresh)setUsedAid(false);else if(next==='preset')setUsedAid(true);
-  setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);setField(next==='manual'?{x:25,y:25,width:50,height:50}:region==='Chest'?{x:0,y:0,width:100,height:100}:{x:10,y:10,width:80,height:80});}
+  setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);setField(next==='manual'?{x:25,y:25,width:50,height:50}:regionalPresetField(region));}
  function change(fn:()=>void){setExposed(false);fn()}
  const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
  function start(e:React.PointerEvent,resize:boolean){e.stopPropagation();e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,field:{...field},resize};}

@@ -1,5 +1,6 @@
 import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
 import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
+import {pairedMaterialPath} from './projection-material-path';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processChestImage} from './chest-image';
@@ -45,7 +46,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {regionalMaterials?:readonly RegionalMaterial[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -65,6 +66,8 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  // Atlas torso surfaces can have inconsistent winding. For the skin and solid
  // organ envelopes use the entry/exit chord, independent of triangle orientation.
  const chords=Array.from({length:layerCount},(_,i)=>posed.chordLayers?.[i]?{entry:new Float32Array(n).fill(Infinity),exit:new Float32Array(n).fill(-Infinity)}:null);
+ // Concave/disconnected abdominal organs need separate material intervals, not a single outer chord.
+ const intervalHits=Array.from({length:layerCount},(_,i)=>posed.intervalLayers?.[i]?new Map<number,number[]>():null);
  const chestNames=posed.chestLayerNames,regionalLayer=posed.regionalEnvelopeLayer,spectrum=chestNames||regionalLayer!==undefined?chestSpectrum(settings.kVp):null;
  const skinLayer=chestNames?.indexOf('skin')??-1,vesselLayers=chestNames?.flatMap((name,i)=>/^(pulmonary_vessels|pulmonary_segmental_arteries|pulmonary_segmental_veins|synthetic_pulmonary_vessels)$/.test(name)?[i]:[])??[],airwayLayers=chestNames?.flatMap((name,i)=>/^(trachea|bronchi)$/.test(name)?[i]:[])??[];
  const heartChord=posed.heartChordLayer===undefined?null:chords[posed.heartChordLayer];
@@ -91,6 +94,8 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    if(u<0||v<0||u+v>1)continue;
    const z=sid?sid-1/((1-u-v)/(sid-a[2])+u/(sid-b[2])+v/(sid-c[2])):a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=y*w+x;
    layers[bone][i]+=Math.sign(det)*z;
+   const hits=intervalHits[bone],f=settings.field;
+   if(hits&&x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height){const previous=hits.get(i);if(previous)previous.push(z);else hits.set(i,[z]);}
    const chord=chords[bone];if(chord){chord.entry[i]=Math.min(chord.entry[i],z);chord.exit[i]=Math.max(chord.exit[i],z);}
    if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=bone>=boneCount?1:0;}
   }
@@ -130,7 +135,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   if(inside&&spectrum&&regionalLayer!==undefined){
    const envelopeChord=chords[regionalLayer],envelope=posed.materialWeights?.[regionalLayer]===0?0:envelopeChord?Math.max(0,envelopeChord.exit[i]-envelopeChord.entry[i]):Math.abs(layers[regionalLayer][i]);let bone=0,muscle=0,cortex=0;const materialLengths:MaterialLengths={};
-   for(let l=0;l<layerCount;l++){if(l===regionalLayer||posed.materialWeights?.[l]===0)continue;const ch=chords[l],length=ch?Math.max(0,ch.exit[i]-ch.entry[i]):Math.abs(layers[l][i]);const material=posed.regionalMaterials?.[l]??(l<boneCount?'bone':connective.has(l)?'connective':'muscle');materialLengths[material]=(materialLengths[material]??0)+length;if(l<boneCount){bone+=length;cortex+=Math.min(length,3);}else muscle+=length*(connective.has(l)?1.08:1);}
+   for(let l=0;l<layerCount;l++){if(l===regionalLayer||posed.materialWeights?.[l]===0)continue;const ch=chords[l],hits=intervalHits[l],length=hits?pairedMaterialPath(hits.get(i)??[],envelopeChord?.entry[i]??Infinity,envelopeChord?.exit[i]??-Infinity):ch?Math.max(0,ch.exit[i]-ch.entry[i]):Math.abs(layers[l][i]);const material=posed.regionalMaterials?.[l]??(l<boneCount?'bone':connective.has(l)?'connective':'muscle');materialLengths[material]=(materialLengths[material]??0)+length;if(l<boneCount){bone+=length;cortex+=Math.min(length,3);}else muscle+=length*(connective.has(l)?1.08:1);}
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
    lineIntegral[i]=regionalRay(envelope,bone,muscle,cortex,spectrum,obliquity,posed.radiographRegion?REGION_PROFILES[posed.radiographRegion].softFraction:posed.regionalBackgroundSoftFraction,materialLengths);detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   }

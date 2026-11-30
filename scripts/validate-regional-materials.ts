@@ -14,3 +14,13 @@ assert.ok(ray({organ:100})>ray({fat:100}));
 const d=simulateDetector(new Float32Array([0]),new Uint8Array([1]),1,1,{grid:false,seed:1,incidentCounts:500000,quantumNoise:false,fullWellCounts:250000});
 assert.equal(d.measured[0],250000);
 console.log('Regional material budget, gas substitution, organ contrast and detector saturation passed');
+
+import {pairedMaterialPath,regionalPresetField} from '../src/core/projection-material-path';
+assert.equal(pairedMaterialPath([80,20,60,30],0,100),30,'Disconnected loops must not fill intervening tissue');
+assert.equal(pairedMaterialPath([20,20,30,60,80,80],0,100),30,'Shared triangle-edge duplicates');
+assert.equal(pairedMaterialPath([20,30,60,80],25,70),15,'Clip material to patient envelope');
+assert.equal(pairedMaterialPath([20,30,60],0,100),0,'Unpaired intersections must not invent material');
+assert.equal(pairedMaterialPath([20,30],Infinity,-Infinity),0);
+assert.deepEqual(regionalPresetField('Abdomen'),{x:0,y:0,width:100,height:100});
+assert.deepEqual(regionalPresetField('Elbow'),{x:10,y:10,width:80,height:80});
+console.log('Abdominal material interval and preset field checks passed');
