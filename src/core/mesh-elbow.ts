@@ -137,7 +137,14 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  }
  const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))}):null;
  const displayLine=response?.displayLine??lineIntegral;
+ const abdomen=posed.regionalBackgroundSoftFraction===.8;
+ // Window the actual abdominal attenuation distribution; preserve air and collimation.
+ const abdomenTissue=abdomen?Array.from(lineIntegral).filter((v,i)=>fieldMask[i]&&v>.3).sort((a,b)=>a-b):[];
+ const abdomenLow=abdomenTissue[Math.floor(abdomenTissue.length*.08)]??0;
+ const abdomenHigh=abdomenTissue[Math.floor(abdomenTissue.length*.98)]??1;
+ const abdomenRange=Math.max(.65,abdomenHigh-abdomenLow);
  if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
+ if(abdomen)for(let i=0;i<n;i++){const v=displayLine[i];const gray=!fieldMask[i]?8:lineIntegral[i]<.05?12:Math.max(12,Math.min(248,35+205*(v-abdomenLow)/abdomenRange));radiograph.set([gray,gray,gray,255],i*4);}
  return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
