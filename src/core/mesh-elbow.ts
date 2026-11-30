@@ -1,3 +1,4 @@
+import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processChestImage} from './chest-image';
@@ -43,7 +44,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -130,22 +131,15 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    const envelopeChord=chords[regionalLayer],envelope=posed.materialWeights?.[regionalLayer]===0?0:envelopeChord?Math.max(0,envelopeChord.exit[i]-envelopeChord.entry[i]):Math.abs(layers[regionalLayer][i]);let bone=0,muscle=0,cortex=0;
    for(let l=0;l<layerCount;l++){if(l===regionalLayer||posed.materialWeights?.[l]===0)continue;const length=Math.abs(layers[l][i]);if(l<boneCount){bone+=length;cortex+=Math.min(length,3);}else muscle+=length*(connective.has(l)?1.08:1);}
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
-   lineIntegral[i]=regionalRay(envelope,bone,muscle,cortex,spectrum,obliquity,posed.regionalBackgroundSoftFraction);detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
+   lineIntegral[i]=regionalRay(envelope,bone,muscle,cortex,spectrum,obliquity,posed.radiographRegion?REGION_PROFILES[posed.radiographRegion].softFraction:posed.regionalBackgroundSoftFraction);detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   }
   const gray=inside?regionalLayer!==undefined?8+232*lineIntegral[i]/(lineIntegral[i]+2.2):Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
   radiograph.set([gray,gray,gray,255],i*4);
  }
  const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))}):null;
  const displayLine=response?.displayLine??lineIntegral;
- const abdomen=posed.regionalBackgroundSoftFraction===.8;
- // Window the actual abdominal attenuation distribution; preserve air and collimation.
- const abdomenTissue=abdomen?Array.from(lineIntegral).filter((v,i)=>fieldMask[i]&&v>.3).sort((a,b)=>a-b):[];
- const abdomenLow=abdomenTissue[Math.floor(abdomenTissue.length*.08)]??0;
- const abdomenHigh=abdomenTissue[Math.floor(abdomenTissue.length*.98)]??1;
- const abdomenRange=Math.max(.65,abdomenHigh-abdomenLow);
  if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
- if(abdomen)for(let i=0;i<n;i++){const v=displayLine[i];const gray=!fieldMask[i]?8:lineIntegral[i]<.05?12:Math.max(12,Math.min(248,35+205*(v-abdomenLow)/abdomenRange));radiograph.set([gray,gray,gray,255],i*4);}
- return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
+ return {width:w,height:h,surface,radiograph:posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h):posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
 const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();
@@ -164,7 +158,7 @@ export function poseElbowWithEnvelope(model:ElbowModel,settings:ElbowSettings):P
  }
  const posed=poseElbow(full,{...settings,showMuscles:true}),layer=full.triangles[full.triangles.length-1].bone;
  for(let i=0;i<posed.layers.length;i++)if(posed.layers[i]===layer)for(let j=0;j<9;j+=3)posed.colours.set([.85,.66,.53],i*9+j);
- return {...posed,regionalEnvelopeLayer:layer,boneCount:3};
+ return {...posed,radiographRegion:'Elbow',regionalEnvelopeLayer:layer,boneCount:3};
 }
 
 // Skin opacity is display-only; never filter the acquisition buffer.
