@@ -1,0 +1,85 @@
+import type {RegionalMesh} from './regional-mesh';
+import type {ElbowSettings} from './mesh-elbow';
+import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
+import {simulateDetector} from './detector-physics';
+import {processRegionalImage} from './regional-image';
+type V=[number,number,number];
+export type AbdomenDensity={hu:Int16Array;dimensions:V;spacingMm:V;centre:V};
+export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
+export const ABDOMEN_SOURCE='TotalSegmentator v2.0.1 s1397 / PyVista, CC BY 4.0';
+const index=(x:number,y:number,z:number,nx:number,ny:number)=>(z*ny+y)*nx+x;
+export function densityMesh(d:AbdomenDensity):RegionalMesh{
+ const [nx,ny,nz]=d.dimensions,[sx,sy,sz]=d.spacingMm;
+ // Six-millimetre preview surface from the exact source voxels. The exposure
+ // retains all source density samples; the display never supplies fake tissue.
+ const step=2,X=Math.ceil(nx/step),Y=Math.ceil(ny/step),Z=Math.ceil(nz/step),n=X*Y*Z;
+ const skin=new Uint8Array(n),bone=new Uint8Array(n);
+ for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
+  let body=0,dense=0,total=0;
+  for(let dz=0;dz<step;dz++)for(let dy=0;dy<step;dy++)for(let dx=0;dx<step;dx++){
+   const a=x*step+dx,b=y*step+dy,c=z*step+dz;if(a>=nx||b>=ny||c>=nz)continue;
+   const hu=d.hu[index(a,b,c,nx,ny)];total++;if(hu>-350)body++;if(hu>250)dense++;
+  }
+  const i=index(x,y,z,X,Y);skin[i]=Number(body>=total/2);bone[i]=Number(dense>=total/3);
+ }
+ const positions:number[]=[],layers:number[]=[];
+ const faces=[{dir:[-1,0,0],corners:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},{dir:[1,0,0],corners:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{dir:[0,-1,0],corners:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},{dir:[0,1,0],corners:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},{dir:[0,0,-1],corners:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]},{dir:[0,0,1],corners:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]}];
+ for(const [layer,mask] of [bone,skin].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
+  if(!mask[index(x,y,z,X,Y)])continue;
+  for(const face of faces){const a=x+face.dir[0],b=y+face.dir[1],c=z+face.dir[2];if(a>=0&&a<X&&b>=0&&b<Y&&c>=0&&c<Z&&mask[index(a,b,c,X,Y)])continue;
+   for(const j of [0,1,2,0,2,3]){const q=face.corners[j];positions.push(-(Math.min(nx,(x+q[0])*step)-.5-d.centre[0])*sx,(Math.min(nz,(z+q[2])*step)-.5-d.centre[2])*sz,(Math.min(ny,(y+q[1])*step)-.5-d.centre[1])*sy);}
+   layers.push(layer,layer);
+  }
+ }
+ if(!layers.includes(0)||!layers.includes(1))throw Error('Abdominal source has insufficient bone or body geometry');
+ return {positions:Float32Array.from(positions),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-abdomen-density',licence:'CC BY 4.0',displayY:[-350,350]}};
+}
+export async function loadAbdomenDensity():Promise<RegionalMesh>{
+ const root='/anatomy/registered-abdomen/';
+ const [meta,asset]=await Promise.all([fetch(root+'source.json'),fetch(root+'density.bin')]);
+ if(!meta.ok||!asset.ok)throw Error('Registered abdominal density source unavailable');
+ const m=await meta.json() as {dimensions:V;spacingMm:V;centre:V;sha256:string;source:string};
+ if(m.source!==ABDOMEN_SOURCE||!m.dimensions.every(v=>Number.isInteger(v)&&v>0)||!m.spacingMm.every(v=>v>0&&Number.isFinite(v)))throw Error('Invalid abdomen source metadata');
+ const bytes=await asset.arrayBuffer();
+ if(bytes.byteLength!==m.dimensions.reduce((a,b)=>a*b,1)*2)throw Error('Abdominal density size mismatch');
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==m.sha256)throw Error('Abdominal density integrity mismatch');
+ const hu=new Int16Array(bytes.byteLength/2),view=new DataView(bytes);for(let i=0;i<hu.length;i++)hu[i]=view.getInt16(i*2,true);
+ return densityMesh({hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre});
+}
+export function abdomenRayPose(p:AbdomenPose,detX:number,detY:number,sid:number,tan:number){
+ const [sx,sy,sz]=p.density.spacingMm,[cx,cy,cz]=p.density.centre;
+ // Inverse of the exact visible patient transform (rotation about superior axis).
+ const local=(x:number,y:number,z:number):V=>{const X=x-p.x,Z=z-p.z;return [cx-(X*p.cos+Z*p.sin)/sx,cy+(-X*p.sin+Z*p.cos)/sy,cz+(y-p.y)/sz];};
+ return {a:local(detX,detY,0),b:local(0,-sid*tan,sid)};
+}
+export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:number){
+ const d=p.density,[nx,ny,nz]=d.dimensions,n=w*h,mask=new Uint8Array(n),line=new Float32Array(n),signal=new Float32Array(n),sid=Math.max(700,(s.sidCm??110)*10),tan=Math.tan((s.tubeAngleDeg??0)*Math.PI/180);
+ const spectrum=chestSpectrum(s.kVp),tables=spectrum.map(e=>Float32Array.from({length:4096},(_,i)=>{
+  const hu=i-1024;
+  // HU-to-material approximation: water-equivalent soft tissue and an
+  // energy-dependent mineral component. Not a measured diagnostic spectrum.
+  if(hu<=-950)return 0;
+  if(hu<0){const fat=Math.max(0,Math.min(1,-hu/100));return Math.max(0,(hu+1000)/1000)*(e.soft*(1-fat)+e.fat*fat/.95);}
+  const mineral=Math.max(0,hu-100)/1000;
+  return e.soft*(1+Math.min(hu,100)/1000)+mineral*Math.max(0,e.cortex-e.soft);
+ }));
+ const f=s.field,dims=d.dimensions;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(x<f.x||x>=f.x+f.width||y<f.y||y>=f.y+f.height)continue;
+  const i=y*w+x;mask[i]=1;const {a,b}=abdomenRayPose(p,x+.5-w/2,h/2-y-.5,sid,tan),v=b.map((q,k)=>q-a[k]);
+  let lo=0,hi=1;
+  for(let k=0;k<3;k++){if(Math.abs(v[k])<1e-9){if(a[k]<-.5||a[k]>dims[k]-.5){hi=-1;break;}}else{const t0=(-.5-a[k])/v[k],t1=(dims[k]-.5-a[k])/v[k];lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}
+  if(hi>lo){
+   const distance=Math.hypot(sid,x+.5-w/2,h/2-y-.5+sid*tan)*(hi-lo),steps=Math.max(1,Math.ceil(distance/2)),dt=(hi-lo)/steps,mm=distance/steps;
+   let t0=0,t1=0,t2=0;
+   for(let j=0;j<steps;j++){const t=lo+(j+.5)*dt,ix=Math.round(a[0]+v[0]*t),iy=Math.round(a[1]+v[1]*t),iz=Math.round(a[2]+v[2]*t);if(ix<0||ix>=nx||iy<0||iy>=ny||iz<0||iz>=nz)continue;const hu=Math.max(0,Math.min(4095,d.hu[index(ix,iy,iz,nx,ny)]+1024));t0+=tables[0][hu];t1+=tables[1][hu];t2+=tables[2][hu];}
+   const transmission=spectrum[0].weight*Math.exp(-t0*mm)+spectrum[1].weight*Math.exp(-t1*mm)+spectrum[2].weight*Math.exp(-t2*mm);
+   line[i]=Math.max(0,-Math.log(Math.max(1e-12,transmission)));
+  }
+  signal[i]=relativeDetectorFluence(line[i],s.mAs,s.sidCm??110);
+ }
+ const response=s.detector?simulateDetector(line,mask,w,h,{...s.detector,incidentCounts:Math.max(1,14000*s.mAs/3*Math.pow(180/(s.sidCm??110),2)*Math.pow(s.kVp/100,1.5))}):null;
+ const displayLine=response?.displayLine??line;
+ return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage('Abdomen',displayLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
+}

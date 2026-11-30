@@ -37,3 +37,5 @@ execFileSync(process.execPath,['--import','tsx','scripts/pack-elbow.ts'],{stdio:
 execFileSync(process.execPath,['--import','tsx','scripts/pack-regional-meshes.ts'],{stdio:'inherit'});
 
 execFileSync(process.execPath,['--import','tsx','scripts/pack-open-atlas-torso.ts'],{stdio:'inherit'});
+
+await import('./prepare-abdomen-density.mjs');

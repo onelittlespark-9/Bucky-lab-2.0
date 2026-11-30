@@ -1,6 +1,7 @@
 import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
 import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
 import {pairedMaterialPath} from './projection-material-path';
+import {projectAbdomenDensity,type AbdomenPose} from './abdomen-density';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processChestImage} from './chest-image';
@@ -46,7 +47,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -61,6 +62,7 @@ export function chordOverlap(a0:number,a1:number,b0:number,b1:number){
 }
 export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseElbow(model,settings),detector=ELBOW_PIXELS){
  const {width:w,height:h}=detector,n=w*h;
+ if(posed.abdomenPose)return projectAbdomenDensity(posed.abdomenPose,settings,w,h);
  const layerCount=Math.max(3,...new Set(Array.from(posed.layers,n=>n+1))),boneCount=posed.boneOnly?layerCount:posed.boneCount??3;
  const layers=Array.from({length:layerCount},()=>new Float32Array(n));
  // Atlas torso surfaces can have inconsistent winding. For the skin and solid
