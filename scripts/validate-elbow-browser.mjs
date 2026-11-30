@@ -126,7 +126,7 @@ try{
  await chest.getByRole('button',{name:'Light off',exact:true}).click();
  await page.getByTestId('registered-light-field').waitFor({state:'visible'});
  if(!await chest.getByLabel('Room SID').isDisabled())throw Error('Preset SID must be locked');
- await page.getByRole('button',{name:'Start fresh manual attempt'}).click();
+ await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
  await chest.getByLabel('Room SID').fill('150');
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
