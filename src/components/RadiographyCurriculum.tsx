@@ -60,19 +60,5 @@ export default function RadiographyCurriculum() {
       <p><strong>Staff and public protection.</strong> Use IRR17 for Great Britain and IRR(NI)17 for Northern Ireland. In a mobile chest scenario, consider where staff and bystanders should stand, what local rules apply and how distance, shielding and access control change the setup. Explain why your chosen arrangement protects staff and the public. <a href="https://www.hse.gov.uk/radiation/ionising/" target="_blank" rel="noopener noreferrer">HSE</a> · <a href="https://www.hseni.gov.uk/ionising-radiation-regulations" target="_blank" rel="noopener noreferrer">HSENI</a></p>
       <p><strong>Dose literacy.</strong> Compare typical doses for an appropriate group of examinations with the applicable local diagnostic reference level (DRL), informed by current UK national DRLs. Investigate sustained differences in technique, patient group and equipment. A DRL is an optimisation tool for groups. It supplies neither an individual dose limit nor a kVp/mAs prescription. Use local exposure charts and recognise that simulated DAP and effective dose are approximate educational estimates. <a href="https://www.gov.uk/government/publications/diagnostic-radiology-national-diagnostic-reference-levels-ndrls" target="_blank" rel="noopener noreferrer">UKHSA diagnostic reference levels</a></p>
     </details>
-<details>
-      <summary>Current capability and evidence gaps</summary>
-      <div className="course-table"><table>
-        <thead><tr><th scope="col">Status at the November validation review</th><th scope="col">Consequence for teaching</th></tr></thead>
-        <tbody>
-          <tr><td>Project history records a UK atlas and guidance across 38 projections in 19 regions, technique controls and an accept/repeat workflow. Issue 1 records build and deployment infrastructure.</td><td>Use these as navigation and practice foundations. Track acceptance separately for each acquisition path and projection.</td></tr>
-          <tr><td>Previous implementation reports describe preset/manual selection and a manual critique. The exact AOI and mode-switching paths still need end-to-end evidence.</td><td>Classify feedback gating as reported implementation pending regression evidence.</td></tr>
-          <tr><td>PA chest images were produced. The learner reported flipped orientation and absent lung markings, and questioned cardiac and mediastinal detail.</td><td>Keep chest realism and pathology assessment unresolved until a reviewed deployed image demonstrates each feature.</td></tr>
-          <tr><td>Regional anatomy assets, positioning guidance and geometry work exist. The roadmap still identifies verified limb rendering, shared articulated positioning and Anatomy Learning as gaps.</td><td>Keep these at partial implementation. A labelled atlas entry or a successful build cannot establish pose-dependent imaging or clinical validity.</td></tr>
-          <tr><td>Moderated manual assessments, calibrated indices, reviewed pathology across the catalogue and a portfolio of attainment are proposed.</td><td>Release these only for projections with both technical evidence and educator review.</td></tr>
-        </tbody>
-      </table></div>
-      <p>The UK Radiography App Plan uses RadRegistry’s public technique sequence as a reference for adjusting factors, exposing, then accepting or repeating. Bucky Lab adds UK terminology, local protocols, manual-only critique and a shared anatomical acquisition. Asset provenance and licences must be established separately for each item. <a href="https://www.radregistryprep.com/technique" target="_blank" rel="noopener noreferrer">RadRegistry technique simulator</a> · <a href="https://github.com/onelittlespark-9/Bucky-lab-2.0/issues/1" target="_blank" rel="noopener noreferrer">Bucky Lab 2.0 issue 1</a></p>
-    </details>
 </article>;
 }
