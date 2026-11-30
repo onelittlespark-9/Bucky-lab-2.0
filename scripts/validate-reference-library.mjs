@@ -31,8 +31,8 @@ try{
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
   }
   assert.equal(await hub.locator('article, .exposure-library').count(),0);
-  const titles=await hub.locator('.area-card strong').allTextContents();
-  for(const title of titles){
+  const topics=await hub.locator('.area-card').evaluateAll(cards=>cards.map(card=>({id:card.dataset.learningArea,title:card.querySelector('strong').textContent})));
+  for(const {id,title} of topics){
    await hub.getByRole('button',{name:title,exact:false}).click();
    assert.equal(await hub.locator('h1').innerText(),title);
    assert.equal(await hub.locator('canvas, .reference-patient').count(),0);
@@ -94,15 +94,25 @@ try{
     assert.equal(await atlas.locator('.reference-anatomy-pin').count(),1);
     assert.equal(await hub.locator('.learning-example-image').count(),0,'Keep unrelated chest and CT examples out of the selected atlas region');
    }
-   if(title.includes('Curriculum') || title.includes('Advanced Modalities')){
+   if(id==='curriculum' || id==='physics-course'){
     const course=hub.locator('.learning-course');
     await course.waitFor();
-    assert.ok(await course.locator('summary').count()>=6);
+    assert.equal(await course.locator('summary').count(),id==='curriculum'?4:6);
+    assert.doesNotMatch(await course.textContent(),/Current capability and evidence gaps|Testable development stages|Implementation contract|Curriculum outcomes/);
     await course.locator('summary').first().click();
     assert.ok(await course.locator('details[open] p').first().isVisible());
     assert.ok(await course.locator('a[href*="radiopaedia.org/cases/"]').count()>0);
+    if(id==='physics-course'){
+      assert.equal(await course.locator('.physics-figure svg').count(),9);
+      const figure=course.locator('.physics-figure').first();
+      assert.equal(await figure.locator('ol').count(),1);
+      await figure.getByRole('button',{name:'Hide labels'}).click();
+      assert.equal(await figure.locator('ol').count(),0);
+      await figure.getByRole('button',{name:'Show labels'}).click();
+      assert.equal(await figure.locator('ol').count(),1);
+    }
    }
-   if(!title.includes('Curriculum')&&!title.includes('Advanced Modalities')&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
+   if(id!=='curriculum'&&id!=='physics-course'&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
     const examples=hub.locator('.learning-example-image');
     assert.equal(await examples.count(),2,`Expected two examples for ${title}`);
     for(const image of await examples.all()){

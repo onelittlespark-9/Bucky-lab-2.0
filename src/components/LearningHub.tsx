@@ -73,7 +73,7 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
     <h1 ref={title} id="learning-title" tabIndex={-1}>{selected?.title ?? 'Choose a learning area'}</h1>
     <p className="page-intro">{selected?.summary ?? 'Choose a subject, review clinical examples and practise the corresponding examination.'}</p>
     {!selected && <div className="learning-directory"><label className="learning-search">Search learning topics<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Anatomy, exposure, positioning…"/></label>
-      {LEARNING_GROUPS.map(group=>{const topics=group.ids.map(id=>matches.find(a=>a.id===id)).filter(a=>a!==undefined);return topics.length>0&&<section key={group.title} className="learning-topic-group" aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{topics.map(a=><button className="area-card" key={a.id} onClick={()=>{setSearch('');setArea(a.id)}}>
+      {LEARNING_GROUPS.map(group=>{const topics=group.ids.map(id=>matches.find(a=>a.id===id)).filter(a=>a!==undefined);return topics.length>0&&<section key={group.title} className="learning-topic-group" aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{topics.map(a=><button className="area-card" data-learning-area={a.id} key={a.id} onClick={()=>{setSearch('');setArea(a.id)}}>
       <img className="learning-card-preview" src={(LEARNING_VISUALS[a.id]?.[0].src ?? (a.id==='curriculum'?'/learning/reporting-quality.svg':'/learning/physics-beam.svg'))} alt="" loading="lazy" decoding="async"/>
       <span className="learning-topic-card-copy"><strong>{a.title}</strong><span>{a.summary}</span><span className="area-link">Open area →</span></span>
       </button>)}</div></section>})}
