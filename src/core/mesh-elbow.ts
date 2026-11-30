@@ -1,3 +1,4 @@
+import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
 import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector} from './detector-physics';
@@ -44,7 +45,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {regionalMaterials?:readonly RegionalMaterial[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -128,10 +129,10 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   }
   if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   if(inside&&spectrum&&regionalLayer!==undefined){
-   const envelopeChord=chords[regionalLayer],envelope=posed.materialWeights?.[regionalLayer]===0?0:envelopeChord?Math.max(0,envelopeChord.exit[i]-envelopeChord.entry[i]):Math.abs(layers[regionalLayer][i]);let bone=0,muscle=0,cortex=0;
-   for(let l=0;l<layerCount;l++){if(l===regionalLayer||posed.materialWeights?.[l]===0)continue;const length=Math.abs(layers[l][i]);if(l<boneCount){bone+=length;cortex+=Math.min(length,3);}else muscle+=length*(connective.has(l)?1.08:1);}
+   const envelopeChord=chords[regionalLayer],envelope=posed.materialWeights?.[regionalLayer]===0?0:envelopeChord?Math.max(0,envelopeChord.exit[i]-envelopeChord.entry[i]):Math.abs(layers[regionalLayer][i]);let bone=0,muscle=0,cortex=0;const materialLengths:MaterialLengths={};
+   for(let l=0;l<layerCount;l++){if(l===regionalLayer||posed.materialWeights?.[l]===0)continue;const ch=chords[l],length=ch?Math.max(0,ch.exit[i]-ch.entry[i]):Math.abs(layers[l][i]);const material=posed.regionalMaterials?.[l]??(l<boneCount?'bone':connective.has(l)?'connective':'muscle');materialLengths[material]=(materialLengths[material]??0)+length;if(l<boneCount){bone+=length;cortex+=Math.min(length,3);}else muscle+=length*(connective.has(l)?1.08:1);}
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
-   lineIntegral[i]=regionalRay(envelope,bone,muscle,cortex,spectrum,obliquity,posed.radiographRegion?REGION_PROFILES[posed.radiographRegion].softFraction:posed.regionalBackgroundSoftFraction);detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
+   lineIntegral[i]=regionalRay(envelope,bone,muscle,cortex,spectrum,obliquity,posed.radiographRegion?REGION_PROFILES[posed.radiographRegion].softFraction:posed.regionalBackgroundSoftFraction,materialLengths);detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   }
   const gray=inside?regionalLayer!==undefined?8+232*lineIntegral[i]/(lineIntegral[i]+2.2):Math.max(8,Math.min(245,14+225*signal-6*Math.log(Math.max(.1,settings.mAs/3)))):8;
   radiograph.set([gray,gray,gray,255],i*4);

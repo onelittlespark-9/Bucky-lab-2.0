@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {classifyRegionalMaterial,materialBudget} from '../src/core/regional-materials';
+import {chestSpectrum,regionalRay} from '../src/core/chest-physics';
+import {simulateDetector} from '../src/core/detector-physics';
+assert.equal(classifyRegionalMaterial('liver','soft',false),'organ');
+assert.equal(classifyRegionalMaterial('colon','soft',false),'organ');
+assert.equal(classifyRegionalMaterial('bowel_gas','soft',false),'gas');
+const p=materialBudget(100,{bone:20,gas:30,organ:80},.8);
+assert.ok(Math.abs(Object.values(p).reduce((a,b)=>a+b,0)-100)<1e-6);
+const spectrum=chestSpectrum(75);
+const ray=(lengths:Parameters<typeof materialBudget>[1])=>regionalRay(100,0,0,0,spectrum,1,1,lengths);
+assert.ok(ray({gas:30})<ray({muscle:100}));
+assert.ok(ray({organ:100})>ray({fat:100}));
+const d=simulateDetector(new Float32Array([0]),new Uint8Array([1]),1,1,{grid:false,seed:1,incidentCounts:500000,quantumNoise:false,fullWellCounts:250000});
+assert.equal(d.measured[0],250000);
+console.log('Regional material budget, gas substitution, organ contrast and detector saturation passed');

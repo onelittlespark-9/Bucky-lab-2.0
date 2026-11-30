@@ -39,10 +39,10 @@ export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,t
  const excess=100*(1-intersection(inside,target)/Math.max(1,inside.width*inside.height));
  const ref=position.exposure,dist=s.sidCm??ref.sidCm;
  const fluenceRatio=s.mAs/ref.mAs*(ref.sidCm/dist)**2*(s.kVp/ref.kVp)**1.5;
- let count=0,tissue=0,primary=0,scatter=0;
+ let count=0,tissue=0,primary=0,scatter=0,lowSignal=0;
  for(let i=0;i<data.fieldMask.length;i++)if(data.fieldMask[i]){
-  count++;if(data.lineIntegral[i]>.05){tissue++;primary+=data.detectorResponse?.primary[i]??0;scatter+=data.detectorResponse?.scatter[i]??0;}
+  count++;if(data.lineIntegral[i]>.05){tissue++;if(data.detectorResponse&&data.detectorResponse.primary[i]<25)lowSignal++;primary+=data.detectorResponse?.primary[i]??0;scatter+=data.detectorResponse?.scatter[i]??0;}
  }
  const guide=exposureReference(position.id);
- return {coverage,outside,excess,dx,dy,fluenceRatio,fieldPixels:count,tissuePixels:tissue,meanPrimary:tissue&&data.detectorResponse?primary/tissue:null,scatterFraction:primary+scatter>0?100*scatter/(primary+scatter):null,guide,angleDifference:(s.tubeAngleDeg??0)-position.tubeAngleDeg,rotation:s.rotation,fieldWidth:f.width,fieldHeight:f.height,grid:!!s.detector?.grid,kVp:s.kVp,mAs:s.mAs,sid:dist};
+ return {coverage,outside,excess,dx,dy,fluenceRatio,fieldPixels:count,tissuePixels:tissue,lowSignalFraction:tissue&&data.detectorResponse?100*lowSignal/tissue:null,meanPrimary:tissue&&data.detectorResponse?primary/tissue:null,scatterFraction:primary+scatter>0?100*scatter/(primary+scatter):null,guide,angleDifference:(s.tubeAngleDeg??0)-position.tubeAngleDeg,rotation:s.rotation,fieldWidth:f.width,fieldHeight:f.height,grid:!!s.detector?.grid,kVp:s.kVp,mAs:s.mAs,sid:dist};
 }

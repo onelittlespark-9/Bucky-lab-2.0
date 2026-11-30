@@ -1,5 +1,5 @@
 // Educational detector model, not calibrated dosimetry. Counts are arbitrary.
-export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scatterStrength?:number;readNoise?:number;quantumNoise?:boolean};
+export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scatterStrength?:number;readNoise?:number;quantumNoise?:boolean;fullWellCounts?:number};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function rng(seed:number){let x=(seed|0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)+.5)/4294967296;};}
 function normal(r:()=>number){return Math.sqrt(-2*Math.log(r()))*Math.cos(2*Math.PI*r());}
@@ -21,8 +21,8 @@ export function simulateDetector(line:Float32Array,mask:Uint8Array,w:number,h:nu
   const broad=(sum[d*stride+b]-sum[c*stride+b]-sum[d*stride+a]+sum[c*stride+a])/((2*radius+1)**2);
   primary[i]=o.incidentCounts*pt*Math.exp(-Math.max(0,line[i]));
   scatter[i]=o.incidentCounts*st*strength*broad;
-  const expected=primary[i]+scatter[i];
-  measured[i]=Math.max(.01,o.quantumNoise===false?expected:poisson(expected,random)+Math.max(0,o.readNoise??1.5)*normal(random));
+  const expected=primary[i]+scatter[i],fullWell=o.fullWellCounts??250000;
+  measured[i]=Math.min(fullWell,Math.max(.01,o.quantumNoise===false?expected:poisson(expected,random)+Math.max(0,o.readNoise??1.5)*normal(random)));
   displayLine[i]=Math.max(0,-Math.log(clamp(measured[i]/(o.incidentCounts*pt),1e-6,1)));
  }
  return {primary,scatter,measured,displayLine};
