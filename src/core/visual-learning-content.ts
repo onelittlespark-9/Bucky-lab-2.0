@@ -130,5 +130,41 @@ export const CONCEPTS:Record<string,Concept[]>={
       "A CT number represents relative attenuation at the acquisition spectrum; ultrasound echogenicity represents returning acoustic signal, not X-ray density.",
       "attenuation"
     ]
+  ],
+  "clinical-referral": [
+    [
+      "AP versus PA: a geometric effect",
+      "The direction of the beam determines which structures are near the detector. On AP chest, the anterior heart may lie farther from the receptor.",
+      "A magnified silhouette can imitate cardiomegaly. Check positioning and projection before interpreting serial studies.",
+      "For a patient unable to stand, adapt safely and document the limitation. Do not repeat solely to obtain a textbook PA.",
+      "distance"
+    ]
+  ],
+  "clinical-review": [
+    [
+      "Evaluate coverage before interpreting pathology",
+      "The irradiated field defines the available anatomy. Electronic cropping cannot restore missing structures.",
+      "PLATECAANN is a structured prompt, not a requirement to repeat every imperfect exposure.",
+      "If a costophrenic angle is excluded in suspected effusion, the clinical question may remain unanswered; evaluate benefit and dose before repeating.",
+      "field"
+    ]
+  ],
+  "clinical-manual": [
+    [
+      "Exposure settings and image appearance",
+      "mAs controls photon quantity at fixed kVp and geometry. kVp changes the spectrum and attenuation.",
+      "Use exposure indicators and quantum noise, not brightness alone. Review acquisition geometry before changing technique.",
+      "Increasing mAs may reduce noise but cannot correct rotation or an excluded anatomical structure.",
+      "noise"
+    ]
+  ],
+  "clinical-protection": [
+    [
+      "Reduce unnecessary exposure",
+      "Collimation reduces the irradiated volume and generally reduces scatter. Distance and protective barriers reduce occupational exposure.",
+      "Under UK IR(ME)R, exposures must be justified and optimised within applicable roles and employer procedures; DRLs are investigation levels, not individual dose limits.",
+      "A repeat for a clipped region requires a clinical benefit; do not expose an unrelated region simply to make a symmetrical image.",
+      "field"
+    ]
   ]
 };

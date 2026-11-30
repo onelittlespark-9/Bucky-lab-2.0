@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {PROJECTION_REASONING} from '../core/projection-reasoning';
 import {EXPOSURE_REFERENCE_LIBRARY, exposureReference} from '../core/exposure-reference-library';
 import {LEARNING_VISUALS} from '../core/learning-visuals';
 import {projectionReading} from '../core/projection-reading';
@@ -81,7 +82,7 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='refe
      {entry.collimationImage&&<ReferenceIllustration key={entry.collimationImage} src={entry.collimationImage} alt={`${entry.title}: schematic of collimation and centring`} caption="Diagrammatic collimation and central-ray illustration — not to scale."/>}
     </div>}</>}
   </section>
-  <article className="visual-teaching-card"><h3>Why this projection is selected</h3><p>{entry.projection.toLowerCase().includes('lateral')?'A lateral projection shows depth relationships that are superimposed on frontal images. Assess the specific superimposition criteria below; patient rotation can conceal or imitate malalignment.':entry.projection.toLowerCase().includes('oblique')||entry.projection.toLowerCase().includes('mortise')?'An oblique projection deliberately changes overlap to demonstrate selected joint spaces or cortical margins. The required degree of rotation depends on the anatomy and clinical question.':'A frontal projection demonstrates alignment and coverage in the selected plane. A second view, when justified, can reveal depth relationships obscured by superimposition.'}</p><h4>Connect positioning to the image</h4><p>Centre using {entry.centringPoint} The field must include {entry.areaOfInterest} Assess {entry.rotationChecks[0]} If the required anatomy is missing, post-processing cannot restore unexposed structures; evaluate whether a repeat is justified.</p></article>
+  <article className="visual-teaching-card"><h3>Why this projection is selected</h3><p>{PROJECTION_REASONING[entry.id]??'Assess the intended anatomical relationship for the selected projection.'}</p><h4>Connect positioning to the image</h4><p>Centre using {entry.centringPoint} The field must include {entry.areaOfInterest} Assess {entry.rotationChecks[0]} If the required anatomy is missing, post-processing cannot restore unexposed structures; evaluate whether a repeat is justified.</p></article>
   <div className="reference-summary"><article><h3>Centring</h3><p>{entry.centringPoint}</p></article><article><h3>Area of interest</h3><p>{entry.areaOfInterest}</p></article></div>
   <div className="reference-teaching-grid">
    <article><h3>Positioning</h3><ul>{entry.positioning.map(x=><li key={x}>{x}</li>)}</ul></article>
