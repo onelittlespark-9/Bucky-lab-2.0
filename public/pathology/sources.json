@@ -258,5 +258,18 @@
     "description": "X-ray of a Jones fracture of the right foot.",
     "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/22/Jonesfracture.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "sha256": "0ba02dc0b3315c407452705b2d4f1b8f575248148dac6497283cccc3fb935bed"
+  },
+  {
+    "id": "bullous-emphysema",
+    "src": "/pathology/bullous-emphysema.png",
+    "width": 914,
+    "height": 738,
+    "author": "James Heilman, MD",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:BullousEmphysema.png",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "description": "Bullous emphysema",
+    "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/ee/BullousEmphysema.png",
+    "sha1": "54221621aa654973c27ce3221e9fb9f3735b4ab3"
   }
 ]

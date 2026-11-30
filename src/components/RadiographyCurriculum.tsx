@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {VisualConcepts} from './VisualTeaching';
 import {lessons,type Lesson} from '../core/clinical-learning-cases';
 type Stage='background'|'example'|'test';
 function start(l:Lesson){try{const n=Number(localStorage.getItem('bucky-clinical-next-'+l.id)??0);return Number.isInteger(n)&&n>=0?n%l.cases.length:0;}catch{return 0;}}
@@ -15,4 +16,4 @@ function Practice({lesson:l}:{lesson:Lesson}){
  <button onClick={advance}>{checked?'Next scenario':'Try a different scenario'}</button><small>Fictional teaching cases rotate without repetition until the bank is exhausted. Your next answered-case position is remembered on this device.</small></div>}
  {l.links.length>0&&<div className="clinical-sources"><h4>Further reading and clinical images</h4>{l.links.map(([label,url])=><p key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></p>)}</div>}</section>;
 }
-export default function RadiographyCurriculum(){return <article className="learning-course"><p>Learn the background, study a worked example, then apply your knowledge to a new clinical scenario. Check your answer and read the reasoning before moving on.</p>{lessons.map(l=><details key={l.id}><summary>{l.title}</summary><Practice lesson={l}/></details>)}</article>;}
+export default function RadiographyCurriculum(){return <article className="learning-course"><VisualConcepts area="curriculum"/><p>Learn the background, study a worked example, then apply your knowledge to a new clinical scenario. Check your answer and read the reasoning before moving on.</p>{lessons.map(l=><details key={l.id}><summary>{l.title}</summary><Practice lesson={l}/></details>)}</article>;}

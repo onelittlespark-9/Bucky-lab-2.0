@@ -4,6 +4,7 @@ import {LEARNING_MODULES} from '../core/learning-library';
 import {LEARNING_VISUALS, type LearningVisual} from '../core/learning-visuals';
 import './LearningVisuals.css';
 import {PhysicsFigure} from './PhysicsFigures';
+import {VisualConcepts} from './VisualTeaching';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {ProjectionExposureGuide} from './ProjectionExposureGuide';
 
@@ -79,6 +80,7 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
       </button>)}</div></section>})}
       {!matches.length&&<p role="status">No learning topics match your search.</p>}
     </div>}
+    {area&&area!=='pathology'&&area!=='curriculum'&&area!=='physics-course'&&<VisualConcepts key={area} area={area}/>}
     {area === 'anatomy' && <><ExposureReferenceLibrary mode="atlas" onPractise={onPractiseProjection}/><AdditionalAnatomy/></>}
     {(area === 'curriculum' || area === 'physics-course') && <Suspense fallback={<p role="status">Loading lesson…</p>}>
       {area === 'curriculum' ? <RadiographyCurriculum/> : <ImagingPhysicsCourse/>}

@@ -2,6 +2,40 @@ import type {PathologyLesson} from './imaging-learning-model';
 import type {PathologyImage} from './pathology-images';
 
 export const ADDITIONAL_PATHOLOGY_LESSONS: PathologyLesson[] = [
+{
+  "id": "bullous-emphysema",
+  "title": "COPD and bullous emphysema",
+  "modalities": [
+    "X-ray"
+  ],
+  "regions": [
+    "Chest"
+  ],
+  "appearance": [
+    "Hyperinflation may flatten diaphragms and elongate the cardiac silhouette.",
+    "Large intrapulmonary lucencies with sparse or absent internal vascular markings can represent bullae."
+  ],
+  "lookFor": [
+    "Compare lung volume, diaphragm shape and vessel taper with a normal PA chest.",
+    "Trace the margins of lucent areas; distinguish pleural air from intrapulmonary bullae."
+  ],
+  "bestViews": [
+    "Chest radiography may demonstrate emphysema; CT characterises distribution when clinically indicated."
+  ],
+  "pitfalls": [
+    "Radiographic emphysema is not equivalent to a confirmed COPD diagnosis. Confirm COPD with clinical assessment and post-bronchodilator spirometry.",
+    "A bulla may mimic a pneumothorax."
+  ],
+  "differentials": [
+    "Pneumothorax",
+    "Pulmonary cysts",
+    "Technical hyperlucency"
+  ],
+  "references": [
+    "https://www.nice.org.uk/guidance/ng115/chapter/recommendations",
+    "https://www.radiologymasterclass.co.uk/gallery/chest/pulmonary-disease/chest_xray_copd"
+  ]
+},
   {
     "id": "consolidation",
     "title": "Lobar consolidation (pneumonia)",
@@ -632,6 +666,26 @@ export const ADDITIONAL_PATHOLOGY_LESSONS: PathologyLesson[] = [
 ];
 
 export const ADDITIONAL_PATHOLOGY_IMAGES: PathologyImage[] = [
+{
+  "lessonId": "bullous-emphysema",
+  "src": "/pathology/bullous-emphysema.png",
+  "width": 914,
+  "height": 738,
+  "author": "James Heilman, MD",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:BullousEmphysema.png",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "modality": "Chest radiograph",
+  "alt": "Published chest radiograph of bullous emphysema, with large lucent regions and reduced internal vascular markings.",
+  "caption": "Bullous emphysema: compare the large peripheral lucent areas with the normal lung markings.",
+  "findings": [
+    "Large lucent regions in both lungs, particularly the displayed right base, contain few visible vascular markings.",
+    "The lung markings are relatively sparse within these lucencies compared with adjacent lung."
+  ],
+  "limitation": "One published example; projection and clinical history are not independently established. This image alone cannot diagnose COPD or rule out concurrent pneumothorax.",
+  "changes": "Original image unchanged.",
+  "readingUrl": "https://www.radiologymasterclass.co.uk/gallery/chest/pulmonary-disease/chest_xray_copd"
+},
   {
     "lessonId": "consolidation",
     "src": "/pathology/consolidation.jpg",

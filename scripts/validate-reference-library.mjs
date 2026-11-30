@@ -36,6 +36,7 @@ try{
    await hub.getByRole('button',{name:title,exact:false}).click();
    assert.equal(await hub.locator('h1').innerText(),title);
    assert.equal(await hub.locator('canvas, .reference-patient').count(),0);
+   if(id!=='pathology'&&id!=='curriculum'&&id!=='physics-course'){const visual=hub.getByRole('region',{name:'Understand through visual examples'});assert.equal(await visual.count(),1);const toggle=visual.getByRole('button',{name:'Show comparison'}).first();await toggle.click();assert.equal(await visual.getByRole('button',{name:'Show reference'}).count(),1);await visual.getByRole('button',{name:'Show reference'}).click();}
    if(title==='X-ray physics' || title==='Exposure factors' || title==='Room setup' || title==='Image critique & reporting'){
     assert.equal(await hub.locator('.learning-example--clinical').count(),2);
     const srcs=await hub.locator('.learning-example-image').evaluateAll(nodes=>nodes.map(el=>new URL(el.src).pathname));
@@ -202,9 +203,12 @@ try{
      assert.equal(await hub.locator('.pathology-guidance').count(),0);
      await hub.getByRole('button',{name:'Reveal findings'}).click();
      assert.equal(await hub.getByRole('heading',{name:'Findings in this image'}).isVisible(),true);
-     const explanation=hub.locator('.learning-pathology-visual img');
+     const comparison=hub.getByRole('region',{name:'Normal versus abnormal comparison'});
+     assert.equal(await comparison.count(),1);
+     assert.equal(await comparison.getByRole('heading',{name:'Why the appearance changes'}).isVisible(),true);
+     const explanation=comparison.locator(`img[src="/pathology/${file}"]`);
      assert.equal(await explanation.count(),1);
-     assert.equal(await explanation.getAttribute('src'),`/pathology/${file}`);
+     assert.equal(await comparison.getByRole('heading',{name:'How to distinguish it in practice'}).isVisible(),true);
      await explanation.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error('Missing pathology explanatory diagram');});
      assert.equal(await hub.locator('.pathology-credit a').count()>0,true);
      await hub.getByRole('button',{name:'Enlarge image'}).click();

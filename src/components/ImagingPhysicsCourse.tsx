@@ -1,6 +1,7 @@
 import {PhysicsFigure} from './PhysicsFigures';
+import {VisualConcepts} from './VisualTeaching';
 export default function ImagingPhysicsCourse() {
-  return <article className="learning-course">
+  return <article className="learning-course"><VisualConcepts area="physics-course"/>
       <p>Why does increasing tube voltage change which photons an X-ray tube can produce, while leaving tungsten’s characteristic line energies fixed? The answer begins with the difference between a moving electron and a bound one. Work through the first four lessons in order, then follow the signal through five advanced imaging modalities. Each exercise asks you to predict an observable result and explain its cause.</p>
     <details>
       <summary>1 · Atoms, electrons and energy</summary>
