@@ -39,3 +39,10 @@
 .learning-topic-card-copy>span{font-size:12px;line-height:1.4}
 .learning-topic-card-copy .area-link{font-size:12px;color:#80d6ec}
 @media(max-width:760px){.learning-directory{gap:18px}.learning-topic-group .area-grid{grid-template-columns:minmax(0,1fr)}.learning-topic-group .area-card{min-height:88px;padding:10px}.learning-topic-group .learning-card-preview{width:76px;flex-basis:76px}.learning-topic-card-copy strong{font-size:15px}}
+
+.learning-course {max-width: 76ch; margin-inline: auto; line-height: 1.6; min-width: 0; overflow-wrap: anywhere;}
+.learning-course details {padding: 1rem; margin-block: .75rem; border: 1px solid currentColor; border-radius: .5rem;}
+.learning-course summary {cursor: pointer; font-weight: 700;}
+.course-table {overflow-x: auto;}
+.course-table table {border-collapse: collapse; width: 100%;}
+.course-table td, .course-table th {padding: .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid currentColor;}

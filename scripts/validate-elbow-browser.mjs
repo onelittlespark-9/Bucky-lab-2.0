@@ -6,7 +6,7 @@ const server=process.env.BUCKY_BASE_URL?null:spawn(process.execPath,['node_modul
 let browser;
 try{
  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250));}
- browser=process.env.BROWSER==='webkit'?await webkit.launch({headless:true}):await chromium.launch({headless:true,args:['--disable-webgl','--disable-gpu']});
+ browser=process.env.BROWSER==='webkit'?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-webgl','--disable-gpu']});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);
@@ -83,12 +83,15 @@ try{
  if(image<30)throw Error('Skeletal radiograph has insufficient bone-bearing pixels');
  await page.screenshot({path:'browser-artifacts/elbow-lateral-exposure.png',fullPage:true});
  if(await page.getByTestId('manual-exposure-critique').count())throw Error('Preset critique must not appear');
- await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+ await page.getByRole('button',{name:'Start fresh manual attempt'}).click();
  await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('40');
  await page.getByLabel('Collimation width (mm)',{exact:true}).fill('70');
  await page.getByLabel('Technique kVp').fill('60');
  await page.getByLabel('Technique mAs').fill('3');
  await page.getByRole('button',{name:'Expose skeletal model'}).click();
+ await page.getByLabel('Image evidence and rationale').fill('Restricted coverage of the joint. Assess the missing anatomy before repeating.');
+ await page.getByLabel('Acquisition decision').selectOption({label:'Repeat with correction'});
+ await page.getByRole('button',{name:'Submit independent review'}).click();
  const critique=page.getByTestId('manual-exposure-critique');await critique.waitFor();
  if(!/60 kVp · 3 mAs/.test(await critique.innerText())||!/Potential cut-off/.test(await critique.innerText()))throw Error('Manual critique must use acquired factors and restricted field');
  await page.getByRole('button',{name:'← Change examination'}).click();
@@ -123,7 +126,7 @@ try{
  await chest.getByRole('button',{name:'Light off',exact:true}).click();
  await page.getByTestId('registered-light-field').waitFor({state:'visible'});
  if(!await chest.getByLabel('Room SID').isDisabled())throw Error('Preset SID must be locked');
- await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+ await page.getByRole('button',{name:'Start fresh manual attempt'}).click();
  await chest.getByLabel('Room SID').fill('150');
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();

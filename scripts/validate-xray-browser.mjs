@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 const mobile=process.env.BROWSER==='webkit';
-const browser=mobile?await webkit.launch({headless:true}):await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
+const browser=mobile?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
 try{
  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
  const requests=[],errors=[],assetResponses=[];
@@ -86,6 +86,14 @@ try{
   console.log('DVC + BodyParts3D hosted anatomy loaded and exposed');
  }
  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+ await expose.click();
+ assert.equal(await page.getByLabel('Independent PLATECAANN review').count(),0);
+ await page.getByRole('button',{name:'Start fresh manual attempt'}).click();
+ const aid=page.getByRole('switch',{name:'Show recommended area of interest'});
+ await aid.check(); await aid.uncheck(); await expose.click();
+ assert.equal(await page.getByLabel('Independent PLATECAANN review').count(),0);
+ assert.equal(await page.getByTestId('manual-exposure-critique').count(),0);
+ await page.getByRole('button',{name:'Start fresh manual attempt'}).click();
  assert.equal(await page.getByRole('switch',{name:'Show recommended area of interest'}).isChecked(),false);
  await page.getByLabel('Technique kVp').fill('100');
  await page.getByLabel('Technique mAs').fill('4');
@@ -95,6 +103,10 @@ try{
  await page.getByLabel('Collimation height (mm)',{exact:true}).fill('100');
  await expose.click();
  const critique=page.getByTestId('manual-exposure-critique');
+ assert.equal(await critique.count(),0);
+ await page.getByLabel('Image evidence and rationale').fill('Inferior coverage is incomplete. Recheck the centre before repeating.');
+ await page.getByLabel('Acquisition decision').selectOption({label:'Repeat with correction'});
+ await page.getByRole('button',{name:'Submit independent review'}).click();
  await critique.waitFor();
  assert.match(await critique.innerText(),/100 kVp · 4 mAs · 160 cm/);
  assert.match(await critique.innerText(),/Field 8.0 × 10.0 cm/);

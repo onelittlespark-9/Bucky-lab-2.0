@@ -19,13 +19,13 @@ try{
   await page.getByRole('button',{name:'Dashboard',exact:true}).click();
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
-  assert.equal(await hub.locator('.area-card').count(),8);
-  assert.equal(await hub.locator('.learning-card-preview').count(),8);
-  assert.equal(await hub.locator('.learning-topic-group').count(),3);
+  assert.equal(await hub.locator('.area-card').count(),10);
+  assert.equal(await hub.locator('.learning-card-preview').count(),10);
+  assert.equal(await hub.locator('.learning-topic-group').count(),4);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('no-matching-topic');
   assert.equal(await hub.locator('.area-card').count(),0);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('');
-  assert.equal(await hub.locator('.area-card').count(),8);
+  assert.equal(await hub.locator('.area-card').count(),10);
   for(const image of await hub.locator('.learning-card-preview').all()){
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
@@ -94,7 +94,15 @@ try{
     assert.equal(await atlas.locator('.reference-anatomy-pin').count(),1);
     assert.equal(await hub.locator('.learning-example-image').count(),0,'Keep unrelated chest and CT examples out of the selected atlas region');
    }
-   if(title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
+   if(title.includes('Curriculum') || title.includes('Advanced Modalities')){
+    const course=hub.locator('.learning-course');
+    await course.waitFor();
+    assert.ok(await course.locator('summary').count()>=6);
+    await course.locator('summary').first().click();
+    assert.ok(await course.locator('details[open] p').first().isVisible());
+    assert.ok(await course.locator('a[href*="radiopaedia.org/cases/"]').count()>0);
+   }
+   if(!title.includes('Curriculum')&&!title.includes('Advanced Modalities')&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
     const examples=hub.locator('.learning-example-image');
     assert.equal(await examples.count(),2,`Expected two examples for ${title}`);
     for(const image of await examples.all()){
