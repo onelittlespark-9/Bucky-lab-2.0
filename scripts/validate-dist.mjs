@@ -14,10 +14,17 @@ let revision=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA|
 if(!revision){try{revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}catch{revision='local-build'}}
 await writeFile('dist/release.json',JSON.stringify({revision,anatomy:'registered-regional-mesh',ctSimulator:false,elbowBytes:pack.length,builtAt:new Date().toISOString()}));
 for(const name of ['forearm','wrist','hand','knee','tibia-fibula','ankle','foot','facial-bones','shoulder','humerus','hip','femur','pelvis','cervical-spine','thoracic-spine','lumbar-spine','chest','abdomen']){const b=await readFile('dist/anatomy/regional/'+name+'.bin');if(b.readUInt32LE(0)!==0x32474d52||b.length!==16+b.readUInt32LE(4)*40)throw Error('Missing regional mesh '+name);}
-for(const reviewDir of ['dist/anatomy/registered-chest','dist/anatomy/radregistry-chest'])if(await stat(reviewDir).then(()=>true,()=>false)){
+// Production may only be published by a build that has staged both qualified chest sources.
+// GitHub Actions already runs the acquisition/qualification pipeline before npm build.
+for(const reviewDir of ['dist/anatomy/registered-chest','dist/anatomy/radregistry-chest']){
+ if(!await stat(reviewDir).then(()=>true,()=>false))throw Error('Required chest anatomy absent: '+reviewDir+'. Deploy using the complete GitHub Actions anatomy preparation workflow.');
  const meta=JSON.parse(await readFile(reviewDir+'/chest.json','utf8')),packed=await readFile(reviewDir+'/chest.meshpack.bin'),raw=gunzipSync(packed);
  const sha=b=>createHash('sha256').update(b).digest('hex');
  if(sha(packed)!==meta.transportSha256||packed.length!==meta.transportBytes||sha(raw)!==meta.binarySha256||raw.readUInt32LE(0)!==0x32474d52||raw.length!==16+raw.readUInt32LE(4)*40)throw Error('Invalid hosted review geometry in deployment bundle');
+ const expectedKind=reviewDir.endsWith('radregistry-chest')?'radregistry-credited-candidate':'registered-ct-candidate';
+ if(meta.sourceKind!==expectedKind)throw Error('Unexpected hosted chest source '+reviewDir);
+ const validation=JSON.parse(await readFile(reviewDir+'/validation.json','utf8'));
+ if(!['PA erect','AP','Lateral erect'].every(p=>validation.some(v=>v.projection===p&&v.collimation==='passed'&&v.translation==='passed'&&v.visibleRoomPixels>100)))throw Error('Missing chest qualification evidence '+reviewDir);
  if(reviewDir.endsWith('radregistry-chest')){if(meta.sourceKind!=='radregistry-credited-candidate')throw Error('Wrong anatomy source in deployment bundle');for(const name of ['SOURCE.txt','sources.json','credits.json','LICENSE','LICENSE-slicer.txt'])await stat(reviewDir+'/'+name);}
  console.log('Verified hosted registered chest asset and transport hashes',reviewDir);
 }
