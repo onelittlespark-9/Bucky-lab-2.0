@@ -12,3 +12,15 @@ for(const region of [...MESH_REGIONS,'Elbow' as const]){
  assert.ok(output[60*4]>output[8*4],region+' attenuation ordering');
 }
 console.log('All 19 regional processing profiles: routing, masking and attenuation contrast passed');
+
+// Thick abdomen: scatter compresses the detector log signal relative to ideal attenuation.
+// Window the expected detector domain, not ideal primary attenuation.
+import {simulateDetector} from '../src/core/detector-physics';
+const aw=64,ah=64,am=new Uint8Array(aw*ah).fill(1),al=Float32Array.from({length:aw*ah},(_,i)=>i%aw<24?5:i%aw<48?6:7);
+const ar=simulateDetector(al,am,aw,ah,{grid:true,seed:4,incidentCounts:195000,scatterStrength:.08,quantumNoise:false});
+const ap=processRegionalImage('Abdomen',ar.displayLine,al,am,aw,ah,ar.expectedLine);
+const at=(x:number)=>ap[(32*aw+x)*4];
+assert.ok(at(36)-at(12)>15,'Abdominal soft tissue contrast must survive scatter');
+assert.ok(at(56)-at(36)>10,'Dense structures must remain distinguishable');
+assert.ok(at(56)>85,'Abdomen must not collapse to a dark rectangle');
+console.log('Thick abdominal detector-domain window regression passed');

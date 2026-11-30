@@ -12,7 +12,7 @@ export function simulateDetector(line:Float32Array,mask:Uint8Array,w:number,h:nu
  if(line.length!==w*h||mask.length!==line.length||!Number.isFinite(o.incidentCounts)||o.incidentCounts<=0)throw Error('Invalid detector input');
  const n=w*h,stride=w+1,sum=new Float64Array((w+1)*(h+1)),fieldCount=mask.reduce((a,b)=>a+(b?1:0),0);
  for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){const i=y*w+x,j=(y+1)*stride+x+1;row+=mask[i]?1-Math.exp(-Math.max(0,line[i])):0;sum[j]=sum[j-stride]+row;}}
- const primary=new Float32Array(n),scatter=new Float32Array(n),measured=new Float32Array(n),displayLine=new Float32Array(n);
+ const primary=new Float32Array(n),scatter=new Float32Array(n),measured=new Float32Array(n),displayLine=new Float32Array(n),expectedLine=new Float32Array(n);
  const random=rng(o.seed),radius=Math.max(4,Math.round(Math.min(w,h)*.09));
  const pt=o.grid?.72:1,st=o.grid?.18:1,strength=clamp(o.scatterStrength??.16,0,.5)*Math.sqrt(fieldCount/n);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -24,6 +24,7 @@ export function simulateDetector(line:Float32Array,mask:Uint8Array,w:number,h:nu
   const expected=primary[i]+scatter[i],fullWell=o.fullWellCounts??250000;
   measured[i]=Math.min(fullWell,Math.max(.01,o.quantumNoise===false?expected:poisson(expected,random)+Math.max(0,o.readNoise??1.5)*normal(random)));
   displayLine[i]=Math.max(0,-Math.log(clamp(measured[i]/(o.incidentCounts*pt),1e-6,1)));
+  expectedLine[i]=Math.max(0,-Math.log(clamp(Math.min(fullWell,expected)/(o.incidentCounts*pt),1e-6,1)));
  }
- return {primary,scatter,measured,displayLine};
+ return {primary,scatter,measured,displayLine,expectedLine};
 }

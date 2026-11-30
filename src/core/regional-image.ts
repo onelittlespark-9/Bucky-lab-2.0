@@ -26,10 +26,10 @@ export const REGION_PROFILES:Record<RadiographRegion,Profile>={
  'Lumbar spine':{softFraction:.75,low:.06,high:.99,minWindow:.85,gamma:.92,detail:.19}
 };
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
-export function processRegionalImage(region:RadiographRegion,line:Float32Array,primary:Float32Array,mask:Uint8Array,w:number,h:number){
- if(line.length!==w*h||primary.length!==line.length||mask.length!==line.length)throw Error('Invalid regional detector data');
+export function processRegionalImage(region:RadiographRegion,line:Float32Array,primary:Float32Array,mask:Uint8Array,w:number,h:number,expectedLine:Float32Array=line){
+ if(line.length!==w*h||primary.length!==line.length||mask.length!==line.length||expectedLine.length!==line.length)throw Error('Invalid regional detector data');
  if(region==='Chest')return processChestImage(line,mask,w,h,{});
- const p=REGION_PROFILES[region],sample=Array.from(primary).filter((v,i)=>mask[i]&&v>.05&&Number.isFinite(v)).sort((a,b)=>a-b);
+ const p=REGION_PROFILES[region],sample=Array.from(expectedLine).filter((v,i)=>mask[i]&&primary[i]>.05&&Number.isFinite(v)).sort((a,b)=>a-b);
  const lo=sample[Math.floor(sample.length*p.low)]??0,hi=sample[Math.floor(sample.length*p.high)]??1,range=Math.max(p.minWindow,hi-lo);
  const out=new Uint8ClampedArray(line.length*4);
  for(let i=0;i<line.length;i++){

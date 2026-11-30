@@ -140,7 +140,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))}):null;
  const displayLine=response?.displayLine??lineIntegral;
  if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
- return {width:w,height:h,surface,radiograph:posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h):posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
+ return {width:w,height:h,surface,radiograph:posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral):posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
 const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();
