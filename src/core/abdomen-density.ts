@@ -1,10 +1,11 @@
 import type {RegionalMesh} from './regional-mesh';
+import {densityRegionSlug,type RegisteredDensityRegion} from './registered-density-regions';
 import type {ElbowSettings} from './mesh-elbow';
 import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
 type V=[number,number,number];
-export type AbdomenDensity={hu:Int16Array;dimensions:V;spacingMm:V;centre:V};
+export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V};
 export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
 export const ABDOMEN_SOURCE='TotalSegmentator v2.0.1 s1397 / PyVista, CC BY 4.0';
 const index=(x:number,y:number,z:number,nx:number,ny:number)=>(z*ny+y)*nx+x;
@@ -32,10 +33,10 @@ export function densityMesh(d:AbdomenDensity):RegionalMesh{
   }
  }
  if(!layers.includes(0)||!layers.includes(1))throw Error('Abdominal source has insufficient bone or body geometry');
- return {positions:Float32Array.from(positions),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-abdomen-density',licence:'CC BY 4.0',displayY:[-350,350]}};
+ return {positions:Float32Array.from(positions),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
 }
-export async function loadAbdomenDensity():Promise<RegionalMesh>{
- const root='/anatomy/registered-abdomen/';
+export async function loadAbdomenDensity(region:RegisteredDensityRegion='Abdomen'):Promise<RegionalMesh>{
+ const root='/anatomy/registered-'+densityRegionSlug(region)+'/';
  const [meta,asset]=await Promise.all([fetch(root+'source.json'),fetch(root+'density.bin')]);
  if(!meta.ok||!asset.ok)throw Error('Registered abdominal density source unavailable');
  const m=await meta.json() as {dimensions:V;spacingMm:V;centre:V;sha256:string;source:string};
@@ -45,7 +46,7 @@ export async function loadAbdomenDensity():Promise<RegionalMesh>{
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
  if(hash!==m.sha256)throw Error('Abdominal density integrity mismatch');
  const hu=new Int16Array(bytes.byteLength/2),view=new DataView(bytes);for(let i=0;i<hu.length;i++)hu[i]=view.getInt16(i*2,true);
- return densityMesh({hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre});
+ return densityMesh({region,hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre});
 }
 export function abdomenRayPose(p:AbdomenPose,detX:number,detY:number,sid:number,tan:number){
  const [sx,sy,sz]=p.density.spacingMm,[cx,cy,cz]=p.density.centre;
@@ -81,5 +82,5 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
  }
  const response=s.detector?simulateDetector(line,mask,w,h,{...s.detector,incidentCounts:Math.max(1,14000*s.mAs/3*Math.pow(180/(s.sidCm??110),2)*Math.pow(s.kVp/100,1.5))}):null;
  const displayLine=response?.displayLine??line;
- return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage('Abdomen',displayLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
+ return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage(d.region??'Abdomen',displayLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
 }

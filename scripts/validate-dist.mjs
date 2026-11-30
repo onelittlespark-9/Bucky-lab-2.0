@@ -24,5 +24,7 @@ for(const reviewDir of ['dist/anatomy/registered-chest','dist/anatomy/radregistr
 let count=0;async function scan(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await scan(p);else{const s=await stat(p);if(s.size>25*1024*1024)throw Error('Workers static asset exceeds 25 MiB: '+p+' ('+s.size+' bytes)');count++;}}}
 await scan('dist');console.log('Validated deployment bundle: '+count+' files; release '+revision);
 
-const abdomenMeta=JSON.parse(await readFile('dist/anatomy/registered-abdomen/source.json','utf8')),abdomenDensity=await readFile('dist/anatomy/registered-abdomen/density.bin');
-if(abdomenDensity.length!==abdomenMeta.dimensions.reduce((a,b)=>a*b,1)*2||createHash('sha256').update(abdomenDensity).digest('hex')!==abdomenMeta.sha256)throw Error('Invalid deployed abdomen density source');
+for(const slug of ['abdomen','pelvis','lumbar-spine','thoracic-spine','cervical-spine']){
+ const root='dist/anatomy/registered-'+slug,meta=JSON.parse(await readFile(root+'/source.json','utf8')),density=await readFile(root+'/density.bin');
+ if(meta.region!==slug||density.length!==meta.dimensions.reduce((a,b)=>a*b,1)*2||createHash('sha256').update(density).digest('hex')!==meta.sha256)throw Error('Invalid deployed registered density '+slug);
+}

@@ -16,5 +16,5 @@ export function pairedMaterialPath(hits: number[], entry: number, exit: number):
  * supine AP. Full receptor is a starting field, not proof of anatomy coverage.
  * https://www.radregistryprep.com/atlas/abdomen */
 export function regionalPresetField(region:string) {
- return region==='Chest'||region==='Abdomen'?{x:0,y:0,width:100,height:100}:{x:10,y:10,width:80,height:80};
+ return ['Chest','Abdomen','Pelvis','Lumbar spine','Thoracic spine','Cervical spine'].includes(region)?{x:0,y:0,width:100,height:100}:{x:10,y:10,width:80,height:80};
 }

@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {densityMesh,projectAbdomenDensity,abdomenRayPose,type AbdomenPose,type AbdomenDensity} from '../src/core/abdomen-density';
 import {poseRegionalMesh} from '../src/core/regional-mesh';
 import type {ElbowSettings} from '../src/core/mesh-elbow';
+import {REGISTERED_DENSITY_REGIONS,registeredDensityRegion,densityRegionSlug} from '../src/core/registered-density-regions';
 const hu=new Int16Array(20*20*20).fill(30);
 for(let z=0;z<20;z++)for(let y=0;y<20;y++)for(let x=0;x<20;x++){const i=(z*20+y)*20+x;if(x<3)hu[i]=-900;else if(x>15)hu[i]=650;}
 const density:AbdomenDensity={hu,dimensions:[20,20,20],spacingMm:[3,3,3],centre:[9.5,9.5,9.5]};
@@ -14,11 +15,17 @@ assert.ok(moved.lineIntegral.some((v,i)=>Math.abs(v-base.lineIntegral[i])>.1));
 const narrow=projectAbdomenDensity(p,{...cfg,field:{x:0,y:0,width:40,height:80}},80,80);
 assert.ok(narrow.lineIntegral.every((v,i)=>i%80<40||v===0));
 const r=abdomenRayPose(p,0,0,1100,0);assert.equal(r.a[0],9.5);assert.equal(r.a[2],9.5);
-const meta=JSON.parse(await readFile('public/anatomy/registered-abdomen/source.json','utf8')),bytes=await readFile('public/anatomy/registered-abdomen/density.bin');
+for(const region of REGISTERED_DENSITY_REGIONS){
+const root='public/anatomy/registered-'+densityRegionSlug(region),meta=JSON.parse(await readFile(root+'/source.json','utf8')),bytes=await readFile(root+'/density.bin');
 const data=new Int16Array(bytes.length/2);for(let i=0;i<data.length;i++)data[i]=bytes.readInt16LE(i*2);
-const mesh=densityMesh({hu:data,dimensions:meta.dimensions,spacingMm:meta.spacingMm,centre:meta.centre});
-const pose=poseRegionalMesh(mesh,'Abdomen','AP supine',0,0,0);
+const mesh=densityMesh({region,hu:data,dimensions:meta.dimensions,spacingMm:meta.spacingMm,centre:meta.centre});
+const pose=poseRegionalMesh(mesh,region,'AP',0,0,0);
 assert.ok(pose.abdomenPose?.density===mesh.abdomenDensity);
 const actual=projectAbdomenDensity(pose.abdomenPose!,{...cfg,field:{x:0,y:0,width:175,height:215}},175,215);
 assert.ok(actual.lineIntegral.filter(v=>v>1).length>1000,'actual source projection must contain tissue');
-console.log('Abdomen source density, common pose, material ordering and collimation passed');
+const lateral=poseRegionalMesh(mesh,region,'Lateral',0,0,0);assert.ok(lateral.abdomenPose);assert.ok(Math.abs(lateral.abdomenPose!.cos)<1e-6);
+const rotated=projectAbdomenDensity(lateral.abdomenPose!,{...cfg,field:{x:0,y:0,width:175,height:215}},175,215);assert.ok(rotated.lineIntegral.some((v,i)=>Math.abs(v-actual.lineIntegral[i])>.1),region+' lateral must change projection');
+console.log(region,'source density, common pose, lateral projection passed');
+}
+for(const region of ['Elbow','Knee','Forearm','Wrist','Hand','Hip','Femur','Shoulder','Humerus','Ankle','Foot','Tibia/fibula','Facial bones','Chest'])assert.equal(registeredDensityRegion(region),false,region+' must retain the existing projection/hinge path');
+assert.equal(registeredDensityRegion('Cervical spine','Odontoid open mouth'),false);
