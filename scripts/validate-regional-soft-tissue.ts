@@ -17,6 +17,24 @@ for(const region of MESH_REGIONS){
  const b=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8')) as RegionalRegistration;
  const mesh=withRegionalEnvelope({...decodeRegionalMesh(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer),registration});
  assert.ok(mesh.registration?.materials?.includes('envelope'));
+ // Verify that the source-density routing changes never freeze the existing
+ // hinge-capable limbs. Both displayed triangles and projected attenuation
+ // must follow the same flexion, while individual bone geometry stays rigid.
+ const hinge=mesh.registration?.hinge;
+ if(hinge){
+  const neutral=poseRegionalMesh(mesh,region,'AP',0,0,0,0,hinge.distalLayers,hinge.pivot,hinge.axis,hinge.distalDirection);
+  const flexed=poseRegionalMesh(mesh,region,'AP',0,0,0,25,hinge.distalLayers,hinge.pivot,hinge.axis,hinge.distalDirection);
+  const distal=new Set(hinge.distalLayers),prox=neutral.layers.findIndex(l=>l<mesh.boneCount&&!distal.has(l)),dist=neutral.layers.findIndex(l=>l<mesh.boneCount&&distal.has(l));
+  assert.ok(prox>=0&&dist>=0,region+' requires proximal and distal bones');
+  const relative=(p:typeof neutral)=>[0,1,2].map(k=>p.positions[dist*9+k]-p.positions[prox*9+k]);
+  assert.ok(relative(neutral).some((v,k)=>Math.abs(v-relative(flexed)[k])>.1),region+' joint flexion must move distal anatomy relative to proximal anatomy');
+  const length=(p:typeof neutral,i:number)=>Math.hypot(...[0,1,2].map(k=>p.positions[i*9+k]-p.positions[i*9+3+k]));
+  assert.ok(Math.abs(length(neutral,dist)-length(flexed,dist))<.02,region+' distal bone must remain rigid');
+  const cfg:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:63,mAs:4,sidCm:110,field:{x:0,y:0,width:180,height:240}};
+  const a=projectElbow(dummy,cfg,neutral,{width:180,height:240}),b=projectElbow(dummy,cfg,flexed,{width:180,height:240});
+  assert.ok(a.lineIntegral.some((v,i)=>Math.abs(v-b.lineIntegral[i])>.01),region+' exposure must respond to flexion');
+  console.log(region+' hinge and shared attenuation regression passed');
+ }
  for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region===region)){
   const h=mesh.registration?.hinge,pose=poseRegionalMesh(mesh,region,p.projection,0,0,0,region==='Knee'&&/lateral/i.test(p.projection)?25:0,h?.distalLayers,h?.pivot,h?.axis,h?.distalDirection),[w,height]=regionalDetectorCm(p).map(v=>v*10);
   const display=atlasTorsoDisplay(pose,mesh.registration!,true,.8);
