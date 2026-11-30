@@ -3,6 +3,7 @@ import {lazy, Suspense, useEffect, useRef, useState, type ReactNode} from 'react
 import {LEARNING_MODULES} from '../core/learning-library';
 import {LEARNING_VISUALS, type LearningVisual} from '../core/learning-visuals';
 import './LearningVisuals.css';
+import {PhysicsFigure} from './PhysicsFigures';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {ProjectionExposureGuide} from './ProjectionExposureGuide';
 
@@ -10,14 +11,14 @@ const RadiographyCurriculum = lazy(() => import('./RadiographyCurriculum'));
 const ImagingPhysicsCourse = lazy(() => import('./ImagingPhysicsCourse'));
 
 const AREAS = [
-  {id: 'curriculum', title: 'UK Radiography Curriculum and Assessment Framework', summary: 'Projection stations, PLATECAANN, radiation protection, assessment criteria and Radiopaedia case studies.'},
+  {id: 'curriculum', title: 'Clinical radiography: from referral to image review', summary: 'Learn to position patients, select exposures, review images using PLATECAANN and work safely.'},
   {id: 'physics-course', title: 'Imaging Physics from Atoms to Advanced Modalities', summary: 'Study atoms, X-ray production, CT, ultrasound, MRI, fluoroscopy and nuclear medicine.'},
   ...LEARNING_MODULES.map(m => ({id: m.topic, title: m.title, summary: m.summary})),
   {id: 'reference', title: 'Examination reference', summary: 'Find written positioning, centring, collimation and image evaluation guidance by projection.'},
   {id: 'reporting', title: 'Image critique & reporting', summary: 'Practise a systematic image review in the radiography workspace.'},
 ];
 
-const LEARNING_GROUPS=[{title:'Anatomy & image interpretation',ids:['anatomy','pathology','reporting']},{title:'Positioning & practical skills',ids:['positioning','reference','room']},{title:'Image production & physics',ids:['exposure','physics']},{title:'Courses and assessment',ids:['curriculum','physics-course']}];
+const LEARNING_GROUPS=[{title:'Anatomy & image interpretation',ids:['anatomy','pathology','reporting']},{title:'Positioning & practical skills',ids:['positioning','reference','room']},{title:'Image production & physics',ids:['exposure','physics']},{title:'Explore in depth',ids:['curriculum','physics-course']}];
 
 function LearningExample({item}: {item: LearningVisual}) {
   const [labelled,setLabelled]=useState(true);
@@ -79,10 +80,13 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
       {!matches.length&&<p role="status">No learning topics match your search.</p>}
     </div>}
     {area === 'anatomy' && <><ExposureReferenceLibrary mode="atlas" onPractise={onPractiseProjection}/><AdditionalAnatomy/></>}
-    {(area === 'curriculum' || area === 'physics-course') && <Suspense fallback={<p role="status">Loading course…</p>}>
+    {(area === 'curriculum' || area === 'physics-course') && <Suspense fallback={<p role="status">Loading lesson…</p>}>
       {area === 'curriculum' ? <RadiographyCurriculum/> : <ImagingPhysicsCourse/>}
     </Suspense>}
     {area && LEARNING_VISUALS[area] && area !== 'anatomy' && area !== 'pathology' && area !== 'reference' && <VisualExamples items={LEARNING_VISUALS[area]}/>}
+    {area==='room'&&<PhysicsFigure kind="room"/>}
+    {area==='physics'&&<><PhysicsFigure kind="tube"/><PhysicsFigure kind="interaction"/></>}
+    {area==='exposure'&&<PhysicsFigure kind="geometry"/>}
     {module && area !== 'pathology' && <article className="learning-topic learning-detail"><h2>{module.title}</h2>
       <ul>{module.points.map(point => <li key={point}>{point}</li>)}</ul>
     </article>}
@@ -101,7 +105,7 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
     </div>}
     {area === 'reporting' && <article className="learning-detail"><h2>Review an acquired image</h2>
       <p>Choose an examination, position the patient and expose an image. After a fully manual exposure, record your independent judgement to unlock a review of positioning, anatomy coverage, centring, collimation, rotation, exposure and artefacts.</p>
-      <p>Structured report entry is not yet available.</p>
+      <p>Practise describing the finding, its location and your recommended next action.</p>
       <button onClick={onXray}>Choose an X-ray examination</button>
     </article>}
   </section>;

@@ -46,3 +46,5 @@
 .course-table {overflow-x: auto;}
 .course-table table {border-collapse: collapse; width: 100%;}
 .course-table td, .course-table th {padding: .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid currentColor;}
+
+.physics-figure{margin:1.2rem 0;padding:1rem;border:1px solid #355066;border-radius:14px;background:#142737;overflow:hidden}.physics-figure h3{margin:0 0 .8rem}.physics-figure button{margin:.7rem 0}.physics-figure li{margin:.45rem 0;line-height:1.55}.physics-figure figcaption{font-size:.85rem;opacity:.8}.physics-figure svg{display:block;max-width:100%}
