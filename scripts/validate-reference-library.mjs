@@ -102,6 +102,25 @@ try{
     await course.locator('summary').first().click();
     assert.ok(await course.locator('details[open] p').first().isVisible());
     assert.ok(await course.locator('a[href*="radiopaedia.org/cases/"]').count()>0);
+    if(id==='curriculum'){
+      const lesson=course.locator('details').first();
+      await lesson.getByRole('button',{name:'Continue to worked example'}).click();
+      assert.equal(await lesson.locator('[data-stage="example"]').isVisible(),true);
+      await lesson.getByRole('button',{name:'Test your knowledge',exact:true}).click();
+      const ids=new Set();
+      for(let k=0;k<4;k++){
+        const stage=lesson.locator('[data-stage="test"]');
+        ids.add(await stage.getAttribute('data-case-id'));
+        assert.equal(await stage.getByRole('button',{name:'Check answer'}).isDisabled(),true);
+        await stage.getByRole('radio').first().check();
+        await stage.getByRole('button',{name:'Check answer'}).click();
+        assert.match(await stage.getByRole('status').innerText(),/Best answer:/);
+        await stage.getByRole('button',{name:'Next scenario'}).click();
+        assert.equal(await stage.getByRole('status').count(),0);
+      }
+      assert.equal(ids.size,4);
+      assert.equal(await lesson.locator('[data-stage="test"]').getAttribute('data-case-id'),[...ids][0]);
+    }
     if(id==='physics-course'){
       assert.equal(await course.locator('.physics-figure svg').count(),9);
       const figure=course.locator('.physics-figure').first();
