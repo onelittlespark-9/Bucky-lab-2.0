@@ -86,6 +86,16 @@ export async function loadRegisteredChestCandidate(binary:File,metadata:File):Pr
 }
 
 /** Fetch an opaque mesh asset, not a .gz HTTP representation or a CT volume. */
+export type ChestAnatomySource='atlas'|'scan'|'radregistry';
+export function defaultChestSource(projection:string):ChestAnatomySource {
+ // The matched PA review favours the registered mesh with source vascular anatomy.
+ // Other projections keep their existing default pending projection-specific review.
+ return projection==='PA erect'?'radregistry':'atlas';
+}
+export function loadChestSource(projection:string,source=defaultChestSource(projection)){
+ return source==='atlas'?loadRegionalMesh('Chest',projection):loadHostedChestCandidate(source);
+}
+
 export async function loadHostedChestCandidate(source:'scan'|'radregistry'='scan'):Promise<RegionalMesh>{
  const root=source==='radregistry'?'/anatomy/radregistry-chest/':'/anatomy/registered-chest/';
  const [mesh,metadata]=await Promise.all([fetch(root+'chest.meshpack.bin',{cache:'no-cache',signal:AbortSignal.timeout(45000)}),fetch(root+'chest.json',{cache:'no-cache',signal:AbortSignal.timeout(45000)})]);

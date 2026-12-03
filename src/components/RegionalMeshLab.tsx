@@ -5,7 +5,7 @@ import {regionalPresetField} from '../core/projection-material-path';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
-import {loadRegionalMesh,loadRegisteredChestCandidate,loadHostedChestCandidate,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,type RegionalMesh} from '../core/regional-mesh';
+import {loadRegionalMesh,loadRegisteredChestCandidate,defaultChestSource,loadChestSource,type ChestAnatomySource,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,type RegionalMesh} from '../core/regional-mesh';
 import {type MeshRegion} from '../core/mesh-regions';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,positioningViewport} from '../core/detector-workspace';
@@ -17,7 +17,7 @@ const noElbow:ElbowModel={triangles:[],medial:[0,0,0],lateral:[1,0,0]};
 export function RegionalMeshLab({position,onBack,onAccept}:{position:RadiographicPosition;onBack:()=>void;onAccept?:()=>void}){
  const region=position.region as MeshRegion,torso=region==='Chest'||region==='Abdomen';
  const [dw,dh]=regionalDetectorCm(position),w=dw*10,h=dh*10;
- const [candidateFiles,setCandidateFiles]=useState<File[]>([]),[candidateLoading,setCandidateLoading]=useState(true),[source,setSource]=useState<'atlas'|'scan'|'radregistry'>('atlas');
+ const [candidateFiles,setCandidateFiles]=useState<File[]>([]),[candidateLoading,setCandidateLoading]=useState(true),[source,setSource]=useState(()=>region==='Chest'?defaultChestSource(position.projection):'atlas' as ChestAnatomySource);
  const [usedAid,setUsedAid]=useState(false);
  const [reviewed,setReviewed]=useState(false);
  const [mode,setMode]=useState<ExposureMode>('preset'),[showAOI,setShowAOI]=useState(false);
@@ -28,7 +28,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const [field,setField]=useState(()=>regionalPresetField(region));
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null),frame=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;field:typeof field;resize:boolean}|null>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);setCandidateLoading(true);setExposed(false);
-  const task=region==='Chest'&&source!=='atlas'?loadHostedChestCandidate(source):loadRegionalMesh(region,position.projection);
+  const task=region==='Chest'?loadChestSource(position.projection,source):loadRegionalMesh(region,position.projection);
   task.then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError('Anatomy unavailable: '+String(e))}).finally(()=>{if(alive)setCandidateLoading(false)});
   return()=>{alive=false};
  },[region,position.projection,retry,source]);
@@ -42,7 +42,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
  const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed]);
  const relativeFluence=useMemo(()=>{if(!result)return null;let sum=0,count=0;for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i]){sum+=result.detectorSignal[i];count++;}return count?sum/count:0;},[result,region]);
- const processed=useMemo(()=>exposed&&region==='Chest'&&result?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail}):null,[exposed,region,result,w,h,brightness,contrast,detail,mas]);
+ const processed=useMemo(()=>exposed&&region==='Chest'&&result&&(brightness!==0||contrast!==1||detail!==1)?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail}):null,[exposed,region,result,w,h,brightness,contrast,detail,mas]);
  const torsoPreview=useMemo(()=>!exposed&&anatomy?renderRoomSurface(anatomy,geometry,viewport.scale,viewport.offsetYmm):null,[exposed,torso,anatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
  useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
   const preview=!exposed?torsoPreview:null, pixels=exposed?(processed??result?.radiograph):preview?.data;
@@ -55,7 +55,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   if(exposed&&!wasExposed.current&&pixels)c.closest('[data-testid="tube-eye-viewport"]')?.scrollIntoView({block:'start',behavior:'instant'});
   wasExposed.current=exposed;
  },[result,torsoPreview,processed,exposed,w,h,orientation]);
- function chooseSource(next:'atlas'|'scan'|'radregistry'){
+ function chooseSource(next:ChestAnatomySource){
   setCandidateLoading(true);setExposed(false);setError('');setModel(null);setSource(next);setRetry(v=>v+1);
  }
  async function importCandidate(){

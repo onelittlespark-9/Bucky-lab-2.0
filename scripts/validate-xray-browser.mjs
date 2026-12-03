@@ -2,8 +2,9 @@
 // Clinical accuracy is a separate review.
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
-const mobile=process.env.BROWSER==='webkit';
-const browser=mobile?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
+const useWebKit=process.env.BROWSER==='webkit';
+const mobile=useWebKit||process.env.VIEWPORT==='mobile';
+const browser=useWebKit?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
 try{
  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
  const requests=[],errors=[],assetResponses=[];
@@ -21,8 +22,9 @@ try{
  assert.equal(await workspace.locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
  const expose=page.getByTestId('sim-expose');
  await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="sim-expose"]');return el instanceof HTMLButtonElement&&!el.disabled},null,{timeout:90000});
- assert.ok(requests.includes('/anatomy/regional/chest.bin'),'Missing chest mesh');
- assert.ok(requests.includes('/anatomy/regional/chest.json'),'Missing anatomical registration');
+ assert.ok(requests.includes('/anatomy/radregistry-chest/chest.meshpack.bin'),'PA chest must load its registered mesh');
+ assert.ok(requests.includes('/anatomy/radregistry-chest/chest.json'),'Missing anatomical registration');
+ assert.match(await page.getByTestId('chest-anatomy-source').innerText(),/Registered DVC \+ BodyParts3D/);
  assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Independent CT volume loaded in mesh workspace');
  const room=page.getByTestId('regional-xray-room');
  assert.equal(await room.getAttribute('data-beam'),'horizontal');
@@ -67,6 +69,13 @@ try{
   console.log('Hosted registered scan geometry loaded and exposed');
  }
  if(process.env.RADREGISTRY_CHEST_REVIEW==='1'){
+  // New PA default is DVC; exercise explicit selection from a different source as well.
+  if((await page.getByTestId('chest-anatomy-source').innerText()).includes('Registered DVC')){
+   await page.getByRole('button',{name:'Use reference atlas',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')==='atlas',null,{timeout:90000});
+   await expose.click();
+   await canvas.waitFor();
+  }
   const previous=await canvas.evaluate(c=>c.toDataURL());
   await page.getByRole('button',{name:'Try DVC + BodyParts3D anatomy',exact:true}).click();
   await page.waitForFunction(()=>['ready','error'].includes(document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')??''),null,{timeout:90000});

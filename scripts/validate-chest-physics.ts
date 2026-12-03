@@ -17,6 +17,25 @@ assert.ok(relativeDetectorFluence(lung,6,180)>relativeDetectorFluence(lung,3,180
 assert.ok(relativeDetectorFluence(lung,3,180)>relativeDetectorFluence(lung,3,200));
 const px=processChestImage(new Float32Array([lung,soft,100]),new Uint8Array([1,1,0]),3,1,{detail:0});
 assert.ok(px[4]>px[0]&&px[8]===8);
+// Separate occupied ray intervals must not bridge mediastinal gaps. Reversing the
+// winding of the entire model does not change its material budget.
+import {orientedMaterialIntervals,occupiedPath} from '../src/core/projection-material-path';
+const shells=[2,1,8,-1,12,1,18,-1,14,1,20,-1];
+const tissue=orientedMaterialIntervals(shells)!;
+assert.deepEqual(tissue,[[2,8],[12,20]]);
+assert.deepEqual(orientedMaterialIntervals(shells.map((v,i)=>i%2?-v:v)),tissue);
+assert.deepEqual(orientedMaterialIntervals([0,1,5,-1,5,1,10,-1]),[[0,10]]);
+assert.equal(orientedMaterialIntervals([0,1,5,1,10,-1]),null,'Open surfaces used measured chord fallback');
+assert.equal(occupiedPath(tissue,[[6,14]],4,19),7,'Heart substitutes only where it intersects occupied lung');
+assert.equal(occupiedPath([...tissue,[6,15]],[],0,30),18,'Overlapping lungs must be counted once');
+assert.ok(chestRay({...path,bone:30,trabecular:22},s)<chestRay({...path,bone:30},s));
+assert.ok(chestRay({...path,bone:30,trabecular:22},s)>lung,'Attenuating vertebrae remain visible');
+
+const ramp=Float32Array.of(.2,1.1,2,3.1,4,5,7,10),grayRamp=processChestImage(ramp,new Uint8Array(ramp.length).fill(1),ramp.length,1,{detail:0});
+for(let i=1;i<ramp.length;i++)assert.ok(grayRamp[i*4]>=grayRamp[(i-1)*4],'Chest display must remain monotonic');
+assert.ok(grayRamp[5*4]-grayRamp[4*4]<grayRamp[3*4]-grayRamp[2*4],'Bright shoulder must compress high attenuation');
+assert.ok(grayRamp.at(-4)!<210,'White shoulder must retain headroom at the default setting');
+
 console.log('Chest attenuation, tissue substitution, vessel contrast, kVp, fluence and collimation processing passed.');
 
 // Two synthetic closed lung envelopes exercise the augmentation and registration
@@ -56,6 +75,7 @@ assert.ok(atlasVascularPixels>100,'Synthetic atlas vascular network must measura
 const atlasVisiblePixels=vascular.lineIntegral.filter((v,i)=>v>plain.lineIntegral[i]+.015&&vascular.radiograph[i*4]>plain.radiograph[i*4]+1).length;
 assert.ok(atlasVisiblePixels>50,'Synthetic vascular attenuation must survive display processing');
 console.log({atlasVascularPixels,atlasVisiblePixels});
+assert.deepEqual(vascular.radiograph,processChestImage(vascular.displayLine,vascular.fieldMask,detector.width,detector.height),'The learning and simulator chest pipelines must share the same default processing');
 assert.equal(vascular.fieldMask[0],0);assert.equal(vascular.detectorSignal[0],0);
 console.log('Shared vessel geometry, pose, exposure contribution and field mask regression passed.');
 

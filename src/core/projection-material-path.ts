@@ -18,3 +18,41 @@ export function pairedMaterialPath(hits: number[], entry: number, exit: number):
 export function regionalPresetField(region:string) {
  return ['Chest','Abdomen','Pelvis','Lumbar spine','Thoracic spine','Cervical spine'].includes(region)?{x:0,y:0,width:100,height:100}:{x:10,y:10,width:80,height:80};
 }
+
+export type DepthInterval = readonly [number, number];
+
+/** Closed oriented surfaces: zero winding is air, nonzero winding is tissue.
+ * Same-facing hits from a shared triangle edge count once. Overlapping closed
+ * shells are a union, whereas gaps between separate shells stay unfilled. */
+export function orientedMaterialIntervals(hits: number[]): DepthInterval[] | null {
+ const roots: {z:number; sign:number}[]=[];
+ for(let i=0;i<hits.length;i+=2)roots.push({z:hits[i],sign:hits[i+1]});
+ roots.sort((a,b)=>a.z-b.z);
+ const intervals:DepthInterval[]=[];
+ let winding=0,start=0;
+ for(let i=0;i<roots.length;){
+  const z=roots[i].z;
+  let positive=0,negative=0;
+  do{if(roots[i].sign>0)positive++;else negative++;i++;}while(i<roots.length&&roots[i].z-z<.001);
+  // Opposite-facing coincident walls of contiguous layers cancel.
+  const next=winding+Math.sign(positive-negative);
+  if(!winding&&next)start=z;
+  if(winding&&!next&&z>start)intervals.push([start,z]);
+  winding=next;
+ }
+ return winding?null:intervals;
+}
+
+/** Union clipped source intervals before subtracting a separate tissue volume. */
+export function occupiedPath(intervals: readonly DepthInterval[], exclusions: readonly DepthInterval[], entry: number, exit: number): number {
+ const ordered=intervals.map(([a,b])=>[Math.max(entry,a),Math.min(exit,b)] as DepthInterval).filter(([a,b])=>b>a).sort((a,b)=>a[0]-b[0]);
+ let length=0,lo=Infinity,hi=-Infinity;
+ const surviving=(a:number,b:number)=>Math.max(0,b-a)-exclusions.reduce((total,[c,d])=>total+Math.max(0,Math.min(b,d)-Math.max(a,c)),0);
+ for(const [a,b] of ordered){
+  if(a<=hi){hi=Math.max(hi,b);continue;}
+  if(hi>lo)length+=surviving(lo,hi);
+  lo=a;hi=b;
+ }
+ if(hi>lo)length+=surviving(lo,hi);
+ return Math.max(0,length);
+}
