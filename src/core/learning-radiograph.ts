@@ -3,11 +3,11 @@ import {ELBOW_PIXELS, loadElbowMesh, poseElbowWithEnvelope, projectElbow, type E
 import {regionalPresetField} from './projection-material-path';
 import {RADIOGRAPHIC_POSITIONS} from './radiographic-positions';
 import {chestDisplayOrientation, orientRadiograph} from './radiograph-orientation';
-import {loadRegionalMesh, poseRegionalMesh} from './regional-mesh';
+import {loadChestSource, poseRegionalMesh} from './regional-mesh';
 
 export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-slight-rotation';
 let elbow: ReturnType<typeof loadElbowMesh> | undefined;
-let chest: ReturnType<typeof loadRegionalMesh> | undefined;
+let chest: ReturnType<typeof loadChestSource> | undefined;
 const reusable = <T>(load: () => Promise<T>, reset: () => void) => load().catch(error => { reset(); throw error; });
 const emptyMesh: ElbowModel = {triangles:[], medial:[0,0,0], lateral:[1,0,0]};
 
@@ -19,12 +19,12 @@ async function projectReviewImage(id: ReviewImage) {
   const {kVp,mAs,sidCm,grid}=projection.exposure;
   const f=regionalPresetField('Chest');
   const field=isChest
-    ? {x:f.x*w/100,y:f.y*h/100,width:f.width*w/100,height:(id==='chest-clipped'?78:f.height)*h/100}
+    ? {x:f.x*w/100,y:f.y*h/100,width:f.width*w/100,height:(id==='chest-clipped'?63:f.height)*h/100}
     : id==='elbow-clipped'?{x:20,y:20,width:158,height:200}:{x:20,y:20,width:260,height:200};
   const rotation=id==='chest-slight-rotation'?4:0;
   const settings:ElbowSettings={view:lateral?'Lateral':'AP',flexion:lateral?90:0,rotation,patientX:0,patientY:0,field,kVp,mAs,sidCm,tubeAngleDeg:projection.tubeAngleDeg,detector:{grid:!!grid,seed:23,scatterStrength:.08}};
   if(isChest){
-    const model=await (chest??=reusable(()=>loadRegionalMesh('Chest','PA erect'),()=>{chest=undefined;}));
+    const model=await (chest??=reusable(()=>loadChestSource('PA erect'),()=>{chest=undefined;}));
     const posed=poseRegionalMesh(model,'Chest','PA erect',rotation,0,0);
     const result=projectElbow(emptyMesh,settings,posed,{width:w,height:h});
     return {width:w,height:h,pixels:orientRadiograph(result.radiograph,w,h,!!chestDisplayOrientation(posed,'PA erect')?.flip)};

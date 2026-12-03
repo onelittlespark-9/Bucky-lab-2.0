@@ -1,6 +1,6 @@
 import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
 import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
-import {pairedMaterialPath} from './projection-material-path';
+import {occupiedPath,orientedMaterialIntervals,pairedMaterialPath,type DepthInterval} from './projection-material-path';
 import {projectAbdomenDensity,type AbdomenPose} from './abdomen-density';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector} from './detector-physics';
@@ -75,6 +75,16 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const heartChord=posed.heartChordLayer===undefined?null:chords[posed.heartChordLayer];
  const heartWeight=posed.heartChordLayer===undefined?0:posed.materialWeights?.[posed.heartChordLayer]??0;
  const lungChordLayers=posed.lungChordLayers??[];
+ const axialBoneLayers=chestNames?.flatMap((n,i)=>i<boneCount&&/spine|vertebra/.test(n)?[i]:[])??[];
+ const organHits=chestNames?Array.from({length:layerCount},(_,l)=>lungChordLayers.includes(l)||l===posed.heartChordLayer?new Map<number,number[]>():null):[];
+ const organIntervals=(l:number,i:number):DepthInterval[]=>{
+  const hits=organHits[l]?.get(i),ch=chords[l];
+  if(!ch||ch.exit[i]<=ch.entry[i])return [];
+  const intervals=hits?orientedMaterialIntervals(hits):null;
+  // Keep the existing measured envelope for source patches with open winding.
+  return intervals?.length?intervals:[[ch.entry[i],ch.exit[i]]];
+ };
+
  const depth=new Float32Array(n).fill(-Infinity),shading=new Float32Array(n),isMuscle=new Uint8Array(n);
  const angleTan=Math.tan((settings.tubeAngleDeg??0)*Math.PI/180),sid=settings.sidCm?Math.max(700,settings.sidCm*10):null;
  function screen(i:number):Point{
@@ -98,6 +108,8 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    layers[bone][i]+=Math.sign(det)*z;
    const hits=intervalHits[bone],f=settings.field;
    if(hits&&x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height){const previous=hits.get(i);if(previous)previous.push(z);else hits.set(i,[z]);}
+   const organ=organHits[bone];
+   if(organ&&x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height){const previous=organ.get(i);if(previous)previous.push(z,Math.sign(det));else organ.set(i,[z,Math.sign(det)]);}
    const chord=chords[bone];if(chord){chord.entry[i]=Math.min(chord.entry[i],z);chord.exit[i]=Math.max(chord.exit[i],z);}
    if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=bone>=boneCount?1:0;}
   }
@@ -121,18 +133,21 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
   if(inside&&spectrum&&skinLayer>=0){
    const enabled=(l:number)=>posed.materialWeights?.[l]!==0;
    const skin=chords[skinLayer],envelope=skin&&enabled(skinLayer)?Math.max(0,skin.exit[i]-skin.entry[i]):0;
-   let lung=0;
-   for(const l of lungChordLayers){const c=chords[l];if(!c||!skin||!enabled(l))continue;
-    const lo=Math.max(c.entry[i],skin.entry[i]),hi=Math.min(c.exit[i],skin.exit[i]);
-    if(hi>lo)lung+=hi-lo-(heartChord?chordOverlap(lo,hi,heartChord.entry[i],heartChord.exit[i]):0);
-   }
+   const heartLayer=posed.heartChordLayer;
+   const heart=heartLayer!==undefined&&enabled(heartLayer)?organIntervals(heartLayer,i):[];
+   const lungs:DepthInterval[]=[];
+   for(const l of lungChordLayers)if(enabled(l))lungs.push(...organIntervals(l,i));
+   const lung=envelope&&skin?occupiedPath(lungs,heart,skin.entry[i],skin.exit[i]):0;
    const length=(l:number)=>enabled(l)?Math.abs(layers[l][i]):0;
    let bone=0;for(let l=0;l<boneCount;l++)bone+=length(l);
+   // Retain a compact shell contribution on wide vertebral chords without
+   // treating the whole vertebral body as solid, uniformly dense bone.
+   const trabecular=axialBoneLayers.reduce((sum,l)=>sum+Math.max(0,length(l)-4),0);
    const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0),airway=airwayLayers.reduce((sum,l)=>sum+length(l),0);
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
    const fatLayer=chestNames?.indexOf('ct_hu_fat')??-1,fat=fatLayer>=0?length(fatLayer):0;
    const intermediateLayer=chestNames?.indexOf('ct_lung_intermediate')??-1,denseLayer=chestNames?.indexOf('ct_lung_dense')??-1;
-   lineIntegral[i]=chestRay({envelope,lung,bone,vessel,airway,fat,lungIntermediate:intermediateLayer>=0?length(intermediateLayer):0,lungDense:denseLayer>=0?length(denseLayer):0},spectrum,obliquity);
+   lineIntegral[i]=chestRay({envelope,lung,bone,trabecular,vessel,airway,fat,lungIntermediate:intermediateLayer>=0?length(intermediateLayer):0,lungDense:denseLayer>=0?length(denseLayer):0},spectrum,obliquity);
   }
   if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   if(inside&&spectrum&&regionalLayer!==undefined){
@@ -147,7 +162,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))}):null;
  const displayLine=response?.displayLine??lineIntegral;
  if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
- return {width:w,height:h,surface,radiograph:posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral):posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{}):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
+ return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h):posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
 const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();

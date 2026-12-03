@@ -41,22 +41,8 @@ jobs:
           python3 -m pip install --user Pillow==11.3.0
           python3 scripts/create-exposure-demonstrations.py
 
-      - name: Acquire and qualify registered chest review anatomy
-        run: |
-          python3 -m venv /tmp/bucky-chest-venv
-          /tmp/bucky-chest-venv/bin/pip install 'pyvista==0.49.2' numpy scipy scikit-image
-          /tmp/bucky-chest-venv/bin/python scripts/acquire-registered-chest.py --out build/registered-scan-chest
-          node --import tsx scripts/validate-registered-scan-chest.ts
-          node scripts/prepare-registered-chest-assets.mjs
-      - name: Assemble RadRegistry-credited chest review anatomy
-        run: |
-          /tmp/bucky-chest-venv/bin/pip install trimesh
-          /tmp/bucky-chest-venv/bin/python scripts/acquire-radregistry-anatomy.py
-          /tmp/bucky-chest-venv/bin/python scripts/prepare-bp3d-chest-tissues.py
-          node scripts/import-anatomy-models.mjs
-          node --import tsx scripts/pack-radregistry-chest-review.ts
-          node --import tsx scripts/validate-radregistry-chest.ts
-          node scripts/prepare-registered-chest-assets.mjs radregistry
+      - name: Prepare and qualify chest anatomy
+        run: bash scripts/prepare-build-chest.sh
 
       - name: Typecheck
         run: npm run typecheck
