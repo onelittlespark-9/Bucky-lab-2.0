@@ -96,3 +96,12 @@ const side=processChestImage(sideInput,sideMask,5,1,{view:'lateral',detail:0});
 const front=processChestImage(sideInput,sideMask,5,1,{detail:0});
 assert.ok(side[8]-side[0]>1.6*(front[8]-front[0]),'Lateral mid-range visibility');
 assert.equal(side[16],8,'Lateral processing must not leak across the field');
+
+// In the lateral pose the near skin can be outside ±100 mm in neutral X.
+// Receptor support must use the rotated coordinates instead.
+const flankMesh={...mesh,positions:mesh.positions.slice()};
+for(let i=0;i<flankMesh.layers.length;i++)if(flankMesh.layers[i]===2)for(let j=0;j<9;j+=3)flankMesh.positions[i*9+j]*=1.45;
+const lateral=poseRegionalMesh(flankMesh,'Chest','Lateral erect',0,0,0);
+let contact=Infinity;
+for(let i=0;i<lateral.positions.length;i+=3)if(Math.abs(lateral.positions[i])<100&&Math.abs(lateral.positions[i+1])<110)contact=Math.min(contact,lateral.positions[i+2]);
+assert.ok(Math.abs(contact-8)<.02,'Lateral near flank must remain above the fixed receptor plane');
