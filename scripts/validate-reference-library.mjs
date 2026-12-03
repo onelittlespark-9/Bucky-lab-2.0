@@ -35,13 +35,64 @@ try{
   for(const {id,title} of topics){
    await hub.getByRole('button',{name:title,exact:false}).click();
    assert.equal(await hub.locator('h1').innerText(),title);
-   assert.equal(await hub.locator('canvas, .reference-patient').count(),0);
+   assert.equal(await hub.locator('canvas:not(.recon-figure canvas), .reference-patient').count(),0);
    if(id!=='pathology'&&id!=='curriculum'&&id!=='physics-course'){const visual=hub.getByRole('region',{name:'Understand through visual examples'});assert.equal(await visual.count(),1);const toggle=visual.getByRole('button',{name:'Show comparison'}).first();await toggle.click();assert.equal(await visual.getByRole('button',{name:'Show reference'}).count(),1);await visual.getByRole('button',{name:'Show reference'}).click();}
    if(title==='X-ray physics' || title==='Exposure factors' || title==='Room setup' || title==='Image critique & reporting'){
     assert.equal(await hub.locator('.learning-example--clinical').count(),2);
     const srcs=await hub.locator('.learning-example-image').evaluateAll(nodes=>nodes.map(el=>new URL(el.src).pathname));
     assert.ok(srcs.every(src=>src.startsWith('/clinical-reference/')),title+' must use sourced/derived imaging');
     assert.equal(await hub.locator('.learning-clinical-credit a').count(),2);
+   }
+   if(id==='reporting'){
+    const worked=hub.locator('[data-review-case="worked-elbow"]');
+    const frame=worked.locator('[data-recon="elbow-clipped"][data-state="ready"] canvas');
+    await frame.waitFor();
+    assert.ok(await frame.evaluate(el=>{const {width:w,height:h}=el;
+      const rgba=el.getContext('2d').getImageData(0,0,w,h).data;
+      return rgba[(Math.round(h/2)*w+195)*4] < 15 && rgba.some((v,i)=>i%4===0&&v>100);
+    }),'Clipped elbow must contain anatomy within, and masking beyond, its field edge');
+    assert.equal(await worked.getByRole('button',{name:'Submit review'}).isDisabled(),true);
+    assert.equal(await worked.locator('[data-review-feedback]').count(),0);
+    assert.equal(await worked.getByRole('button',{name:'Show simulator comparison'}).count(),0);
+    if(process.env.RECON_CAPTURE_DIR) await frame.screenshot({path:process.env.RECON_CAPTURE_DIR+'/worked-elbow-clipped.png'});
+    await worked.getByRole('radio').nth(1).check();
+    await worked.getByRole('button',{name:'Submit review'}).click();
+    assert.equal(await worked.locator('.platecaann-steps dt').count(),10);
+    assert.match(await worked.locator('[data-review-feedback]').innerText(),/Correct/);
+    await worked.getByRole('button',{name:'Show simulator comparison'}).click();
+    const completeElbow=worked.locator('[data-recon="elbow-lateral"][data-state="ready"] canvas');
+    await completeElbow.waitFor();
+    if(process.env.RECON_CAPTURE_DIR) await completeElbow.screenshot({path:process.env.RECON_CAPTURE_DIR+'/worked-elbow-reference.png'});
+    await worked.getByRole('button',{name:'Show clinical reference'}).click();
+    const clinical=worked.getByRole('img',{name:'Published lateral elbow'});
+    await clinical.evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Clinical reference did not render');});
+    await hub.getByRole('button',{name:'3. Knowledge check',exact:true}).click();
+    const first=hub.locator('[data-review-case="chest-bases"]');
+    const clipped=first.locator('[data-review-primary] [data-recon="chest-clipped"][data-state="ready"] canvas');
+    await clipped.waitFor();
+    if(process.env.RECON_CAPTURE_DIR) await clipped.screenshot({path:process.env.RECON_CAPTURE_DIR+'/chest-clipped.png'});
+    await first.getByRole('radio').nth(0).check();
+    assert.equal(await first.getByRole('button',{name:'Submit review'}).isDisabled(),true);
+    await first.getByRole('radio').nth(5).check();
+    await first.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await first.innerText(),/Session score 2\/2/);
+    await first.getByRole('button',{name:'Show simulator comparison'}).click();
+    const completeChest=first.locator('[data-recon="chest-pa"][data-state="ready"] canvas');
+    await completeChest.waitFor();
+    if(process.env.RECON_CAPTURE_DIR) await completeChest.screenshot({path:process.env.RECON_CAPTURE_DIR+'/chest-reference.png'});
+    assert.notEqual(await clipped.evaluate(c=>c.toDataURL()),await completeChest.evaluate(c=>c.toDataURL()),'A corrected acquisition must change the reconstruction');
+    await first.getByRole('button',{name:'Next image case'}).click();
+    const second=hub.locator('[data-review-case="elbow-second-view"]');
+    await second.locator('[data-state="ready"] canvas').waitFor();
+    assert.equal(await second.locator('[data-review-feedback]').count(),0);
+    assert.equal(await second.getByRole('radio',{checked:true}).count(),0);
+    assert.match(await second.innerText(),/Session score 2\/2/);
+    await second.getByRole('button',{name:'Skip to next image case'}).click();
+    const third=hub.locator('[data-review-case="chest-adequacy"]');
+    await third.locator('[data-state="ready"] canvas').waitFor();
+    await third.getByRole('button',{name:'Read image description'}).click();
+    assert.match(await third.innerText(),/Both lung apices/);
+    assert.ok(await third.evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth),'Review must fit on mobile without horizontal scrolling');
    }
    if(title==='Exposure factors'){
     const areaSelect=hub.getByLabel('Exposure anatomical area');

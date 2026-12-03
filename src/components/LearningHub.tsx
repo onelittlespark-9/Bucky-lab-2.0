@@ -16,7 +16,7 @@ const AREAS = [
   {id: 'physics-course', title: 'Imaging Physics from Atoms to Advanced Modalities', summary: 'Study atoms, X-ray production, CT, ultrasound, MRI, fluoroscopy and nuclear medicine.'},
   ...LEARNING_MODULES.map(m => ({id: m.topic, title: m.title, summary: m.summary})),
   {id: 'reference', title: 'Examination reference', summary: 'Find written positioning, centring, collimation and image evaluation guidance by projection.'},
-  {id: 'reporting', title: 'Image critique & reporting', summary: 'Practise a systematic image review in the radiography workspace.'},
+  {id: 'reporting', title: 'Image critique & reporting', summary: 'Review reconstructed X-rays, compare clinical references and practise deciding when a repeat is justified.'},
 ];
 
 const LEARNING_GROUPS=[{title:'Anatomy & image interpretation',ids:['anatomy','pathology','reporting']},{title:'Positioning & practical skills',ids:['positioning','reference','room']},{title:'Image production & physics',ids:['exposure','physics']},{title:'Explore in depth',ids:['curriculum','physics-course']}];
@@ -80,6 +80,7 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
       </button>)}</div></section>})}
       {!matches.length&&<p role="status">No learning topics match your search.</p>}
     </div>}
+    {area==='reporting'&&<Suspense fallback={<p role="status">Loading image review…</p>}><RadiographyCurriculum imageReviewOnly/></Suspense>}
     {area&&area!=='pathology'&&area!=='curriculum'&&area!=='physics-course'&&<VisualConcepts key={area} area={area}/>}
     {area === 'anatomy' && <><ExposureReferenceLibrary mode="atlas" onPractise={onPractiseProjection}/><AdditionalAnatomy/></>}
     {(area === 'curriculum' || area === 'physics-course') && <Suspense fallback={<p role="status">Loading lesson…</p>}>
