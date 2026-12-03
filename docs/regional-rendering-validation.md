@@ -108,3 +108,37 @@ have not been qualified. The re-extracted shell remains offline.
 python scripts/fit-lateral-chest-review.py --coupled-girdle --extract-shell
 node --import tsx scripts/render-lateral-fit-review.ts
 ```
+
+### Volume-matched skin through shoulder elevation
+
+The new offline motion pass fits a smooth signed-distance contour to the
+same posed skin, selecting the contour to match the signed volume of that
+input mesh rather than padding the outward edge. It simplifies small surface
+triangles before the independent containment and crossing checks, not by
+weakening either threshold. Bones and organs retain their registered
+geometry and the same shoulder-chain motion. No clinical volume data is used.
+
+The pass samples 0°, 40°, 80°, 120° and 165° against the same registered
+anatomical surface samples. It rejects any pose with a split or open shell,
+degenerate faces, detected non-adjacent crossings, more than 2% signed
+volume error, or any required structure below 99% sampled containment.
+These are discrete engineering checks. They cannot prove continuous motion,
+clinical positioning accuracy, or equal soft-tissue thickness everywhere.
+
+```sh
+# Offline dependencies in addition to the previous fit: scikit-image and fast-simplification.
+python scripts/test-shoulder-girdle-fit.py
+python scripts/validate-chest-motion.py --export-pair
+node --import tsx scripts/render-lateral-fit-review.ts build/radregistry-source-review/motion-review
+```
+
+**Measured outcome:** the full five-angle screen passed. Each pose enclosed
+all 44 tested structures at the existing threshold, had no detected
+non-adjacent crossings, and stayed within 0.26% of the input signed volume.
+The previous 4 mm shell grew 5.9%–6.5% at its two tested endpoints. Average
+neighboring-face angle in the shoulder band fell from 5.16° to 3.92° at rest
+and from 5.43° to 4.25° raised. Two sub-0.04 mm edge collapses corrected one
+sliver at each of 0° and 40° without loosening the degeneracy threshold.
+The six synthetic fit tests and full application build passed. The improved
+surface is still offline: it does not yet establish interactive pose
+continuity or adequate lateral detail behind the heart and diaphragm.

@@ -161,9 +161,7 @@ def assess(skin, faces, samples, baseline=None):
     return report
 
 
-def run(out, degrees, coupled=False, repair=False):
-    if not out.resolve().is_relative_to(ROOT.resolve()):
-        raise ValueError("Review assets must stay in the offline review directory")
+def load_fit_inputs():
     fit = ROOT / "makehuman-fit"
     with np.load(fit / "rest-body.npz", allow_pickle=False) as archive:
         rest, faces = archive["vertices"].astype(float), archive["faces"]
@@ -172,6 +170,27 @@ def run(out, degrees, coupled=False, repair=False):
     geometry, meta = read_chest()
     samples = sample_surfaces(geometry, seed=9739)
     skin = fit_skin(rest, weights, joints)
+    return rest, faces, joints, weights, geometry, meta, samples, skin
+
+
+def review_pack(vertices, faces, structures, bone_count):
+    header = np.array([0x32474D52, 0, len(structures), bone_count], dtype="<u4")
+    pack = []
+    for layer, (label, xyz) in enumerate(structures.items()):
+        if label == "skin":
+            xyz = vertices[faces]
+        data = np.empty(len(xyz), dtype=[("layer", "<u4"), ("xyz", "<f4", (3, 3))])
+        data["layer"], data["xyz"] = layer, xyz - ORIGIN
+        pack.append(data)
+    header[1] = sum(map(len, pack))
+    packed = b"".join([header.tobytes(), *(block.tobytes() for block in pack)])
+    return packed
+
+
+def run(out, degrees, coupled=False, repair=False):
+    if not out.resolve().is_relative_to(ROOT.resolve()):
+        raise ValueError("Review assets must stay in the offline review directory")
+    rest, faces, joints, weights, geometry, meta, samples, skin = load_fit_inputs()
     report = {
         "schema": 1, "status": "offline experiment; not eligible for deployment",
         "referencePackSha256": meta["binarySha256"],
@@ -236,16 +255,7 @@ def run(out, degrees, coupled=False, repair=False):
                                           and abs(stats["volumeChangePercent"]) <= 8
                                           and stats["nonAdjacentCrossings"] == 0)
             report["reExtractedShell"][name] = stats
-        header = np.array([0x32474D52, 0, len(structures), len(meta["bones"])], dtype="<u4")
-        pack = []
-        for layer, (label, xyz) in enumerate(structures.items()):
-            if label == "skin":
-                xyz = vertices[skin_faces]
-            data = np.empty(len(xyz), dtype=[("layer", "<u4"), ("xyz", "<f4", (3, 3))])
-            data["layer"], data["xyz"] = layer, xyz - ORIGIN
-            pack.append(data)
-        header[1] = sum(map(len, pack))
-        packed = b"".join([header.tobytes(), *(block.tobytes() for block in pack)])
+        packed = review_pack(vertices, skin_faces, structures, len(meta["bones"]))
         (out / f"{name}-review.bin").write_bytes(packed)
         report["reviewPackSha256"][name] = sha256(packed).hexdigest()
     (out / "lateral-fit.json").write_text(json.dumps(report, indent=2) + "\n")
