@@ -25,3 +25,38 @@ Geometry reference: [ICRP posture comparison for lateral chest](https://www.icrp
 The independently fitted MakeHuman surface is closed and consistently wound at rest, but it failed the new offline containment screen against the existing registered chest. An area-weighted sample found 31 of 38 required structures below the provisional 99% containment gate, including both lungs and most lower ribs. A known enclosing fixture passes the same check. This fit is not an eligible anatomy source for either the room or the X-ray. Next qualification requires a tighter source fit, testing the same fitted skin and bones in both the arms-down and raised-arm poses, and reviewing matched lateral reconstructions for the thoracic spine and posterior lung recesses. The gate is a geometry precondition, not clinical validation.
 
 Reproduce with `python scripts/qualify-makehuman-chest-fit.py` after producing the existing registered chest pack and MakeHuman rest fit. It requires NumPy, trimesh and rtree; it returns 2 if the candidate fails and writes per-structure results next to the rest-fit report.
+
+### Lateral chest: source-fit and arms-up review
+
+An offline candidate corrects the MakeHuman torso surface around the registered
+skeleton and organs, preserving the source organs unchanged. It turns the two
+humeri and their weighted skin around the same shoulder pivots. The resulting
+triangle buffers feed both the real room preview and the reconstruction, without
+a separate volume. The lateral comparison pins the T7 landmark to the same
+receptor distance, so a 3.46 mm difference from automatic detector contact does
+not contribute to the before/after change. The review assets cannot be selected
+in the workspace and are not in the deployment bundle.
+
+| Screen | Result |
+| --- | --- |
+| Same area-weighted surface samples, 44 structures × 480 points | Initial fit failed 31 structures; adjusted rest and raised meshes each enclosed at least 478/480 points for every tested structure. |
+| Closed, consistently wound, no degenerate faces | Both adjusted poses passed; this does not exclude self-intersection. |
+| Shoulder strain and shaft clearance | Rejected: 84 raised triangles exceeded the provisional area-ratio bounds (0.2×–4×). Both humeral shafts still extended about 14 mm below the higher apex in source height. |
+| Matched 120 kVp, 4 mAs, 180 cm reconstruction | Room and attenuation both changed with the same pose. On visual inspection, the raised shoulder skin has a visible fold, and the upper lungs, spine and posterior recesses are still not clear enough. |
+| Separate shoulder-girdle experiment | Rejected: a trial adding 10° clavicular elevation and 20° scapular upward rotation moved both shoulder blades and clavicles partly outside the skin. Those transforms are not included. |
+
+Next fit the shoulder girdle and adjacent skin as a coupled system before
+qualifying apex clearance and reviewing the lateral image. The current chest
+pack does not contain forearm or hand bones. No application anatomy, selector,
+or production deployment was changed.
+
+Reproduce after the existing registered-chest acquisition and rest-body fit,
+with NumPy, SciPy, trimesh and rtree (optionally embreex for faster containment).
+Use the node review renderer after the fit report is written. Exit 2 means the
+fit was rejected and the output is for offline investigation only.
+
+```sh
+python scripts/fit-makehuman-review.py
+python scripts/fit-lateral-chest-review.py
+node --import tsx scripts/render-lateral-fit-review.ts
+```

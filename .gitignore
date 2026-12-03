@@ -16,3 +16,4 @@ public/cases/**/*.nii.gz
 public/cases/**/*.i16
 public/cases/**/*.raw
 public/cases/**/*.bin
+/build/radregistry-source-review/
