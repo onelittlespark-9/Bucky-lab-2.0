@@ -19,3 +19,9 @@ The all-projection browser check proves each exam opens and produces a nonblank 
 * In the workspace, lateral chest and odontoid are labelled positioning-only. Do not interpret an all-projection nonblank pass as proof of those images being suitable for critical analysis.
 
 Geometry reference: [ICRP posture comparison for lateral chest](https://www.icrp.org/admin/2024-07-22_TG113-Workshop_D-Sutton.pdf#page=18); [Al-Mustaqbal University, facial bone positioning](https://uomus.edu.iq/img/lectures21/MUCLecture_2024_71316552.pdf#page=58). The source files and any numerical test fixtures are not clinical acceptance images.
+
+### Shared shoulder/skin candidate: failed containment
+
+The independently fitted MakeHuman surface is closed and consistently wound at rest, but it failed the new offline containment screen against the existing registered chest. An area-weighted sample found 31 of 38 required structures below the provisional 99% containment gate, including both lungs and most lower ribs. A known enclosing fixture passes the same check. This fit is not an eligible anatomy source for either the room or the X-ray. Next qualification requires a tighter source fit, testing the same fitted skin and bones in both the arms-down and raised-arm poses, and reviewing matched lateral reconstructions for the thoracic spine and posterior lung recesses. The gate is a geometry precondition, not clinical validation.
+
+Reproduce with `python scripts/qualify-makehuman-chest-fit.py` after producing the existing registered chest pack and MakeHuman rest fit. It requires NumPy, trimesh and rtree; it returns 2 if the candidate fails and writes per-structure results next to the rest-fit report.
