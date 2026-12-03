@@ -60,3 +60,51 @@ python scripts/fit-makehuman-review.py
 python scripts/fit-lateral-chest-review.py
 node --import tsx scripts/render-lateral-fit-review.ts
 ```
+
+### Coupled shoulder-girdle pass
+
+The second offline fit raises each collarbone about its medial joint, carries
+the shoulder blade at the lateral clavicle, and moves the humeral head with its
+socket while rotating the arm. The same fit drives the nearby skin, with local
+fairing and a triangle-area constraint. Attachment anchors are checked and the
+review renderer verifies the six moving bones remain rigid and that lungs,
+ribs and other stationary anatomy do not move. The simplified axes are
+informed by the direction of motion in [Ludewig et al., 2009](https://pmc.ncbi.nlm.nih.gov/articles/PMC2657311/);
+they are not a measured kinematics model.
+
+| Matched screen | Result |
+| --- | --- |
+| Sampled containment | All 44 structures pass in both arms-down and raised poses. |
+| Humeral shafts in source height | Raised shafts are 23.5 mm above the higher apex, compared with 13.8 mm below it in the humeri-only test. |
+| Perspective view at the same T7 detector distance | Projected shaft overlap with the union of both lungs goes from 1,605 to 0 pixels on the 175×215 mask. The top-30-mm apex-only mask has no shaft overlap in either pose. This measures shafts only, not the arm skin, clavicles, scapulae or image readability. |
+| Local skin strain | Six area outliers remain, down from 84 in the previous raised candidate. The screen threshold is unchanged. |
+| Non-adjacent skin crossings | **Failed**: 212 pairs at rest and 266 raised. Of those, 92 and 204 respectively touch the shoulder band defined in rest coordinates. Being closed and consistently wound did not detect those folds. |
+
+The comparison still shows an axillary fold and insufficient posterior
+thoracic detail. The next candidate needs an intersection-free shoulder and
+axilla at rest and during motion, not a contrast-only adjustment. No CT
+workspace, application anatomy, or production release was changed.
+
+Run the coupled candidate explicitly; exit 2 is a rejection, not a build error:
+
+```sh
+python scripts/test-shoulder-girdle-fit.py
+python scripts/fit-lateral-chest-review.py --coupled-girdle
+node --import tsx scripts/render-lateral-fit-review.ts
+```
+
+An optional follow-up re-extracts the skin from the **posed mesh** on a 4 mm
+lattice, with no scan data. Both the room and radiograph use this new skin
+surface and the same posed bones. The sampled containment and disjoint
+triangle crossing screens pass at both endpoints (zero detected crossings,
+one watertight shell each). This reconstruction grows the whole-body shell
+volume by 5.9% at rest and 6.5% raised, and changes the vertex topology, so
+the original rig and its strain rejection still stand. Intermediate poses,
+skin surface accuracy, interactive performance and diagnostic image detail
+have not been qualified. The re-extracted shell remains offline.
+
+```sh
+# Install the optional scikit-image dependency for this review.
+python scripts/fit-lateral-chest-review.py --coupled-girdle --extract-shell
+node --import tsx scripts/render-lateral-fit-review.ts
+```

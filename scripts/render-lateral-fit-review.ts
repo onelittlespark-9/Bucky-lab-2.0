@@ -27,20 +27,55 @@ const meshes=await Promise.all((['rest','raised'] as const).map(async label=>{
  return {...mesh,registration:{...meta,displayY:[-340,700] as [number,number]}};
 }));
 const [rest,raised]=meshes;
-assert.deepEqual(rest.layers,raised.layers);
-const moving=new Set(['skin','ta2-1180.l','ta2-1180.r']);
-let moved=0;
+const boneAndOrganIndices=meshes.map(mesh=>Array.from(mesh.layers.keys()).filter(t=>names[mesh.layers[t]]!=='skin'));
+const [restIndices,raisedIndices]=boneAndOrganIndices;
+assert.equal(restIndices.length,raisedIndices.length,'Moving fit changed bone/organ topology');
+assert.deepEqual(restIndices.map(t=>rest.layers[t]),raisedIndices.map(t=>raised.layers[t]));
+assert.ok(['humeri-only','coupled-girdle',undefined].includes(report.shoulderModel),'Unknown shoulder model');
+const moving=new Set(['ta2-1180.l','ta2-1180.r']);
+if(report.shoulderModel==='coupled-girdle'){
+ for(const id of ['1143','1168'])for(const side of ['l','r'])moving.add('ta2-'+id+'.'+side);
+}
+const movedByLayer=new Set<string>();
+for(let i=0;i<restIndices.length;i++){
+ const t=restIndices[i],u=raisedIndices[i],name=names[rest.layers[t]];
+ const before=rest.positions.subarray(t*9,t*9+9);
+ const after=raised.positions.subarray(u*9,u*9+9);
+ if(before.some((v,k)=>v!==after[k])){
+  assert.ok(moving.has(name),name+' fixed anatomy moved');
+  movedByLayer.add(name);
+ }
+ if(!moving.has(name))continue;
+ const edge=(xyz:Float32Array,start:number,end:number)=>{
+  const a=start*3,b=end*3;
+  return Math.hypot(xyz[a]-xyz[b],xyz[a+1]-xyz[b+1],xyz[a+2]-xyz[b+2]);
+ };
+ for(const [a,b] of [[0,1],[1,2],[2,0]])assert.ok(Math.abs(edge(before,a,b)-edge(after,a,b))<.001,name+' is not rigid');
+}
+assert.deepEqual([...moving].sort(),[...movedByLayer].sort(),'Missing joint motion');
+const joints=JSON.parse(await readFile(join(root,'makehuman-fit/fit-report.json'),'utf8')).targetJointsMm as number[][][];
+const humeri=['ta2-1180.l','ta2-1180.r'];
+const lungs=['lung_l','lung_r'];
+const top=[-Infinity,-Infinity];
 for(let t=0;t<rest.layers.length;t++){
- const name=names[rest.layers[t]];
- for(let k=0;k<9;k++){
-  const i=t*9+k;
-  if(rest.positions[i]!==raised.positions[i]){
-   assert.ok(moving.has(name),name+' fixed anatomy moved');
-   moved++;
-  }
+ const lung=lungs.indexOf(names[rest.layers[t]]);
+ if(lung>=0)top[lung]=Math.max(top[lung],rest.positions[t*9+1],rest.positions[t*9+4],rest.positions[t*9+7]);
+}
+assert.ok(top.every(Number.isFinite),'Missing apical geometry');
+const shafts:number[]=[],apices:number[]=[],lungSurfaces:number[]=[];
+for(let i=0;i<restIndices.length;i++){
+ const t=restIndices[i],name=names[rest.layers[t]],o=t*9,lung=lungs.indexOf(name),humerus=humeri.indexOf(name);
+ if(lung>=0){
+  lungSurfaces.push(i);
+  if(Math.min(rest.positions[o+1],rest.positions[o+4],rest.positions[o+7])>=top[lung]-30)apices.push(i);
+ }
+ if(humerus>=0){
+  const [head,elbow]=joints[humerus],axis=elbow.map((v,i)=>v-head[i]),length=Math.hypot(...axis);
+  const along=(i:number)=>axis.reduce((n,v,k)=>n+v*(rest.positions[o+i*3+k]-head[k]+(k===1?1290:0)),0)/length;
+  if(Math.min(along(0),along(1),along(2))>=55)shafts.push(i);
  }
 }
-assert.ok(moved>10_000,'Missing pose change');
+assert.ok(apices.length&&shafts.length,'Empty overlap masks');
 const preset=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='chest-lateral-erect')!;
 const w=350,h=430;
 const field={x:0,y:0,width:w,height:h};
@@ -51,11 +86,11 @@ const geo={sidMm:preset.exposure.sidCm*10,sourceDistanceMm:preset.exposure.sidCm
 const viewport=positioningViewport(preset,h);
 const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
 const poses=meshes.map(mesh=>poseRegionalMesh(mesh,'Chest',preset.projection,0,0,0));
-const anchor=rest.layers.findIndex(layer=>names[layer]==='ta2-x-vertebra-t7.m')*9+2;
-assert.ok(anchor>=2,'Missing fixed thoracic registration anchor');
+const anchors=meshes.map(mesh=>mesh.layers.findIndex(layer=>names[layer]==='ta2-x-vertebra-t7.m')*9+2);
+assert.ok(anchors.every(a=>a>=2),'Missing fixed thoracic registration anchor');
 // The production contact solver may use an arm when it is down. Match the
 // fixed thorax-to-detector distance in this comparison to isolate articulation.
-const anchorDepths=poses.map(pose=>pose.positions[anchor]);
+const anchorDepths=poses.map((pose,i)=>pose.positions[anchors[i]]);
 const matchedDepth=Math.max(...anchorDepths);
 const outputs=[];
 for(const [i,mesh] of meshes.entries()){
@@ -63,7 +98,7 @@ for(const [i,mesh] of meshes.entries()){
  const pose=poses[i];
  const extraDepth=matchedDepth-anchorDepths[i];
  for(let j=2;j<pose.positions.length;j+=3)pose.positions[j]+=extraDepth;
- assert.ok(Math.abs(pose.positions[anchor]-matchedDepth)<.001);
+ assert.ok(Math.abs(pose.positions[anchors[i]]-matchedDepth)<.001);
  const room=renderRoomSurface(atlasTorsoDisplay(pose,mesh.registration,false,.85),geo,viewport.scale*1.5,viewport.offsetYmm+145);
  const exposure=projectElbow(dummy,cfg,pose,{width:w,height:h});
  const pixels=exposure.radiograph.filter((_,index)=>index%4===0);
@@ -73,14 +108,30 @@ for(const [i,mesh] of meshes.entries()){
   Buffer.from(`P6\n${room.width} ${room.height}\n255\n`),Buffer.from(room.data.filter((_,index)=>index%4!==3)),
  ]));
  await writeFile(join(dir,label+'-exposure.pgm'),Buffer.concat([Buffer.from(`P5\n${w} ${h}\n255\n`),Buffer.from(pixels)]));
- outputs.push({room,exposure});
+ const depthMask=(indices:number[])=>{
+  const positions=Float32Array.from(indices.flatMap(index=>{
+   const t=boneAndOrganIndices[i][index];
+   return Array.from(pose.positions.subarray(t*9,t*9+9));
+  }));
+  return renderRoomSurface({positions,colours:new Float32Array(positions.length),kind:'triangles'},geo).depth;
+ };
+ const apexMask=depthMask(apices),shaftMask=depthMask(shafts),lungMask=depthMask(lungSurfaces);
+ const aperturePixels=apexMask.filter(Number.isFinite).length;
+ const shaftOverApexPixels=apexMask.filter((z,i)=>Number.isFinite(z)&&Number.isFinite(shaftMask[i])).length;
+ // Report a real perspective overlap measure; raw height is not sufficient.
+ assert.ok(aperturePixels>25,'Lung-apex mask missing from the exposure');
+ const shaftOverLungPixels=lungMask.filter((z,i)=>Number.isFinite(z)&&Number.isFinite(shaftMask[i])).length;
+ outputs.push({room,exposure,aperturePixels,shaftOverApexPixels,shaftOverLungPixels});
 }
 const [before,after]=outputs;
 const roomChanges=before.room.depth.filter((v,i)=>v!==after.room.depth[i]).length;
 const attenuationChanges=before.exposure.lineIntegral.filter((v,i)=>Math.abs(v-after.exposure.lineIntegral[i])>.05).length;
 assert.ok(roomChanges>1000,'Room did not respond to pose');
 assert.ok(attenuationChanges>1000,'Exposure did not respond to pose');
-const result={provisionalScreenPassed:report.provisionalScreenPassed,roomChanges,attenuationChanges,
+const beforeOverlap=before.shaftOverApexPixels,afterOverlap=after.shaftOverApexPixels;
+const result={reviewShell:report.reviewShell??'rigged',projectedShaftOverLungPixels:{rest:before.shaftOverLungPixels,raised:after.shaftOverLungPixels},
+ projectedShaftOverApexPixels:{rest:beforeOverlap,raised:afterOverlap,apexPixels:after.aperturePixels},
+ provisionalScreenPassed:report.provisionalScreenPassed,roomChanges,attenuationChanges,
  matchedDepthMm:matchedDepth,automaticContactShiftMm:Math.abs(anchorDepths[0]-anchorDepths[1]),
  technique:{kVp:cfg.kVp,mAs:cfg.mAs,sidCm:cfg.sidCm,grid:cfg.detector?.grid},releaseEligible:false};
 await writeFile(join(dir,'lateral-render-report.json'),JSON.stringify(result,null,2)+'\n');
