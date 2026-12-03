@@ -89,3 +89,10 @@ assert.equal(orientRadiograph(asymmetric,2,2,false),asymmetric);
 assert.equal(asymmetric[0],11);
 for(const o of [pa,ap])assert.ok((o.flip?-o.leftX:o.leftX)>(o.flip?-o.rightX:o.rightX));
 console.log('Frontal clinical orientation, asymmetric field reflection, immutable acquisition and lateral exclusion passed.');
+
+// The lateral detector range gets its own contrast response without touching PA.
+const sideInput=Float32Array.of(1.9,2.35,2.6,4,9),sideMask=Uint8Array.of(1,1,1,1,0);
+const side=processChestImage(sideInput,sideMask,5,1,{view:'lateral',detail:0});
+const front=processChestImage(sideInput,sideMask,5,1,{detail:0});
+assert.ok(side[8]-side[0]>1.6*(front[8]-front[0]),'Lateral mid-range visibility');
+assert.equal(side[16],8,'Lateral processing must not leak across the field');

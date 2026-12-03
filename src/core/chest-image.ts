@@ -1,6 +1,6 @@
 // Educational digital chest processing. Input is the geometry-derived line integral,
 // not an image template. All filtering is restricted to the irradiated field.
-export type ChestImageSettings={brightness?:number;contrast?:number;detail?:number};
+export type ChestImageSettings={brightness?:number;contrast?:number;detail?:number;view?:'lateral'};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function blur(input:Float32Array,mask:Uint8Array,w:number,h:number,r:number){
  const sum=new Float64Array((w+1)*(h+1)),count=new Uint32Array(sum.length),stride=w+1;
@@ -21,7 +21,11 @@ export function processChestImage(line:Float32Array,mask:Uint8Array,w:number,h:n
   if(mask[i]){
    const a=Math.max(0,line[i]);
    // Soft toe, higher slope through lung attenuation, gentle white shoulder.
-   const base=a<=1.1?8+32*a/1.1:a<=3.5?40+(a-1.1)*43:143.2+62.8*(1-Math.exp(-(a-3.5)/.8));
+   // Lateral anatomy overlaps more tissue along the ray. Preserve visibility
+   // in its compressed middle range without stretching around individual pixels.
+   const base=settings.view==='lateral'
+    ? a<=1.35?8+24*a/1.35:a<=2.65?32+(a-1.35)*92:151.6+70*(1-Math.exp(-(a-2.65)/.76))
+    : a<=1.1?8+32*a/1.1:a<=3.5?40+(a-1.1)*43:143.2+62.8*(1-Math.exp(-(a-3.5)/.8));
    const midBand=fine[i]-medium[i],lowBand=medium[i]-broad[i];
    const local=clamp(midBand*42,-9,9)+clamp(lowBand*18,-8,8);
    // Do not sharpen individual quantum-noise samples or silhouette edges.

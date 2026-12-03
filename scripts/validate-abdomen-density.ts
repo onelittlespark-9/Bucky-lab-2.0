@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {densityMesh,projectAbdomenDensity,abdomenRayPose,type AbdomenPose,type AbdomenDensity} from '../src/core/abdomen-density';
+import {densityMesh,projectAbdomenDensity,sampleRegisteredHU,abdomenRayPose,type AbdomenPose,type AbdomenDensity} from '../src/core/abdomen-density';
+import {chestSpectrum} from '../src/core/chest-physics';
 import {poseRegionalMesh} from '../src/core/regional-mesh';
 import type {ElbowSettings} from '../src/core/mesh-elbow';
 import {REGISTERED_DENSITY_REGIONS,registeredDensityRegion,densityRegionSlug} from '../src/core/registered-density-regions';
+const oneCell=Int16Array.from([0,40,80,120,160,200,240,280]);
+assert.equal(sampleRegisteredHU(oneCell,2,2,2,.5,.5,.5),140,'partial-volume midpoint must interpolate all eight neighbours');
+assert.equal(sampleRegisteredHU(oneCell,2,2,2,1.4,-.4,.5),120,'source-edge interpolation must clamp to the acquired grid');
 const hu=new Int16Array(20*20*20).fill(30);
 for(let z=0;z<20;z++)for(let y=0;y<20;y++)for(let x=0;x<20;x++){const i=(z*20+y)*20+x;if(x<3)hu[i]=-900;else if(x>15)hu[i]=650;}
 const density:AbdomenDensity={hu,dimensions:[20,20,20],spacingMm:[3,3,3],centre:[9.5,9.5,9.5]};
 const p:AbdomenPose={density,cos:1,sin:0,x:0,y:0,z:40},cfg:ElbowSettings={view:'AP',rotation:0,flexion:0,patientX:0,patientY:0,kVp:75,mAs:25,sidCm:110,field:{x:0,y:0,width:80,height:80}};
+// A uniform source has a known physical thickness; the ray step length
+// must not be omitted or counted twice during interpolation.
+const uniform=projectAbdomenDensity({...p,density:{...density,hu:new Int16Array(20**3)}},{...cfg,field:{x:0,y:0,width:1,height:1}},1,1);
+const truth=-Math.log(chestSpectrum(cfg.kVp).reduce((a,s)=>a+s.weight*Math.exp(-60*s.soft),0));
+assert.ok(Math.abs(uniform.lineIntegral[0]-truth)<.0001,'uniform 60 mm water attenuation');
 const base=projectAbdomenDensity(p,cfg,80,80);
 assert.ok(base.lineIntegral[40*80+20]>base.lineIntegral[40*80+60],'bone vs gas attenuation');
 const moved=projectAbdomenDensity({...p,x:10},cfg,80,80);

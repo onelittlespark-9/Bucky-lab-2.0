@@ -6,6 +6,22 @@ import {MESH_REGIONS,meshSlug} from '../src/core/mesh-regions';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
 import {regionalRay,chestSpectrum} from '../src/core/chest-physics';
+import {BoxGeometry} from 'three';
+import {buildSoftTissueEnvelope} from '../src/core/soft-tissue-envelope';
+const box=new BoxGeometry(12,18,15).toNonIndexed().getAttribute('position').array;
+const boxes=Float32Array.from([...box,...Array.from(box,(v,i)=>i%3===0?v+40:v)]);
+const hull=buildSoftTissueEnvelope(boxes,Uint16Array.from({length:boxes.length/9},(_,i)=>i<box.length/9?0:1),3);
+const hullEdges=new Map<string,number>();
+for(let i=0;i<hull.length;i+=9){
+ const vertices=[0,3,6].map(j=>hull.slice(i+j,i+j+3).join(','));
+ assert.equal(new Set(vertices).size,3,'smoothing must not collapse a face');
+ for(let j=0;j<3;j++){
+  const key=[vertices[j],vertices[(j+1)%3]].sort().join(':');
+  hullEdges.set(key,(hullEdges.get(key)??0)+1);
+ }
+ assert.ok(Array.from(hull.slice(i,i+9)).every((v,j)=>j%3!==0||v<16||v>24),'soft-tissue smoothing must not bridge a separated anatomical gap');
+}
+assert.ok([...hullEdges.values()].every(n=>n===2),'shared smoothing must keep both envelopes closed');
 const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
 const spec=chestSpectrum(60);
 assert.ok(regionalRay(40,0,20,0,spec)>regionalRay(40,0,0,0,spec));

@@ -42,7 +42,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
  const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed]);
  const relativeFluence=useMemo(()=>{if(!result)return null;let sum=0,count=0;for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i]){sum+=result.detectorSignal[i];count++;}return count?sum/count:0;},[result,region]);
- const processed=useMemo(()=>exposed&&region==='Chest'&&result&&(brightness!==0||contrast!==1||detail!==1)?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail}):null,[exposed,region,result,w,h,brightness,contrast,detail,mas]);
+ const processed=useMemo(()=>exposed&&region==='Chest'&&result&&(brightness!==0||contrast!==1||detail!==1)?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail,view:posed?.chestView}):null,[exposed,region,result,w,h,brightness,contrast,detail,posed?.chestView]);
  const torsoPreview=useMemo(()=>!exposed&&anatomy?renderRoomSurface(anatomy,geometry,viewport.scale,viewport.offsetYmm):null,[exposed,torso,anatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
  useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
   const preview=!exposed?torsoPreview:null, pixels=exposed?(processed??result?.radiograph):preview?.data;

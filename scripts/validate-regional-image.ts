@@ -24,3 +24,18 @@ assert.ok(at(36)-at(12)>15,'Abdominal soft tissue contrast must survive scatter'
 assert.ok(at(56)-at(36)>10,'Dense structures must remain distinguishable');
 assert.ok(at(56)>85,'Abdomen must not collapse to a dark rectangle');
 console.log('Thick abdominal detector-domain window regression passed');
+
+// A thin-tissue ramp fades in, rather than making the old hard contour at .05.
+// Adjacent displayed values should remain continuous even when field air is present.
+const edge=Float32Array.of(0,.02,.04,.06,.08,.12,.16,.2,.6,1,2,4,5);
+const fm=new Uint8Array(edge.length).fill(1);fm[12]=0;
+for(const region of [...MESH_REGIONS,'Elbow' as const].filter(r=>r!=='Chest')){
+ const output=processRegionalImage(region,edge,edge,fm,edge.length,1);
+ const g=(x:number)=>output[x*4];
+ assert.equal(g(0),12,region+' clear field air');
+ assert.ok(g(6)>g(1),region+' thin material fade');
+ assert.ok(g(3)-g(2)<5,region+' binary silhouette discontinuity');
+ assert.ok(g(10)>g(9)&&g(10)<245,region+' dense tissue detail');
+ assert.equal(g(12),8,region+' no processing outside collimation');
+}
+console.log('All non-chest regions: soft tissue edges and collimation passed');

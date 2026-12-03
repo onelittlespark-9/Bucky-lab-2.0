@@ -34,7 +34,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // attenuation above that baseline. These are educational, not calibrated HU.
  const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.42:m==='envelope'?.42:m==='lung'?-.38:m==='airway'?-.065:tissueNames[i]==='pulmonary_vessels'?.32:tissueNames[i]==='heart'?.18:tissueNames[i]==='diaphragm'?.10:tissueNames[i]==='aorta'?.075:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
  const regionalMaterials=tissueNames.map((name,i)=>classifyRegionalMaterial(name,mesh.registration?.materials?.[i],i<mesh.boneCount,connectiveSet.has(name)));
- return {abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
+ return {abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Copy only selected triangles into exact-size typed buffers. Avoid retaining
@@ -88,9 +88,9 @@ export async function loadRegisteredChestCandidate(binary:File,metadata:File):Pr
 /** Fetch an opaque mesh asset, not a .gz HTTP representation or a CT volume. */
 export type ChestAnatomySource='atlas'|'scan'|'radregistry';
 export function defaultChestSource(projection:string):ChestAnatomySource {
- // The matched PA review favours the registered mesh with source vascular anatomy.
- // Other projections keep their existing default pending projection-specific review.
- return projection==='PA erect'?'radregistry':'atlas';
+ // Matched AP and PA exposures favour the registered pulmonary and cardiac
+ // geometry. Lateral retains its atlas until its source pose is improved.
+ return /^(AP|PA)\b/i.test(projection)?'radregistry':'atlas';
 }
 export function loadChestSource(projection:string,source=defaultChestSource(projection)){
  return source==='atlas'?loadRegionalMesh('Chest',projection):loadHostedChestCandidate(source);

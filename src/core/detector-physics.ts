@@ -18,7 +18,10 @@ export function simulateDetector(line:Float32Array,mask:Uint8Array,w:number,h:nu
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x;if(!mask[i])continue;
   const a=Math.max(0,x-radius),b=Math.min(w,x+radius+1),c=Math.max(0,y-radius),d=Math.min(h,y+radius+1);
-  const broad=(sum[d*stride+b]-sum[c*stride+b]-sum[d*stride+a]+sum[c*stride+a])/((2*radius+1)**2);
+  // At the receptor boundary, outside-array pixels are unknown, not air.
+  // Normalize by the sensor footprint. In-detector collimation still counts
+  // unirradiated pixels as zero, so opening the actual field increases scatter.
+  const broad=(sum[d*stride+b]-sum[c*stride+b]-sum[d*stride+a]+sum[c*stride+a])/((b-a)*(d-c));
   primary[i]=o.incidentCounts*pt*Math.exp(-Math.max(0,line[i]));
   scatter[i]=o.incidentCounts*st*strength*broad;
   const expected=primary[i]+scatter[i],fullWell=o.fullWellCounts??250000;

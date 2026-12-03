@@ -19,6 +19,11 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(p.region,{exact:true})}).click();
    await exams.locator('.area-card').filter({has:page.getByText(p.projection,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
+   if(p.region==='Chest'){
+    const registered=/^(AP|PA)\b/i.test(p.projection);
+    await page.waitForFunction(state=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')===state,registered?'ready':'atlas',{timeout:60000});
+    assert.match(await page.getByTestId('chest-anatomy-source').innerText(),registered?/Registered DVC \+ BodyParts3D/:/Reference atlas/);
+   }
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>0},null,{timeout:60000});
