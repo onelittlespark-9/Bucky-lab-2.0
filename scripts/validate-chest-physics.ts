@@ -105,3 +105,14 @@ const lateral=poseRegionalMesh(flankMesh,'Chest','Lateral erect',0,0,0);
 let contact=Infinity;
 for(let i=0;i<lateral.positions.length;i+=3)if(Math.abs(lateral.positions[i])<100&&Math.abs(lateral.positions[i+1])<110)contact=Math.min(contact,lateral.positions[i+2]);
 assert.ok(Math.abs(contact-8)<.02,'Lateral near flank must remain above the fixed receptor plane');
+
+// Uniform patches isolate the optional detector-matched lateral transfer from
+// sharpening effects; this is a display test, not an anatomy-source test.
+const displayBand=(value:number,transfer=false)=>processChestImage(new Float32Array(81).fill(value),new Uint8Array(81).fill(1),9,9,{
+ view:'lateral',lateralTransfer:transfer?'transmitted-single-scatter':undefined,detail:0,
+})[40*4];
+assert.ok(displayBand(5.45,true)-displayBand(5.25,true)>=8);
+assert.ok(displayBand(5.45,true)-displayBand(5.25,true)>displayBand(5.45)-displayBand(5.25));
+assert.ok(displayBand(8.4,true)>displayBand(6.6,true));
+assert.ok(displayBand(8.4,true)<245);
+console.log('Opt-in lateral window preserves dense-path display contrast and highlight headroom.');

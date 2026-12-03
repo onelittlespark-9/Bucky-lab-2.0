@@ -15,3 +15,18 @@ assert.ok(variance(low.displayLine)>variance(high.displayLine)*3);
 assert.deepEqual(high.measured,simulateDetector(line,mask,w,h,opts).measured);
 assert.ok(high.measured.some((v,i)=>v!==simulateDetector(line,mask,w,h,{...opts,seed:14}).measured[i]));
 console.log('Detector quantum noise, grid transmission, scatter and collimation passed.');
+
+// A thick path is not an unattenuated source of scatter. Preserve the primary
+// photons and field while evaluating the separate transmitted-scatter model.
+const sw=64,sh=64,sn=sw*sh;
+const thick=Float32Array.from({length:sn},(_,i)=>i%sw<32?5.2:5.4);
+const full=new Uint8Array(sn).fill(1);full[0]=0;
+const legacyScatter=simulateDetector(thick,full,sw,sh,{grid:false,seed:17,incidentCounts:24000,scatterStrength:.08,quantumNoise:false});
+const transmittedScatter=simulateDetector(thick,full,sw,sh,{grid:false,seed:17,incidentCounts:24000,scatterStrength:.08,quantumNoise:false,scatterModel:'transmitted-single-scatter'});
+assert.deepEqual(transmittedScatter.primary,legacyScatter.primary,'Scatter branch must not modify primary anatomy signal');
+assert.equal(transmittedScatter.displayLine[0],0);
+const left=32*sw+26,right=32*sw+39;
+assert.ok(transmittedScatter.scatter[left]<legacyScatter.scatter[left]/5);
+assert.ok(transmittedScatter.displayLine[right]-transmittedScatter.displayLine[left]>.12);
+assert.ok(legacyScatter.displayLine[right]-legacyScatter.displayLine[left]<.03);
+console.log('Transmitted scatter preserves dense-path contrast without changing the primary rays.');

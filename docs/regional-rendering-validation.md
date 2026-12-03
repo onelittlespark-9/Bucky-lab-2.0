@@ -142,3 +142,55 @@ sliver at each of 0° and 40° without loosening the degeneracy threshold.
 The six synthetic fit tests and full application build passed. The improved
 surface is still offline: it does not yet establish interactive pose
 continuity or adequate lateral detail behind the heart and diaphragm.
+
+### Lateral chest: find where posterior detail is lost
+
+The comparison holds pose, collimation, 120 kVp, 4 mAs and 180 cm SID fixed.
+It traces the registered anatomy normally, then repeats the same rays
+without the T8–T12 layers. This isolates the source contribution rather
+than drawing a spine or using a clinical image as a texture. T8–T12 are
+a useful engineering target for lower-spine visibility; the [clinical
+spine-sign study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4628440/) was not
+used to set the numerical thresholds.
+
+On the smoother raised-arm skin, the median primary log-attenuation change
+from the lower spine was 0.186. The legacy detector left only 0.0072 in the
+same rays (no grid) and a grid alone increased it to just 0.0265. The old
+scatter approximation sends almost the same scatter contribution through
+thick and moderately thick paths, causing a bright veil. The optional
+single-scatter approximation attenuates scattered photons along their
+remaining path (approximating the path as straight at the same effective
+energy). The detector then retains 0.151 median log-attenuation contrast.
+The opt-in lateral display expands that dense range and limits single-pixel
+noise with a bounded local blend. Collimation, primary transmission, and
+the geometry are unchanged. This teaching approximation is not calibrated
+dosimetry or a model of all scatter.
+
+| Matched raised-arm comparison, grid off | Legacy | Experimental |
+| --- | ---: | ---: |
+| Median lower-spine difference, 8-bit grey levels | 1 | 7 |
+| Lower-spine rays with at least 3 grey levels of difference | 1,069 | 9,366 |
+| Median / 90th percentile absolute display noise | 1 / 4 | 2 / 5 |
+| Rays with visible segmental vessel contribution | 3,091 | 13,420 |
+
+The unchanged atlas and rigid DVC/BodyParts3D sources were also compared.
+They attenuate substantially more at the tested spine than the raised-arm
+fit (median primary log attenuation 7.67 and 9.96 versus 5.52). With the
+experimental model/window, median noise meets or exceeds the spine signal
+for those sources. A disconnected-ray envelope experiment was also rejected:
+the legacy shells represent thin skin (signed volumes about 3.4 and 4.2
+litres), not marked solid body envelopes. Their signed skin intervals would
+mistake most of the interior for air. The experiment is not shipping
+that shortcut or activating the new detector or window in the normal UI.
+The raised-arm test still visibly lacks the definition of a clinical
+lateral radiograph.
+
+Reproduce on the offline motion-comparison pack, or compare the unchanged
+sources with the same diagnostic script:
+
+```sh
+python scripts/validate-chest-motion.py --export-pair --out build/radregistry-source-review/detail-posed
+node --import tsx scripts/validate-lateral-chest-detail.ts posed
+node --import tsx scripts/validate-lateral-chest-detail.ts atlas
+node --import tsx scripts/validate-lateral-chest-detail.ts registered
+```
