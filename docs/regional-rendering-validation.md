@@ -619,3 +619,36 @@ a future experiment needs a genuinely contact-guided rotation or an
 anatomically coherent set of elbow bones. Do not export these poses to
 the room or simulator. Skin under corrected flexion, continuous
 collision freedom and a right-side donor have not been qualified.
+
+### Bounded elbow contact track: coupled rotation and translation
+
+The next experiment adds a small shared rigid rotation about the
+surface-fitted hinge pivot, limited to 3° in the plane normal to the
+primary hinge axis. It retains the 1.5 mm translation cap and exact
+neutral pose. Both corrections act on both forearm bones, never
+independently. These are engineering bounds for this comparison,
+not anatomical range-of-motion thresholds.
+
+```sh
+python scripts/test-chest-elbow-rolling.py
+OPENBLAS_NUM_THREADS=1 python scripts/audit-elbow-rolling.py
+```
+
+Both the translation-only and rolling variants train on the same
+proximal donor vertices at 10° keyframes. They are scored at 5°
+intervals against strict triangle crossings in both bones and a
+different, area-weighted sample of the donor ulna. The report also
+checks that a candidate does not worsen the near-joint gap beyond
+the previous cap and measures wrist deviation from the base hinge.
+No geometry is exported; this is a sampled numerical comparison,
+not proof of continuous contact or clinical positioning fidelity.
+
+On the pinned left donor the validated sampled range did not change.
+Both variants cleared sampled bends through 25°, both left 13 ulna
+crossing pairs at 30°, and neither returned an admissible correction
+at keyframes 40°–90°. At 30°, the rolling solution used 0.23° of tilt
+and 0.69 mm of translation, and moved the wrist 1.26 mm from the
+base hinge. The tilt did not buy any clearance. The command returns
+2. The next useful elbow step is a matched humerus/radius/ulna set
+from a verified shared source, rather than another small correction
+to this mixed-source approximation.
