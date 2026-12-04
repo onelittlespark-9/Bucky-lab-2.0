@@ -586,3 +586,36 @@ sample from 0° to 25°, but crossed at 30° and at each later sample
 through 90°. The comparison supports further joint fitting, not a
 mesh replacement or an elbow control. Counts should not be compared
 directly to those for the 300-face source because tessellation differs.
+
+### Bounded elbow contact track: translation alone is insufficient
+
+This offline experiment retains the same research NIH left-ulna
+registration and the surface-fitted humeral axis. It looks for the
+shortest shared radius/ulna correction in the plane normal to that
+axis. It uses nearby surface constraints at 10° keyframes, with a
+1.5 mm radial travel cap, no movement along the axis and no change
+to neutral. There is no independent bone movement or rescaling.
+The quantitative cap is an experimental assumption, not a clinical
+threshold. Linear interpolation never crosses a failed keyframe.
+
+```sh
+python scripts/test-chest-elbow-contact-track.py
+OPENBLAS_NUM_THREADS=1 python scripts/audit-elbow-contact-track.py
+```
+
+The 5° check includes angles excluded from fitting, independent ulna
+surface samples, the full strict triangle test on both forearm bones,
+and a near-joint gap percentile relative to neutral. The latter is a
+guard against obvious separation, not a cartilage model or proof of
+anatomical contact. The candidate passes the same 0°–25° samples as
+before. At 30°, a 0.70 mm correction reduces crossing pairs from 63
+to 13 despite no penetrating holdout points. The full surface check
+therefore still fails. The solver did not find a correction within its
+constraints at 40° through 90° keyframes and did not bridge them.
+The command returns code 2 and writes only a local research report.
+
+Rather than increase the translation limit to force the joint clear,
+a future experiment needs a genuinely contact-guided rotation or an
+anatomically coherent set of elbow bones. Do not export these poses to
+the room or simulator. Skin under corrected flexion, continuous
+collision freedom and a right-side donor have not been qualified.
