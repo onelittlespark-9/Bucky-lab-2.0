@@ -775,3 +775,48 @@ must use anatomically aligned axes and still clear the existing bone,
 skin and detector-contact checks, then improve the matched lateral
 radiograph before it can ship. Do not multiply the current single-axis
 rotation by a population ratio and call it calibrated motion.
+
+### Geneva shoulder cross-check: the clavicle also needs coupled motion
+
+Used three native flexion archives (two donors, including a bilateral pair)
+from Moissenet’s [Roboshoulder v4](https://doi.org/10.5281/zenodo.21102041),
+CC BY 4.0. These are robot-driven cadaver poses, not normal active
+motion. The Utah dataset above stays the primary active-elevation
+reference. Only the precomputed angle CSVs were read for this audit;
+no participant meshes, raw recordings or external toolbox code were
+imported or committed.
+
+The publisher's dataset description specifies intrinsic Y–X–Z for
+the scapulothoracic and sternoclavicular orientations. The data
+producer's [export convention](https://github.com/fmoissenet/BLAB_Roboshoulder_toolbox/blob/a7a5e2f139d69bab64443cdc3d37597535f959e7/ComputeKinematics.m)
+also distinguishes the scapula's second-angle sign and left-side
+angle corrections. The new audit checks the three rotation headers in
+sequence, reconstructs each proper rotation independently and brackets
+each recorded ascent separately. It reports net thorax-relative rotation
+from 45° matched humeral elevation; it never extrapolates beyond the
+recorded excursion. Repetitions are summarized within each shoulder,
+not pooled as independent subjects.
+
+| Shoulder | Recorded humeral elevation | Scapula net rotation at 120°, median of repeats | Clavicle net rotation at 120°, median of repeats |
+| --- | ---: | ---: | ---: |
+| RS001 left | 31.7–124.0° | 35.5° | 27.8° |
+| RS001 right | 31.4–124.9° | 34.5° | 29.2° |
+| RS002 left | 19.3–128.5° | 29.1° | 19.6° |
+| Draft, either side | ≈9.9–159.6° | 14.8° | 6.4° |
+
+Each shoulder has three rising repetitions at 120°. None reaches
+135°, so this cohort cannot validate the final raised pose. A fixed-axis
+approximation inferred from 45–90° still leaves a median orientation
+residual at held-out 120° of 2.8–7.1° (scapula) and 3.4–5.5° (clavicle),
+even after optimally adjusting its rotation magnitude. This is a
+source-specific mechanics warning, not an active population target;
+do not set draft angles directly to these cadaver-derived magnitudes.
+
+Reproduce with `python scripts/test-geneva-shoulder-coupling.py`, then
+`python scripts/audit-geneva-shoulder-coupling.py PATH/RS001_L.zip PATH/RS001_R.zip PATH/RS002_L.zip`
+after staging the same SHA-verified DVC chest pack. The syntax, source
+checksums, three synthetic checks and nine elevation sweeps passed.
+The next candidate should retarget anatomically defined rotations from
+the active reference and use Geneva as a secondary check of motion
+coupling. It must independently pass skin/clearance and matched lateral
+exposure review. No runtime or release changes.
