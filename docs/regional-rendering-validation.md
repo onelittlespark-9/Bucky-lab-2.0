@@ -550,3 +550,39 @@ the current containment test. Do not substitute them or automatically
 seal openings in the joint. No downloaded data are included here.
 The mirror's licence notice and the [current DBCLS licence notice](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html)
 differ; confirm the applicable asset terms before redistribution.
+
+### Higher-detail NIH 3D left ulna: offline donor screen
+
+The candidate is [Ulna_Human Skeleton, 3DPX-016810](https://3d.nih.gov/entries/16810)
+by My Segmenter (CC BY 4.0). The [companion radius, 3DPX-016811](https://3d.nih.gov/entries/16811)
+has the same attribution and licence. The audit uses the version-3
+left STL files, file IDs 1057938 and 1057916. Save them as
+`nih-ulna/left-v3.stl` and `nih-ulna/radius-v3.stl` below the same local
+research input directory. The code pins their SHA-256 values and checks
+triangle counts and closed, oriented single-body topology. No NIH files
+are committed or deployed.
+
+```sh
+python scripts/test-chest-elbow-donor-registration.py
+OPENBLAS_NUM_THREADS=1 python scripts/audit-nih-ulna-donor.py
+```
+
+Fit one proper rotation, translation and isotropic scale from the
+companion radius to the existing radius. Apply that transform unchanged
+to the NIH ulna; neither the ulna shape nor the humeral contact was
+used in the fit. Separate radius samples measure the quality of the
+registration in both directions. Compare neutral crossings and
+containment, then run the same left humeral hinge at 5° increments.
+The code emits a local JSON report only, not an import pack.
+
+The 55,952-face donor passed topology. The shared scale was 0.9473;
+held-out radius median surface gaps were 1.06/1.07 mm, with
+95th-percentile gaps of 3.61/4.38 mm. These residuals limit the fit to
+research, not an exact joint registration. At neutral, the candidate
+had no sampled humeral or radial crossings or contained bone vertices
+in either direction, and all 27,978 donor vertices were inside the
+existing posed skin. On the unchanged hinge it was clear at every
+sample from 0° to 25°, but crossed at 30° and at each later sample
+through 90°. The comparison supports further joint fitting, not a
+mesh replacement or an elbow control. Counts should not be compared
+directly to those for the 300-face source because tessellation differs.
