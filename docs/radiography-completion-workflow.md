@@ -36,7 +36,7 @@ tracks. No clinical-use or dosimetry claim is implied.
 | R3 | Upper limb, lower limb and facial bones. Existing views render; individual clinical-style fidelity remains open. | Per view verify joint profile, overlap, cortical/trabecular detail, soft-tissue outline, positioning, rotation response, centring, markers and plausible collimation. Include hand/wrist, forearm/elbow, shoulder/humerus, hip/femur, knee/tibia-fibula, ankle/foot and facial views. Check only clinically meaningful visible landmarks for each projection. |
 | R4 | Room/physics/technique. Closed defaults are live; drag + brighter lamp is separate draft PR #35. Hidden preset mA and remaining physics/usability work are open. | Runtime controls move the actual ray/detector, light and acquisition together; lamp is visual only. Both jaws close at new exam. kVp and mAs are visible and editable, altering exposure in the expected directions; preset mA only appears under Advanced. Verify mAs/quantum noise, kVp/contrast, SID, grid and DAP units and plausible educational ranges. Check keyboard, touch, responsiveness, memory/performance, recovery and safe exposure gating. |
 | T1 | Adapted hip: first adapted-view batch, not yet implemented. | Supine patient on a movable and angle-adjustable trolley; horizontal-beam lateral hip with separate receptor placement/orientation. Table and patient moves update the same pose and registration used in the resulting exposure. Confirm adapted positioning and limitations against permitted guidance and validate appropriate lateral hip landmarks/contact. |
-| T2 | Upright Bucky shoulder axial, then backless-chair seated adaptation: not yet implemented. | Separate setup and validation for each, source-supported tube and receptor angles, correct patient position and glenohumeral coverage. Treat 45° caudal as Daniel’s proposed setup until checked against Clark’s or equivalent primary guidance; don’t teach an unverified angle. Further adapted views enter the ledger only once defined. |
+| T2 | Upright Bucky shoulder axial, then backless-chair seated adaptation: not yet implemented. | Keep the requested true axial shoulder distinct from apical oblique Garth. The 45° caudal vertical-Bucky adaptation is a seated or standing Garth setup, subject to the geometry and image checks below; a tabletop Wallace setup is separate. Further adapted views enter the ledger only once defined. |
 | L1 | Learner workflow and exam links. Current cases are a baseline rather than finished coverage. | Separate Anatomy, Pathology, Positioning, Exposure/Physics and Room Setup. For each worked item provide teaching explanation, projection-specific examples, and an independent test with feedback; avoid curriculum-facing copy. For PLATECAANN require a judgement before reveal; rotate scenarios, show evidence/corrections and compare to a worked answer. |
 | L2 | Detailed practice imagery and reviews. | Original/licensed positioning and collimation examples, simulated and acquired images clearly labelled, normal-versus-pathology comparisons (including bullous change), a visual MSP example and why it matters. Overlays only after acquisition/review and registered to the actual image, not general anatomy stickers. Layer physics from fundamentals through modality introductions without joining CT to X-ray acquisition. |
 | S1 | Provenance, safety and release readiness. | Review attribution for all newly shipped assets, no protected data in public static paths, validate access boundary and privacy/security claims, pass required hosted workflows, then verify live revision and representative mobile exposures after approved release. Keep the separate Cloudflare automatic check distinguishable from the authoritative production deploy. |
@@ -46,3 +46,58 @@ Run `node --import tsx scripts/validate-radiography-realism-coverage.ts`
 to check coverage against the application catalogue and print the current
 qualification summary. An optional `--require-reviewed` run is the explicit
 all-projection realism gate, not the normal functional build check.
+
+## Source-checked implementation notes
+
+### T1: cross-table lateral hip
+
+Use the simulated Danelius–Miller scenario as the first adapted view.
+The patient remains supine on the adjustable trolley; the unaffected leg
+can be supported out of the intended ray path. Model the source and receptor
+as independent equipment. Use a horizontal central ray and a vertical
+receptor oriented along the femoral neck. Moving or tilting the trolley must
+carry the same patient geometry into the exposure calculation without
+implicitly moving the tube or receptor. Do not make rotation of the injured
+leg an acceptance condition for the trauma scenario.
+
+Test both sides, correct and intentionally misaligned equipment, and touch
+controls. In the aligned result check the acetabulum, femoral head and neck
+with appropriate separation; the unaligned result should show the expected
+coverage or overlap change. This is not yet a released case.
+[University of Missouri clinical preceptor guide](https://umsystem.pressbooks.pub/proceduresrev/chapter/hip/).
+
+### T2: true axial, upright Garth and seated options
+
+Clark’s *Positioning in Radiography*, 13th ed., chapter 3, figures 3.8–3.9,
+distinguishes the apical oblique Garth view from the true axial and from
+Wallace. In the **vertical-Bucky Garth** variant the detector stays upright.
+The tube is angled 45° caudally and the patient is positioned with about
+45° posterior obliquity toward the examined side. This supports both standing
+and backless-chair seated versions. The glenohumeral joint belongs at the
+receptor centre. Do not copy the tube angle onto the Bucky or label the
+result as a true axial.
+
+If implementing **seated Wallace**, use the separate flat tabletop receptor
+behind the shoulder and the 30° ray from vertical described for that
+projection. A flat detector alone does not identify Wallace: Clark’s also
+mentions a tabletop Garth variant. Keep the selected protocol, posture,
+detector plane and ray orientation explicit. Verify both sides, glenohumeral
+coverage and relative overlap; require the visible positioning and actual
+acquisition geometry to agree. No adapted shoulder view is live yet.
+[Clark’s chapter text](https://studylib.net/doc/27805795/clarks-positioning-in-radiography-13e).
+
+### A2 / R1: independent shoulder-motion cross-check
+
+The [Utah active-elevation dataset](https://doi.org/10.5281/zenodo.7542069)
+remains the primary measured benchmark. For the unmeasured clavicle,
+[Geneva Roboshoulder v4](https://doi.org/10.5281/zenodo.21102041), CC BY 4.0,
+provides synchronized thorax, clavicle, scapula and humerus tracking during
+robot-driven elevation. It is a secondary cadaveric mechanics check, not
+active elevation or a clinical chest pose.
+
+Inspect the [native flexion CSV and landmark archive listing](https://zenodo.org/records/21102041/preview/RS001_L.zip?include_deleted=0);
+check units, angle order, anatomical bases, side and coverage before
+comparison. Use measured humeral elevation and the same 45° baseline where
+bracketed. Retain bone clearance, skin containment, detector contact and
+matched lateral-image gates. Do not copy the separately licensed toolbox,
+republish source data, or replace the X-ray patient with a reference volume.
