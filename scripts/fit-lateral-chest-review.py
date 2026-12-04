@@ -119,19 +119,20 @@ def read_chest():
     return geometry, meta
 
 
+def sample_structure(xyz, rng, label):
+    areas = np.linalg.norm(np.cross(xyz[:, 1] - xyz[:, 0], xyz[:, 2] - xyz[:, 0]), axis=1)
+    if len(xyz) == 0 or not np.isfinite(areas.sum()) or areas.sum() <= 0:
+        raise ValueError(f"{label}: no measurable anatomical surface")
+    chosen = xyz[rng.choice(len(xyz), SAMPLE_COUNT, p=areas / areas.sum())]
+    uv = rng.random((SAMPLE_COUNT, 2))
+    uv[uv.sum(axis=1) > 1] = 1 - uv[uv.sum(axis=1) > 1]
+    return chosen[:, 0] + uv[:, :1] * (chosen[:, 1] - chosen[:, 0]) + uv[:, 1:] * (chosen[:, 2] - chosen[:, 0])
+
+
 def sample_surfaces(geometry, seed):
     rng = np.random.default_rng(seed)
-    result = {}
-    for label, xyz in geometry.items():
-        if label not in REQUIRED and not ("rib." in label or "vertebra-t" in label):
-            continue
-        areas = np.linalg.norm(np.cross(xyz[:, 1] - xyz[:, 0], xyz[:, 2] - xyz[:, 0]), axis=1)
-        if len(xyz) == 0 or not np.isfinite(areas.sum()) or areas.sum() <= 0:
-            raise ValueError(f"{label}: no measurable anatomical surface")
-        chosen = xyz[rng.choice(len(xyz), SAMPLE_COUNT, p=areas / areas.sum())]
-        uv = rng.random((SAMPLE_COUNT, 2))
-        uv[uv.sum(axis=1) > 1] = 1 - uv[uv.sum(axis=1) > 1]
-        result[label] = chosen[:, 0] + uv[:, :1] * (chosen[:, 1] - chosen[:, 0]) + uv[:, 1:] * (chosen[:, 2] - chosen[:, 0])
+    result = {label: sample_structure(xyz, rng, label) for label, xyz in geometry.items()
+              if label in REQUIRED or "rib." in label or "vertebra-t" in label}
     if len(result) < 40:
         raise ValueError("Incomplete rib/spinal coverage")
     return result

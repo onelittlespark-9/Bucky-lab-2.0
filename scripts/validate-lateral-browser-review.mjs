@@ -74,7 +74,9 @@ try{
     const rendered=projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},
      {...cfg,detector:{grid:!!p.exposure.grid,seed,scatterStrength:.08,scatterModel}},pose,{width:w,height:h});
     await load(file(label,'bin'),file(label,'json'));
-    await page.getByTestId('lateral-review-pose').filter({hasText:new RegExp(angle+'°')}).waitFor();
+    const poseLabel=page.getByTestId('lateral-review-pose');
+    await poseLabel.filter({hasText:new RegExp(angle+'°')}).waitFor();
+    if(registration.forearmSource)assert.match(await poseLabel.innerText(),/Both forearms include the radius and ulna/);
     // Verify the user-facing room canvas and projection at this imported pose.
     const surface=await canvas.evaluate(c=>{
      const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;

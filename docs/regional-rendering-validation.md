@@ -343,3 +343,56 @@ tube-eye, attenuation and radiograph buffers for both imported poses.
 Both production previews still rejected the imports and exposed with the
 normal atlas. Continuous arm motion and other equipment clearances remain
 unqualified.
+
+### Add source-derived radius and ulna to the lateral research pack
+
+The chest pack previously included both humeri but no forearm or hand
+bones. Extract all four forearm meshes from the same pinned, hash-verified
+Data Value Consulting skeleton as the chest. The per-node credits identify
+the radii (`ta2-1210`) as NIH-derived and the ulnae (`ta2-1230`) as
+Z-Anatomy/BodyParts3D-derived. The extraction keeps their original world
+coordinates, orientation and geometry. The augmented local manifest
+records the mesh hashes; the assets and results do not ship.
+
+Placing these bones unchanged in the previous shell failed: only about
+94–96% of their vertices were enclosed in the two endpoint poses, with
+individual vertices up to 4.8 mm outside. The experimental fit instead
+adds a smooth, local allowance of up to 8 mm to the existing fitted
+forearm surface near the original bone. It affects 270 vertices in the
+unmeshed rest surface and increases the rest shell's volume by 0.27%.
+No source bone or thoracic organ is warped to make the fit pass.
+Both radius and ulna inherit the **same** rigid shoulder transform as
+their respective humerus. They are shared by the room and the line
+integral, not extra display-only bones.
+
+```sh
+node scripts/import-anatomy-models.mjs
+node --import tsx scripts/extract-lateral-forearm-review.ts
+python scripts/validate-chest-motion.py --include-forearms --export-browser-review --out build/radregistry-source-review/forearm-review
+dir=build/radregistry-source-review/forearm-review
+node --import tsx scripts/validate-lateral-forearm-image.ts "$dir"
+node --import tsx scripts/measure-lateral-room-clearance.mjs "$dir"
+node --import tsx scripts/validate-lateral-chest-detail.ts posed --detector-contact --pose-dir="$dir"
+node --import tsx scripts/validate-lateral-browser-review.mjs "$dir"
+```
+
+The browser-release gate remains unchanged: only a fully screened local
+pair can be imported in development. The augmented screen checks every
+unique forearm mesh vertex as well as sampled triangle interiors, alongside
+the original chest structures and shell crossing and volume tests. This
+does not add elbow flexion, pronation/supination, hand bones, continuous
+motion qualification, or clinical validation.
+
+The augmented pack enclosed all 5,636 unique forearm vertices and passed
+the sampled surface and collision gates at 0°, 40°, 80°, 120° and 165°.
+Arm tests preserved distances between the humerus, radius and ulna
+within 0.0002 mm. Suppressing only the new bone layers removed
+measurable primary attenuation in 751 detector rays with arms down and
+none with arms raised. Eighteen detector clearance checks still passed,
+and the raised exposure retained the 7-grey-level lower-spine signal
+(9,404 rays at the tested visibility threshold). This qualifies the
+geometry of the experimental packs, not the simulator for clinical use.
+The full build and desktop and narrow Chromium browser checks passed,
+including identical desktop/mobile test exposures and production
+rejection of the research imports. The previous packs without forearm
+bones remain supported for comparison.

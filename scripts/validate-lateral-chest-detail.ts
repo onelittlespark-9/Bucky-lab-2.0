@@ -14,16 +14,17 @@ import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 const src='build/radregistry-source-review';
 const target=process.argv[2]??'registered';
 const withContact=process.argv.includes('--detector-contact');
-assert.ok(!withContact||target==='posed');
+const posedDir=process.argv.find(arg=>arg.startsWith('--pose-dir='))?.slice(11);
+assert.ok((!withContact&&!posedDir)||target==='posed');
 assert.ok(['registered','posed','atlas'].includes(target));
-const dir=join(src,'lateral-detail',target+(withContact?'-contact':''));
+const dir=join(src,'lateral-detail',target+(posedDir?'-candidate':'')+(withContact?'-contact':''));
 await mkdir(dir,{recursive:true});
 const isAtlas=target==='atlas';
 const assetDir=isAtlas?'public/anatomy/regional':join(src,'chest-review');
-const metadata=JSON.parse(await readFile(join(assetDir,'chest.json'),'utf8')) as RegionalRegistration&{binarySha256?:string};
-const bytes=await readFile(target==='posed'?join(src,'detail-posed/raised-review.bin'):join(assetDir,'chest.bin'));
+const metadata=JSON.parse(await readFile(posedDir?join(posedDir,'raised-review.json'):join(assetDir,'chest.json'),'utf8')) as RegionalRegistration&{binarySha256?:string};
+const bytes=await readFile(target==='posed'?join(posedDir??join(src,'detail-posed'),'raised-review.bin'):join(assetDir,'chest.bin'));
 if(!isAtlas){
- const expected=target==='posed'?JSON.parse(await readFile(join(src,'detail-posed/lateral-fit.json'),'utf8')).reviewPackSha256.raised:metadata.binarySha256;
+ const expected=target==='posed'&&!posedDir?JSON.parse(await readFile(join(src,'detail-posed/lateral-fit.json'),'utf8')).reviewPackSha256.raised:metadata.binarySha256;
  assert.equal(createHash('sha256').update(bytes).digest('hex'),expected);
 }
 const mesh={...decodeRegionalMesh(new Uint8Array(bytes).buffer),registration:metadata};
