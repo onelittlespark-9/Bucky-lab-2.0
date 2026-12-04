@@ -36,5 +36,5 @@ jobs:
             sleep 1
           done
           npm run validate:reference
-          REGISTERED_CHEST_REVIEW=1 RADREGISTRY_CHEST_REVIEW=1 node scripts/validate-xray-browser.mjs
-          BROWSER=webkit REGISTERED_CHEST_REVIEW=1 RADREGISTRY_CHEST_REVIEW=1 node scripts/validate-xray-browser.mjs
+          node scripts/validate-xray-browser.mjs
+          BROWSER=webkit node scripts/validate-xray-browser.mjs

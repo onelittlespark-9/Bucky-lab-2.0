@@ -55,7 +55,7 @@ jobs:
           JS
       - run: npx playwright install --with-deps webkit
       - run: BROWSER=webkit node scripts/validate-elbow-browser.mjs
-      - run: BROWSER=webkit REGISTERED_CHEST_REVIEW=1 RADREGISTRY_CHEST_REVIEW=1 node scripts/validate-xray-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-xray-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
