@@ -396,3 +396,40 @@ The full build and desktop and narrow Chromium browser checks passed,
 including identical desktop/mobile test exposures and production
 rejection of the research imports. The previous packs without forearm
 bones remain supported for comparison.
+
+### Elbow flexion: landmark hinge and contact check (offline research)
+
+The fixed lateral chest packs carry the radius and ulna with the shoulder
+but do not articulate the elbow. This experiment builds a mirrored hinge
+from the pinned DVC humeral epicondyles (landmarks 1207 and 1209). The
+forearm bones rotate rigidly as one segment and the skin transition uses
+a smooth angular blend around the same pivot. The elbow bend is applied
+before the shoulder carries the entire arm, so the elbow coordinates are
+not recomputed in the room camera. Three fast tests cover the mirrored
+axis sign, forward direction, neutral pose and skin blend.
+
+After preparing the same local, hash-verified chest and forearm inputs:
+
+```sh
+python scripts/test-chest-elbow-flexion.py
+python scripts/validate-lateral-elbow-flexion.py --contact-only
+python scripts/validate-lateral-elbow-flexion.py --angles 0 30 60 90
+```
+
+The contact diagnostic checks for new forearm vertices inside the closed
+humeral mesh after the bend. This is a sampled intrusion check, not a
+claim of fully validated joint biomechanics. Neutral already contains
+one left ulnar vertex in the humerus; the screen detects new intrusion
+relative to that unchanged baseline. This simple hinge adds 10 vertices
+on each ulna at 30°, and 20 left / 22 right at 60°. Neither radius
+intrudes at the tested angles. The script therefore returns a nonzero
+code when the tested flexion range fails, even if the rendered skin
+would look plausible. It does not write browser import metadata. A
+source-derived joint fit that clears the ulnar articulation is needed
+before a room control or acquisition setting is enabled.
+
+The distinction matters in this model: both shoulder positions (0° and
+165°) and all four elbow angles passed the outer-shell containment and
+crossing checks, including all 5,636 forearm vertices. Both neutral
+controls passed the full sampled gate. All six nonzero bends failed
+the humeral intrusion check, so no nonzero elbow pack was exported.
