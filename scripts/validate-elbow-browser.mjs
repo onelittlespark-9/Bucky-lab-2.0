@@ -14,6 +14,30 @@ try{
  await page.getByTestId('release-revision').waitFor();
  await page.getByRole('button',{name:'Radiography',exact:true}).click();
  await page.locator('.area-card').filter({hasText:'Elbow'}).first().click();
+ await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).click();
+ const apRoom=page.getByTestId('room-3d-canvas');
+ await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100,null,{timeout:45000});
+ const apInitial=await apRoom.evaluate(canvas=>canvas.toDataURL());
+ await page.getByRole('button',{name:'Focus anatomy',exact:true}).click();
+ await page.waitForFunction(image=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==image,apInitial);
+ const skinContrast=await apRoom.evaluate(canvas=>{
+  const {width:w,height:h}=canvas,pixels=canvas.getContext('2d').getImageData(0,0,w,h).data;
+  // Count abrupt transitions inside the skin, not its silhouette or the metal detector.
+  const skin=i=>pixels[i]>90&&pixels[i]-pixels[i+1]>19&&pixels[i+1]-pixels[i+2]>9;
+  let samples=0,sharp=0;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+   const i=4*(y*w+x),adjacent=[i-4,i+4,i-4*w,i+4*w];
+   if(!skin(i)||!adjacent.every(skin))continue;
+   samples++;
+   if(Math.abs(pixels[i]-adjacent.reduce((sum,j)=>sum+pixels[j],0)*.25)>7)sharp++;
+  }
+  return {samples,fraction:sharp/samples};
+ });
+ if(skinContrast.samples<2000||skinContrast.fraction>.28)throw Error('Blocky AP elbow skin shading: '+JSON.stringify(skinContrast));
+ await mkdir('browser-artifacts',{recursive:true});
+ await apRoom.screenshot({path:'browser-artifacts/elbow-ap-smooth-skin.png'});
+ await page.getByRole('button',{name:'← Change examination'}).click();
+ await page.locator('.area-card').filter({hasText:'Elbow'}).first().click();
  await page.locator('.area-card').filter({hasText:'Lateral'}).click();
  await page.getByRole('button',{name:'Expose skeletal model'}).waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
