@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {atlasTorsoDisplay,decodeRegionalMesh,poseRegionalMesh} from '../src/core/regional-mesh.ts';
 import {regionalDetectorCm,positioningViewport} from '../src/core/detector-workspace.ts';
+import {correctLateralReviewContact} from '../src/core/lateral-detector-contact.ts';
 import {renderRoomSurface} from '../src/core/room-surface-projection.ts';
 import {regionalPresetField} from '../src/core/projection-material-path.ts';
 import {projectElbow} from '../src/core/mesh-elbow.ts';
@@ -65,7 +66,9 @@ try{
     const registration=JSON.parse(await readFile(file(label,'json'),'utf8'));
     const bytes=await readFile(file(label,'bin'));
     assert.equal(sha(bytes),registration.binarySha256);
-    const pose=poseRegionalMesh({...decodeRegionalMesh(new Uint8Array(bytes).buffer),registration},p.region,p.projection,0,0,0);
+    const initial=poseRegionalMesh({...decodeRegionalMesh(new Uint8Array(bytes).buffer),registration},p.region,p.projection,0,0,0);
+    const {pose,correctionMm}=correctLateralReviewContact(initial,g);
+    assert.ok(correctionMm>0,'Expected the fitted skin to require a contact correction');
     const view=renderRoomSurface(atlasTorsoDisplay(pose,registration,false,.32),g,viewport.scale,viewport.offsetYmm);
     const scatterModel=angle===165?'transmitted-single-scatter':undefined;
     const rendered=projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},
@@ -109,7 +112,7 @@ try{
     const gray=Buffer.from(await canvas.evaluate(c=>Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((_,i)=>i%4===0))));
     assert.equal(sha(gray),sha(rendered.radiograph.filter((_,i)=>i%4===0)));
     await canvas.screenshot({path:join(root,label+'-exposure'+(mobile?'-mobile':'')+'.png')});
-    results[label]={fittedFrame,positioningMaskSha256:sha(occupancy),radiographSha256:sha(gray),
+    results[label]={fittedFrame,correctionMm,positioningMaskSha256:sha(occupancy),radiographSha256:sha(gray),
      primaryAttenuationSha256:sha(Buffer.from(rendered.lineIntegral.buffer)),visibleRoomPixels:view.visible,attenuatingPixels:Number(await canvas.getAttribute('data-attenuating-pixels'))};
     await page.getByRole('button',{name:'Position patient',exact:true}).click();
    }

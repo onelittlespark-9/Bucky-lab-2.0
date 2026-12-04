@@ -298,3 +298,48 @@ attenuation, and detector greyscale buffers matched the prior draft
 checkpoint for both poses, bit for bit. Production preview still
 rejected the local pose imports and could expose with the normal atlas.
 The complete application build passed.
+
+### Correct the detector-housing overlap (lateral research only)
+
+The preceding central-band placement remains the initial pose. For the
+development-only chest imports, the contact check now clips the skin
+triangles to the entire finite Bucky housing footprint. If the closest
+point is too near, it shifts the **whole positioned model** towards the
+tube only as far as needed to leave a 1 mm numerical margin. Nothing
+moves if it is already clear or if the skin misses the housing. This
+margin avoids numerical crossings; it is not a clinical positioning
+instruction. Patient translation and rotation re-run the check;
+collimation and exposure settings do not affect it.
+
+The only changed coordinate is patient depth. Bones, organs and skin
+move together before the room, tube-eye, teaching overlay and detector
+use those coordinates. The receptor, beam, exposure factors, default
+atlas and production import restrictions stay the same. The image can
+change slightly because source-to-patient and patient-to-detector
+distances changed; this is not an image-space patch.
+
+```sh
+node --import tsx scripts/validate-lateral-contact.ts
+node --import tsx scripts/measure-lateral-room-clearance.mjs
+node --import tsx scripts/validate-lateral-chest-detail.ts posed --detector-contact
+```
+
+The mesh diagnostic checks the resulting separation with an independent
+polygon clip for both imported poses, at neutral and sampled translations
+and yaws. It tests the modelled detector housing, not the tube, ceiling,
+overhead rails, patient anatomy completeness or motion between poses.
+
+At the preset the arms-down model moved 12.85 mm and the raised model
+moved 3.20 mm, replacing −11.85 mm and −2.20 mm of intrusion with 1.00 mm
+of measured clearance. Both passed the independent screen at all 18
+pose/position combinations (three yaws and three XY positions per
+arm pose). The raised exposure at 120 kVp, 4 mAs, 180 cm SID and grid off
+retained a median 7 grey levels of lower-spine signal with 9,405 rays
+above the 3-level threshold (prior experimental projection: 7 and 9,366).
+Median/90th-percentile noise remained 2/5 grey levels.
+
+The full build passed. Desktop and narrow Chromium matched the corrected
+tube-eye, attenuation and radiograph buffers for both imported poses.
+Both production previews still rejected the imports and exposed with the
+normal atlas. Continuous arm motion and other equipment clearances remain
+unqualified.

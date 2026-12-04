@@ -6,7 +6,7 @@ export interface RoomGeometry {
 export type RoomPoint=[number,number,number];
 
 /** Modelled detector housing, shared by the room and clearance validation. */
-export function detectorHousing(g:RoomGeometry):{centre:RoomPoint;size:RoomPoint}{
+export function detectorHousing(g:Pick<RoomGeometry,'detectorWidthMm'|'detectorHeightMm'>):{centre:RoomPoint;size:RoomPoint}{
  return {centre:[0,0,-16],size:[g.detectorWidthMm+20,g.detectorHeightMm+20,32]};
 }
 

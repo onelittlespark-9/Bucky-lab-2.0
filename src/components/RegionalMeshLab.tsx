@@ -10,6 +10,7 @@ import {type MeshRegion} from '../core/mesh-regions';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,positioningViewport} from '../core/detector-workspace';
 import {chestDisplayOrientation,frontalChest,orientRadiograph} from '../core/radiograph-orientation';
+import {correctLateralReviewContact} from '../core/lateral-detector-contact';
 import {processChestImage} from '../core/chest-image';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -35,8 +36,15 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   task.then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError('Anatomy unavailable: '+String(e))}).finally(()=>{if(alive)setCandidateLoading(false)});
   return()=>{alive=false};
  },[region,position.projection,retry,source]);
- const posed=useMemo(()=>model?poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,model.registration?.hinge?.distalLayers,model.registration?.hinge?.pivot,model.registration?.hinge?.axis,model.registration?.hinge?.distalDirection,headExtension):null,[model,region,position.projection,rotation,x,y,flexion,headExtension]);
  const reviewPose=lateralReviewEnabled?model?.registration?.poseReview:undefined;
+ const posed=useMemo(()=>{
+  if(!model)return null;
+  const hinge=model.registration?.hinge;
+  const pose=poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,hinge?.distalLayers,hinge?.pivot,hinge?.axis,hinge?.distalDirection,headExtension);
+  // Resolve detector contact before splitting into the visible room, tube-eye
+  // preview, teaching geometry and exposure paths.
+  return reviewPose?correctLateralReviewContact(pose,{detectorWidthMm:w,detectorHeightMm:h}).pose:pose;
+ },[model,region,position.projection,rotation,x,y,flexion,headExtension,reviewPose,w,h]);
  const raisedRoom=reviewPose?.angleDegrees===165;
  const anatomy=useMemo(()=>posed?model?.registration?atlasTorsoDisplay(posed,model.registration,showMuscles,skinOpacity):regionalDisplayMesh(posed,showMuscles):null,[posed,showMuscles,skinOpacity,model,torso]);
  // Expand only the 3D room's visible context. The light field, tube-eye

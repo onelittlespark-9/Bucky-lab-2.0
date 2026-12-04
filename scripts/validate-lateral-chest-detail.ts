@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {decodeRegionalMesh,poseRegionalMesh,type RegionalRegistration} from '../src/core/regional-mesh';
+import {correctLateralReviewContact} from '../src/core/lateral-detector-contact';
+import {regionalDetectorCm} from '../src/core/detector-workspace';
 import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
 import {simulateDetector} from '../src/core/detector-physics';
 import {processChestImage} from '../src/core/chest-image';
@@ -11,8 +13,10 @@ import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 
 const src='build/radregistry-source-review';
 const target=process.argv[2]??'registered';
+const withContact=process.argv.includes('--detector-contact');
+assert.ok(!withContact||target==='posed');
 assert.ok(['registered','posed','atlas'].includes(target));
-const dir=join(src,'lateral-detail',target);
+const dir=join(src,'lateral-detail',target+(withContact?'-contact':''));
 await mkdir(dir,{recursive:true});
 const isAtlas=target==='atlas';
 const assetDir=isAtlas?'public/anatomy/regional':join(src,'chest-review');
@@ -24,12 +28,13 @@ if(!isAtlas){
 }
 const mesh={...decodeRegionalMesh(new Uint8Array(bytes).buffer),registration:metadata};
 const position=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='chest-lateral-erect')!;
-const pose=poseRegionalMesh(mesh,'Chest',position.projection,0,0,0);
+const initial=poseRegionalMesh(mesh,'Chest',position.projection,0,0,0);
+const [w,h]=regionalDetectorCm(position).map(cm=>cm*10);
+const pose=withContact?correctLateralReviewContact(initial,{detectorWidthMm:w,detectorHeightMm:h}).pose:initial;
 const names=pose.chestLayerNames!;
 const axial=names.map(n=>isAtlas?/spine_thoracic/i.test(n):/vertebra-t(?:8|9|10|11|12)\./.test(n));
 assert.ok(axial.some(Boolean),'Expected named thoracic vertebral geometry');
 const branches=names.map(n=>/^pulmonary_segmental_/.test(n));
-const w=350,h=430;
 const config:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,...position.exposure,field:{x:0,y:0,width:w,height:h}};
 const model={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
 const trace=(hide?:boolean[])=>projectElbow(model,config,hide?{...pose,materialWeights:pose.materialWeights!.map((a,i)=>hide[i]?0:a)}:pose,{width:w,height:h});
