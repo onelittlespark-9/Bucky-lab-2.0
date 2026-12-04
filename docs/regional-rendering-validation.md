@@ -513,3 +513,40 @@ surface crossings, not pure touching, coplanar overlap, enclosed
 volumes without crossing, or crossing between sampled angles. It
 complements the bidirectional containment checks above. It neither
 modifies the posed anatomy nor produces an importable pack.
+
+### Neutral elbow: separate a whole-bone offset from the source surface
+
+```sh
+python scripts/test-chest-elbow-neutral.py
+OPENBLAS_NUM_THREADS=1 python scripts/audit-elbow-neutral-registration.py
+```
+
+The offline audit crosses the native and reflected meshes in one
+coordinate frame without changing either bone's scale. The native left
+ulna produces six neutral face intersections against either humerus;
+the reflected right ulna produces zero against either humerus. Both
+ulnae have only 300 faces. A second control fits proper rigid motion
+using reciprocal matches on the shaft, excluding the whole joint and
+wrist. Across three match limits (0.25, 0.60, 1.00 mm) the fitted elbow
+landmark shifts only 0.046–0.090 mm. Applying the fit to the native
+surface leaves all six intersections; applying its inverse to the
+reflected control leaves zero. This implicates the local registered
+left-ulna surface rather than a simple global rigid offset, but does
+not identify the anatomical ground truth of that surface.
+
+On the unchanged surface hinge, the reflected control still first
+crosses at the sampled 17° position. It is not a proposed replacement,
+and the audit only emits a local JSON report. A better-resolved,
+license-checked native ulnar joint surface should be evaluated against
+this neutral control before considering any change to articulated
+motion, projection or the shared patient model.
+
+A source screen also verified the Git LFS SHA-256 and byte size of the
+two left-ulna BodyParts3D 4.3 archive-mirror objects (FMA23468,
+FJ3286 and FJ6396, pinned archive mirror revision
+`fd527e6f4daf732fd814314d9257df5877b844bc`). Both contain 824 triangles,
+but neither is watertight, so neither passes the prerequisite for
+the current containment test. Do not substitute them or automatically
+seal openings in the joint. No downloaded data are included here.
+The mirror's licence notice and the [current DBCLS licence notice](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html)
+differ; confirm the applicable asset terms before redistribution.
