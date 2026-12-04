@@ -23,6 +23,7 @@ const g={sidMm:cfg.sidCm*10,sourceDistanceMm:cfg.sidCm*10,detectorWidthMm:w,dete
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const file=(pose,ext)=>join(root,pose+'-review.'+ext);
 const results={};
+const mobile=process.env.LATERAL_REVIEW_MOBILE==='1';
 const browser=await chromium.launch({
  executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,
  headless:true,args:['--disable-webgl','--disable-gpu'],
@@ -31,7 +32,7 @@ try{
  for(const dev of [true,false]){
   const port=dev?4179:4180, url='http://127.0.0.1:'+port;
   const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',...(dev?[]:['preview']),'--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'inherit'});
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  const page=await browser.newPage(mobile?{viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true}:{viewport:{width:1280,height:900}});
   const errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   try{
@@ -85,14 +86,30 @@ try{
      assert.match(await page.getByTestId('chest-import-error').innerText(),/hash mismatch/);
      assert.match(await page.getByTestId('lateral-review-pose').innerText(),/arms down/);
     }
-    await page.getByTestId('room-3d-canvas').screenshot({path:join(root,label+'-positioning.png')});
+    const room=page.getByTestId('room-3d-canvas');
+    let fittedFrame=null;
+    if(label==='raised'){
+     // The fixed detector and the source surface fit without clipping, but
+     // the acquisition and tube-eye canvas retain their original geometry.
+     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.fittedFramePaddingPx)>8,null,{timeout:60000});
+     assert.ok(Number(await room.getAttribute('data-fitted-anatomy-top-mm'))>registration.displayY[1]+100);
+     const first=await room.evaluate(c=>c.toDataURL());
+     await page.getByRole('button',{name:'Focus anatomy',exact:true}).click();
+     await page.waitForFunction(first=>{
+      const room=document.querySelector('[data-testid="room-3d-canvas"]');
+      return Number(room?.dataset.fittedFramePaddingPx)>8&&room.toDataURL()!==first;
+     },first);
+     fittedFrame={paddingPx:Number(await room.getAttribute('data-fitted-frame-padding-px')),
+      topMm:Number(await room.getAttribute('data-fitted-anatomy-top-mm'))};
+    }else assert.equal(await room.getAttribute('data-fitted-frame-padding-px'),null);
+    await room.screenshot({path:join(root,label+'-positioning'+(mobile?'-mobile':'')+'.png')});
     await page.getByTestId('sim-expose').click();
     await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed',null,{timeout:60000});
     assert.equal(await page.getByRole('button',{name:'Accept image',exact:true}).count(),0);
     const gray=Buffer.from(await canvas.evaluate(c=>Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((_,i)=>i%4===0))));
     assert.equal(sha(gray),sha(rendered.radiograph.filter((_,i)=>i%4===0)));
-    await canvas.screenshot({path:join(root,label+'-exposure.png')});
-    results[label]={positioningMaskSha256:sha(occupancy),radiographSha256:sha(gray),
+    await canvas.screenshot({path:join(root,label+'-exposure'+(mobile?'-mobile':'')+'.png')});
+    results[label]={fittedFrame,positioningMaskSha256:sha(occupancy),radiographSha256:sha(gray),
      primaryAttenuationSha256:sha(Buffer.from(rendered.lineIntegral.buffer)),visibleRoomPixels:view.visible,attenuatingPixels:Number(await canvas.getAttribute('data-attenuating-pixels'))};
     await page.getByRole('button',{name:'Position patient',exact:true}).click();
    }
@@ -104,6 +121,6 @@ try{
   }finally{await page.close();server.kill();}
   assert.deepEqual(errors,[]);
  }
- await writeFile(join(root,'browser-validation.json'),JSON.stringify(results,null,2)+'\n');
+ await writeFile(join(root,mobile?'browser-validation-mobile.json':'browser-validation.json'),JSON.stringify(results,null,2)+'\n');
  console.log(JSON.stringify(results,null,2));
 }finally{await browser.close();}

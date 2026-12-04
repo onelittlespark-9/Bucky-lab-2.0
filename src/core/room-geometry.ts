@@ -5,6 +5,11 @@ export interface RoomGeometry {
 }
 export type RoomPoint=[number,number,number];
 
+/** Modelled detector housing, shared by the room and clearance validation. */
+export function detectorHousing(g:RoomGeometry):{centre:RoomPoint;size:RoomPoint}{
+ return {centre:[0,0,-16],size:[g.detectorWidthMm+20,g.detectorHeightMm+20,32]};
+}
+
 /** Detector coordinates in mm: x right, y up, z towards the focal spot. */
 export function fieldGeometry(g:RoomGeometry){
  const x=(percent:number)=>(percent/100-.5)*g.detectorWidthMm;

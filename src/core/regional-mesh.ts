@@ -65,11 +65,11 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
  return {...displaySubset(pose,selected,1),kind:'triangles' as const};
 }
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
-export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number){
- const limit=registration.displayY??[-Infinity,Infinity],names=[...registration.bones,...registration.muscles];
+export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
+ const limit=registration.displayY??[-Infinity,Infinity],upper=showSuperiorContext?Infinity:limit[1],names=[...registration.bones,...registration.muscles];
  const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
- for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=limit[1])selected[i]=layerKinds[pose.layers[i]];}
+ for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
  return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};
 }
 

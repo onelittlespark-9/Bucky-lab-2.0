@@ -254,3 +254,47 @@ images do not isolate the effect of either change; use the fixed-pose
 ablation for detector comparisons. Full arm/forearm display and overhead
 clearance, continuous articulation, mobile memory use and clinical
 landmark quality remain unqualified.
+
+### Raised-arm room framing and finite receptor clearance
+
+The development-only raised-arm review now keeps the superior part of the
+existing positioned mesh in the 3D room. The focused camera fits that
+surface and the detector housing with margin, including when the view is
+narrow or turned. The normal room camera, tube-eye projection, beam,
+detector and mesh used for ray tracing are unchanged. The visible fitted
+skin includes the forearms and hands, but the chest source pack still
+does not contain their bones. This is not a motion or clinical check.
+
+After producing the same local browser-review packs and building:
+
+```sh
+node --import tsx scripts/measure-lateral-room-clearance.mjs
+node --import tsx scripts/validate-lateral-browser-review.mjs
+LATERAL_REVIEW_MOBILE=1 node --import tsx scripts/validate-lateral-browser-review.mjs
+```
+
+The room clearance diagnostic clips every skin triangle intersecting the
+finite housing footprint to the housing edges, then finds the nearest
+signed depth from its front plane. It reports only the static preset and
+the modelled detector housing. It does not assess the tube housing,
+overhead rails, ceiling, other equipment, bones absent from the source,
+or any intermediate arm paths.
+
+At the default lateral preset, the raised skin extends to 867 mm above
+detector centre (versus the old display maximum of 343 mm) and about
+2,157 mm above the lowest point of the shell. The finite Bucky screen
+found negative separation at both poses: −11.85 mm with arms down and
+−2.20 mm with arms raised. These are housing intrusions, not clearance
+passes. The old central contact-band placement did not catch them.
+This batch does not move or conceal the overlapping surfaces. A subsequent
+placement pass should test the entire modelled contact footprint and
+re-qualify the radiograph if the patient depth moves. No ceiling or
+overhead clearance is implied by the shell height.
+
+Chromium verified both desktop (1280 px) and narrow mobile emulation
+(390 px) with a focused view. Each kept the complete upper silhouette
+and detector housing in the fitted frame. The tube-eye masks, primary
+attenuation, and detector greyscale buffers matched the prior draft
+checkpoint for both poses, bit for bit. Production preview still
+rejected the local pose imports and could expose with the normal atlas.
+The complete application build passed.
