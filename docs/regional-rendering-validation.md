@@ -652,3 +652,38 @@ base hinge. The tilt did not buy any clearance. The command returns
 2. The next useful elbow step is a matched humerus/radius/ulna set
 from a verified shared source, rather than another small correction
 to this mixed-source approximation.
+
+### Native NIH left-arm assembly source screening
+
+[NIH 3D 3DPX-016807 v3](https://3d.nih.gov/entries/16807), by My Segmenter,
+provides a whole left arm assembled in a common source frame, listed as CC BY.
+Screened STL output 1058070, not the individual print exports concatenated
+from different frames. At SHA-256
+`4e683602d1ef86d9a6a0eeb10c619f605eef2020f5e6509ba4319144febf4365`,
+it contained 476,412 faces in 32 edge-connected components. Three closed
+components uniquely match the face counts of the independently published
+[left humerus](https://3d.nih.gov/entries/16809),
+[left radius](https://3d.nih.gov/entries/16811) and
+[left ulna](https://3d.nih.gov/entries/16810). The independent exports are
+not interchangeable: sorted edge distributions fail a single-scale equivalence
+check for all three. Keep the original assembled relative coordinates.
+
+A triangle collision test found no intersections for the three candidate
+pairs at the published assembly pose. Minimum native coordinate separation
+was 0.390 (humerus/radius), 1.205 (humerus/ulna) and 1.427 (radius/ulna).
+Those are source units, not a verified physical joint-space measurement.
+This is only a source-screening pass. No source anatomy was integrated; the
+material and skin fit, physical scaling, anatomical axes, intervention-free
+registration and intermediate/full bend collision gates still need testing.
+
+Reproduce offline with numpy, scipy, trimesh and python-fcl. Save the first-party
+STL files below using the names in `scripts/audit-nih-native-left-elbow.py`;
+the script validates input SHA-256 values before processing:
+
+- `upper-left.stl`: [NIH assembly STL 1058070](https://3d.nih.gov/api/submissions/33657/runs/6d3eb2d1-23e6-4408-8319-bcb76098bfd8/output-files/1058070).
+- `left-humerus.stl`: [NIH STL 1057850](https://3d.nih.gov/api/submissions/33659/runs/e387e783-3392-49d6-98e9-fec7befac454/output-files/1057850).
+- `left-radius.stl`: [NIH STL 1057916](https://3d.nih.gov/api/submissions/33661/runs/483b3f23-5677-4af3-b3fb-0b78e1851842/output-files/1057916).
+- `left-ulna.stl`: [NIH STL 1057938](https://3d.nih.gov/api/submissions/33660/runs/af262d2f-d332-45ec-9c8d-d8ae3a8143b8/output-files/1057938).
+
+Run `python scripts/audit-nih-native-left-elbow.py INPUT_DIRECTORY`. No
+model files should be added to the repository as part of this screening.
