@@ -21,11 +21,14 @@ spec.loader.exec_module(fit)
 MOTION_ANGLES = (0, 40, 80, 120, 165)
 
 
-def review(out, angles, skip_crossings=False, export_pair=False):
+def review(out, angles, skip_crossings=False, export_pair=False, export_browser_review=False):
     if not out.resolve().is_relative_to(fit.ROOT.resolve()):
         raise ValueError("Motion output must stay in the offline review directory")
     _, faces, joints, weights, geometry, meta, samples, skin = fit.load_fit_inputs()
     out.mkdir(parents=True, exist_ok=True)
+    if export_browser_review:
+        for name in ("rest", "raised"):
+            (out / f"{name}-review.json").unlink(missing_ok=True)
     results = []
     review_hashes = {}
     for angle in angles:
@@ -52,7 +55,7 @@ def review(out, angles, skip_crossings=False, export_pair=False):
             and shape["components"] == 1 and abs(shape["signedVolumeErrorPercent"]) <= 2
             and shape["crossings"] == 0
         )
-        if export_pair and angle in {0, 165}:
+        if (export_pair or export_browser_review) and angle in {0, 165} and (export_pair or shape["passed"]):
             label = "rest" if angle == 0 else "raised"
             pack = fit.review_pack(shell.vertices, shell.faces, posed_geometry, len(meta["bones"]))
             (out / f"{label}-review.bin").write_bytes(pack)
@@ -71,6 +74,24 @@ def review(out, angles, skip_crossings=False, export_pair=False):
             "shoulderModel": "coupled-girdle", "provisionalScreenPassed": False,
             "reviewPackSha256": review_hashes,
         }, indent=2) + "\n")
+    if export_browser_review and report["discreteScreenPassed"]:
+        for angle, label in ((0, "rest"), (165, "raised")):
+            # The browser pack replaces the full source model, not just its
+            # surface. Never publish these generated assets under public/.
+            geometry = next(v for v in results if v["angleDegrees"] == angle)
+            review_metadata = {
+                **{key: meta[key] for key in ("region", "bones", "muscles", "materials", "displayY", "licence") if key in meta},
+                "sourceKind": "lateral-pose-review",
+                "binarySha256": review_hashes[label],
+                "poseReview": {
+                    "schema": 1, "angleDegrees": angle, "releaseEligible": False,
+                    "referencePackSha256": meta["binarySha256"],
+                    "crossings": geometry["shell"]["crossings"],
+                    "signedVolumeErrorPercent": geometry["shell"]["signedVolumeErrorPercent"],
+                    "geometryGate": geometry["containment"]["geometryGate"],
+                },
+            }
+            (out / f"{label}-review.json").write_text(json.dumps(review_metadata, indent=2) + "\n")
     return report["discreteScreenPassed"]
 
 
@@ -80,9 +101,12 @@ if __name__ == "__main__":
     parser.add_argument("--angles", type=int, nargs="+", default=MOTION_ANGLES)
     parser.add_argument("--skip-crossings", action="store_true", help="faster iteration; cannot pass")
     parser.add_argument("--export-pair", action="store_true", help="write 0°/165° packs for offline room and X-ray comparison")
+    parser.add_argument("--export-browser-review", action="store_true", help="write browser import manifests only after the full geometry screen")
     args = parser.parse_args()
     if any(angle < 0 or angle > 180 for angle in args.angles):
         parser.error("angle must be between 0 and 180 degrees")
     if args.export_pair and not {0, 165}.issubset(args.angles):
         parser.error("--export-pair requires 0° and 165°")
-    raise SystemExit(0 if review(args.out, args.angles, args.skip_crossings, args.export_pair) else 2)
+    if args.export_browser_review and (args.skip_crossings or not set(MOTION_ANGLES).issubset(args.angles)):
+        parser.error("--export-browser-review requires the full five-angle screen")
+    raise SystemExit(0 if review(args.out, args.angles, args.skip_crossings, args.export_pair, args.export_browser_review) else 2)

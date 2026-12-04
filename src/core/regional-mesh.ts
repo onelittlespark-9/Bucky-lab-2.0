@@ -5,7 +5,8 @@ import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
 export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
@@ -81,12 +82,22 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
 }
 
 /** Explicitly opt in to a single-source scan candidate; no silent atlas fallback. */
-export async function loadRegisteredChestCandidate(binary:File,metadata:File):Promise<RegionalMesh>{
+export async function loadRegisteredChestCandidate(binary:File,metadata:File,reviewProjection?:string):Promise<RegionalMesh>{
  if(binary.size>40*1024*1024||metadata.size>1024*1024)throw Error('Candidate exceeds review asset limits');
  const buffer=await binary.arrayBuffer(),meta=JSON.parse(await metadata.text()) as RegionalRegistration&{binarySha256?:string;sourceDOI?:string;registrationStatus?:string};
  const scan=meta.sourceKind==='registered-ct-candidate'&&meta.licence==='CC BY 4.0'&&meta.sourceDOI==='10.5281/zenodo.10047292';
  const atlas=meta.sourceKind==='radregistry-credited-candidate'&&meta.licence==='CC BY-SA 4.0; BodyParts3D CC BY-SA 2.1 Japan';
- if(meta.region!=='Chest'||(!scan&&!atlas))throw Error('Unsupported candidate provenance');
+ const review=meta.poseReview;
+ const lateral=reviewProjection==='chest-lateral-erect'&&meta.sourceKind==='lateral-pose-review'&&
+  meta.licence==='CC BY-SA 4.0; BodyParts3D CC BY-SA 2.1 Japan'&&review?.schema===1&&
+  (review.angleDegrees===0||review.angleDegrees===165)&&review.releaseEligible===false&&
+  /^[a-f0-9]{64}$/.test(review.referencePackSha256)&&review.crossings===0&&review.geometryGate===true&&
+  Number.isFinite(review.signedVolumeErrorPercent)&&Math.abs(review.signedVolumeErrorPercent)<=2;
+ if(meta.region!=='Chest'||(!scan&&!atlas&&!lateral))throw Error('Unsupported candidate provenance');
+ if(!lateral&&review!==undefined)throw Error('Unexpected lateral pose review metadata');
+ if(!Array.isArray(meta.bones)||!Array.isArray(meta.muscles)||!Array.isArray(meta.materials)||
+   [...meta.bones,...meta.muscles].some(n=>typeof n!=='string')||
+   meta.materials.some(m=>!['bone','envelope','lung','airway','soft'].includes(m)))throw Error('Invalid candidate layer metadata');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),v=>v.toString(16).padStart(2,'0')).join('');
  if(digest!==meta.binarySha256)throw Error('Candidate geometry and metadata hash mismatch');
  const mesh=decodeRegionalMesh(buffer),names=[...meta.bones,...meta.muscles];

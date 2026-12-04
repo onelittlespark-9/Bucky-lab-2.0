@@ -194,3 +194,63 @@ node --import tsx scripts/validate-lateral-chest-detail.ts posed
 node --import tsx scripts/validate-lateral-chest-detail.ts atlas
 node --import tsx scripts/validate-lateral-chest-detail.ts registered
 ```
+
+### Run the matched lateral pose through the simulator (development only)
+
+The motion screen now exports two optional, complete browser-review packs:
+arms down (0°) and arms raised (165°). Each includes the same fitted shell
+and registered bones and organs used for projection. The full five-angle
+collision and containment screen must pass before writing either manifest.
+The loader checks manifest schema, screen constraints, source label, exact
+geometry hash and layer registration; it does not authenticate the origin
+of a manifest. Use your locally generated artifacts, not files from an
+untrusted source.
+
+1. Prepare the DVC/BodyParts3D and MakeHuman inputs as above, then run:
+
+   ```sh
+   python scripts/validate-chest-motion.py --export-browser-review --out build/radregistry-source-review/browser-review
+   npm run dev
+   ```
+
+2. Open the Vite development URL with `?lateralReview=1`. Choose
+   **Radiography → Chest → Lateral erect**, then open **Registered chest
+   anatomy review (experimental)**. Select `rest-review.bin` and
+   `rest-review.json` together, or the corresponding `raised-review` pair.
+   Load the candidate, position and expose. **Restore atlas** returns to
+   the normal simulator. The experimental lateral detector/display is
+   enabled only for the raised-arm pack. These are fixed imported poses,
+   not a shoulder-angle control or continuous rig.
+
+3. After building, reproduce the browser comparison:
+
+   ```sh
+   node --import tsx scripts/validate-lateral-browser-review.mjs
+   ```
+
+   Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if running with system Chromium.
+   The test checks both room and exposure, mismatch rejection without
+   discarding the current pose, atlas restoration and rejection of the
+   same review imports in production preview. No generated preview packs
+   go into `public/` or the deployment bundle. The review remains
+   experimental and does not qualify lateral chest for clinical training.
+
+Chromium exercised the actual exam selector and expose control. For both
+imports, the browser's tube-eye occupancy and acquired greyscale pixels
+matched their respective reference renderer buffers. Primary attenuation
+changed between poses before detector processing. Both 3D views rendered;
+the visible room mask increased from 46,688 to 49,338 pixels, and the
+acquired detector had 124,503 versus 129,705 attenuating pixels.
+Mismatched files preserved the previous pose; atlas restoration and
+production rejection passed. Research exposures are not saved as accepted
+practice. The production preview still exposes and accepts the default
+atlas after rejecting a research pack. Full build and the five-angle
+geometry screen passed; the raised pack also passed the lower-spine
+ablation test above.
+
+The 3D view still clips the raised limbs in the existing chest display
+crop. The demo compares different poses and detector settings, so its
+images do not isolate the effect of either change; use the fixed-pose
+ablation for detector comparisons. Full arm/forearm display and overhead
+clearance, continuous articulation, mobile memory use and clinical
+landmark quality remain unqualified.
