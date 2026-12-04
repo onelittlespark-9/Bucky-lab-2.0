@@ -433,3 +433,49 @@ The distinction matters in this model: both shoulder positions (0° and
 crossing checks, including all 5,636 forearm vertices. Both neutral
 controls passed the full sampled gate. All six nonzero bends failed
 the humeral intrusion check, so no nonzero elbow pack was exported.
+
+### Elbow flexion: two-section surface axis (offline research)
+
+This follow-up replaces the epicondyle-to-epicondyle line for the
+experiment only. The [two-section anatomical axis method](https://pmc.ncbi.nlm.nih.gov/articles/PMC4818897/)
+informed the approximation, not the input data: both circles are fitted
+directly to the licensed, registered humeral mesh. Sections at |x| =
+217 and 233 mm on this pinned DVC specimen sample the trochlear and
+capitellar regions. Their distal arcs are sampled at uniform angles,
+alternating fit and withheld rays. The report includes radius, withheld
+arc residual, and adjacent-section sensitivity at ±1 mm. Those withheld
+rays check the fit to one surface, not independent clinical data. There
+is no pose-dependent bone translation, independent CT image or change to
+the forearm's neutral alignment.
+
+```sh
+python scripts/test-chest-elbow-surface.py
+OPENBLAS_NUM_THREADS=1 python scripts/validate-elbow-surface-hinge.py
+```
+
+With the same source preparation as above, the comparison uses both
+axes on the same registered bones every 5° through 90°. It retains the
+all-vertex check and additionally tests vertices and triangle centres
+in both directions within a fixed neutral joint region. The inverse
+transform tests the moved humerus against the static forearm surfaces
+without remeshing. The report distinguishes new overlap from worsening
+of an overlap already present at neutral, and records penetration depth
+and a near-surface gap percentile. These sampled checks do not prove
+continuous or exhaustive contact. The command writes only a local
+research JSON report and never emits anatomy, browser data, or
+production controls.
+
+On the pinned source, the candidate pivot moved about 11.1 mm and the
+axis changed by 11.7°. The withheld radial residuals were 0.70 mm for
+the trochlear section and 0.79 mm for the capitellar section. The
+largest all-vertex count fell from 46 to 2 across both arms. The
+largest sampled penetration in either direction fell from 9.01 mm
+(at 80°) to 0.98 mm (at 90°). Both methods leave the neutral bones
+unchanged. The candidate's first reverse-direction failure was at
+25°; at 30° the original one-way test found zero new vertices, but
+the expanded screen found four new humeral samples inside the two
+ulnae. Neither test qualifies the hinge for use. The surface comparison
+returns code 2 on this source, and elbow flexion stays disabled.
+The next experiment should resolve the remaining articular contact,
+including proximal-ulna alignment or constrained joint motion, rather
+than relax the intrusion screen or move the bones arbitrarily apart.

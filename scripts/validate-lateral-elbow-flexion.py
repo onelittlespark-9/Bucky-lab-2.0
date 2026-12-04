@@ -40,11 +40,7 @@ def humeral_contact(bones, forearms, hinges, angles):
     return result
 
 
-def run(output, shoulders, angles, contact_only=False):
-    if not output.resolve().is_relative_to(fit.ROOT.resolve()):
-        raise ValueError("Keep diagnostic output out of the deployable bundle")
-    _, faces, joints, weights, bones, meta, samples, skin = fit.load_fit_inputs()
-    forearms, source = read_forearms(fit.ROOT / "forearm-source")
+def source_hinges():
     index = (fit.ROOT / "dvc-index.json").read_bytes()
     if sha1(f"blob {len(index)}\0".encode() + index).hexdigest() != "0dd567ae92268daa59fb232b07467de93e9011d4":
         raise ValueError("DVC landmark index integrity failure")
@@ -56,6 +52,15 @@ def run(output, shoulders, angles, contact_only=False):
     wrist = np.array(json.loads((fit.ROOT/"makehuman-fit/fit-report.json").read_text())["targetJointsMm"])[:, 2]
     hinges = [make_hinge(left * np.array([1 if side == "l" else -1, 1, 1]), wrist[i])
               for i, side in enumerate("lr")]
+    return hinges, wrist
+
+
+def run(output, shoulders, angles, contact_only=False):
+    if not output.resolve().is_relative_to(fit.ROOT.resolve()):
+        raise ValueError("Keep diagnostic output out of the deployable bundle")
+    _, faces, joints, weights, bones, meta, samples, skin = fit.load_fit_inputs()
+    forearms, source = read_forearms(fit.ROOT / "forearm-source")
+    hinges, wrist = source_hinges()
     np.testing.assert_allclose(np.array([h.pivot for h in hinges]), joints[:, 1], atol=1e-6)
     output.mkdir(parents=True, exist_ok=True)
     contact = humeral_contact(bones, forearms, hinges, angles)
