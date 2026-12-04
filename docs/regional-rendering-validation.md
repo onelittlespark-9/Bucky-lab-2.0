@@ -728,3 +728,50 @@ independent measured elbow transforms or defensible per-pose constraints.
 The separately published [CC BY 4.0 shoulder elevation motion dataset](https://zenodo.org/records/7542069)
 is a candidate for an offline shoulders-up check if elbow motion work is
 blocked; it does not supply elbow motion or a replacement X-ray patient.
+
+### Arms-up chest: measured shoulder movement check
+
+The focused elbow literature search found measured motion studies, but not
+downloadable per-pose bone transforms suitable for the present elbow
+registration (e.g. the [4D-CT study](https://doi.org/10.1186/s12891-022-05102-5)
+makes its data available by request). No outreach was made. Do not retune
+the fixed elbow hinge to the 90° endpoint.
+
+For the independent shoulder milestone, used Aliaj et al.'s
+[forward elevation measurements](https://doi.org/10.5281/zenodo.7542069),
+v4, CC BY 4.0, offline. The audit reads only the arm/scapula and torso
+motion CSVs, frame bounds, and the optical-to-biplane rotation from the
+published archive. It aligns optical torso and biplane bone rotations,
+uses the first rising elevation crossings, and evaluates the model at
+the same actual long-axis humeral elevation using the existing registered
+bone. Median and interquartile range are across participants, not frames.
+
+| Humeral elevation | Measured scapular rotation relative to 45° baseline (median, IQR) | Draft, right | Participants bracketing both angles |
+| --- | ---: | ---: | ---: |
+| 60° | 5.6° (4.9–6.3°) | 2.8° | 20 |
+| 90° | 16.5° (14.5–18.5°) | 9.1° | 20 |
+| 120° | 26.8° (24.4–30.3°) | 14.8° | 20 |
+| 135° | 33.2° (30.3–35.7°) | 16.9° | 20 |
+| 150° | 36.8° (33.4–41.6°) | 18.2° | 10 |
+
+The left draft gives essentially identical magnitudes. The draft
+under-rotates the scapula throughout the measured comparison; at 135°,
+it provides about half the observed median rotation. Only one reference
+participant brackets 165° and the draft does not reach that actual
+source humeral elevation, so no cohort conclusion is drawn there.
+This compares net 3D rotation, not the decomposition into specific
+anatomical axes, and forward elevation is a proxy, not a clinical
+lateral-chest pose or a replacement for pose-specific validation.
+The dataset does not measure the clavicle.
+
+Run `python scripts/test-lateral-shoulder-motion-reference.py` and
+`python scripts/audit-lateral-shoulder-motion-reference.py DATABASE_ZIP`
+from the repository root after preparing the hash-verified DVC chest
+pack as described above. The SHA-256-pinned v4
+[database.zip](https://zenodo.org/records/7542069/files/database.zip?download=1)
+is read without extracting participant files. No reference data, new
+patient meshes or runtime changes are included. A subsequent candidate
+must use anatomically aligned axes and still clear the existing bone,
+skin and detector-contact checks, then improve the matched lateral
+radiograph before it can ship. Do not multiply the current single-axis
+rotation by a population ratio and call it calibrated motion.
