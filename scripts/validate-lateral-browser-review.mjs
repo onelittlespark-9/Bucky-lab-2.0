@@ -1,3 +1,4 @@
+import {openCollimation} from './browser-collimation.mjs';
 /** Reproduce a discrete lateral anatomy review through the actual simulator,
  * then verify that the same import is rejected by the production build. */
 import assert from 'node:assert/strict';
@@ -46,13 +47,11 @@ try{
    for(const name of ['Chest','Lateral erect'])await exams.locator('.area-card').filter({has:page.getByText(name,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
    assert.match(await page.getByTestId('anatomy-limit').innerText(),/Positioning practice only/);
-   await page.getByText('Registered chest anatomy review (experimental)',{exact:true}).click();
-   const input=page.getByLabel('Registered scan candidate files');
-   const load=async (mesh,manifest)=>{await input.setInputFiles([mesh,manifest]);await page.getByRole('button',{name:'Load review candidate',exact:true}).click();};
+   await openCollimation(page);
    if(!dev){
-    await load(file('raised','bin'),file('raised','json'));
-    assert.match(await page.getByTestId('chest-import-error').innerText(),/Unsupported candidate provenance/);
-    assert.match(await page.getByTestId('chest-anatomy-source').innerText(),/Reference atlas/);
+    assert.equal(await page.getByText('Registered chest anatomy review (experimental)',{exact:true}).count(),0);
+    assert.equal(await page.getByTestId('chest-source-panel').count(),0);
+    assert.equal(await page.getByTestId('regional-workspace').getAttribute('data-anatomy-source'),'atlas');
     assert.equal(await page.getByTestId('lateral-review-pose').count(),0);
     await page.getByTestId('sim-expose').click();
     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.attenuatingPixels)>0,null,{timeout:60000});
@@ -61,6 +60,9 @@ try{
     assert.deepEqual(errors,[]);
     continue;
    }
+   await page.getByText('Registered chest anatomy review (experimental)',{exact:true}).click();
+   const input=page.getByLabel('Registered scan candidate files');
+   const load=async (mesh,manifest)=>{await input.setInputFiles([mesh,manifest]);await page.getByRole('button',{name:'Load review candidate',exact:true}).click();};
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    for(const [label,seed,angle] of [['rest',2,0],['raised',3,165]]){
     const registration=JSON.parse(await readFile(file(label,'json'),'utf8'));

@@ -1,3 +1,4 @@
+import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -16,6 +17,8 @@ try{
  await page.locator('.area-card').filter({hasText:'Lateral'}).click();
  await page.getByRole('button',{name:'Expose skeletal model'}).waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
+ await expectClosedCollimation(page);
+ await openCollimation(page,260,200);
  const read=()=>page.locator('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').evaluate(c=>c.toDataURL());
  const room=page.getByTestId('regional-xray-room');
  if(await room.getAttribute('data-beam')!=='vertical')throw Error('Elbow must use tabletop room');
@@ -86,6 +89,7 @@ try{
  await page.getByRole('button',{name:'Start fresh manual attempt'}).click();
  await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('40');
  await page.getByLabel('Collimation width (mm)',{exact:true}).fill('70');
+ await page.getByLabel('Collimation height (mm)',{exact:true}).fill('120');
  await page.getByLabel('Technique kVp').fill('60');
  await page.getByLabel('Technique mAs').fill('3');
  await page.getByRole('button',{name:'Expose skeletal model'}).click();
@@ -101,6 +105,9 @@ try{
  if(await chest.getAttribute('data-beam')!=='horizontal')throw Error('PA chest must use upright room');
  await chest.getByTestId('room-3d-canvas').waitFor({timeout:30000});
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
+ await expectClosedCollimation(page);
+ if(await page.getByTestId('chest-source-panel').count())throw Error('Source model panel is visible');
+ await openCollimation(page);
  const litCanvas=chest.getByTestId('room-3d-canvas');
  const litCount=()=>litCanvas.evaluate(canvas=>Number(canvas.dataset.illuminatedPixels));
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)>0);
@@ -130,11 +137,14 @@ try{
  await chest.getByLabel('Room SID').fill('150');
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
+ await expectClosedCollimation(page);
+ await openCollimation(page);
  await page.screenshot({path:'browser-artifacts/chest-upright-room.png',fullPage:true});
  await page.getByTestId('registered-detector').screenshot({path:'browser-artifacts/chest-tube-eye-context.png'});
  const dock=page.getByTestId('exposure-dock');
  const dockVisible=await dock.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+1&&getComputedStyle(el).position==='fixed'});
  if(!dockVisible)throw Error('Expose dock must be reachable without scrolling');
+ await openCollimation(page);
  await page.getByTestId('sim-expose').click();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<p.length;i+=4){min=Math.min(min,p[i]);max=Math.max(max,p[i]);}return max-min>40;},{},{timeout:45000});
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');const d=document.querySelector('[data-testid="exposure-dock"]');if(!c||!d)return false;const r=c.getBoundingClientRect(),b=d.getBoundingClientRect();return r.top>=0&&r.bottom<=b.top+2;});
@@ -157,6 +167,7 @@ try{
  await page.locator('.area-card').filter({hasText:'Abdomen'}).first().click();
  await page.locator('.area-card').filter({hasText:'AP supine'}).click();
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
+ await openCollimation(page);
  await page.getByTestId('sim-expose').click();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');if(!c)return false;return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>60)},{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/abdomen-exposure.png',fullPage:true});
@@ -165,6 +176,7 @@ try{
  await page.locator('.area-card').filter({has:page.getByText('PA',{exact:true})}).click();
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/hand-room.png',fullPage:true});
+ await openCollimation(page);
  await page.getByTestId('sim-expose').click();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return p.some((v,i)=>i%4===0&&v>60)},{},{timeout:45000});
  await page.screenshot({path:'browser-artifacts/hand-exposure.png',fullPage:true});

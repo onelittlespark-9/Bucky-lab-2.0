@@ -396,3 +396,19 @@ The full build and desktop and narrow Chromium browser checks passed,
 including identical desktop/mobile test exposures and production
 rejection of the research imports. The previous packs without forearm
 bones remain supported for comparison.
+
+### Radiography operator workflow: closed collimators on entry
+
+The source picker and candidate upload are not part of the production
+Radiography screen. Projection-specific source routing is unchanged.
+Attribution and positioning-only notices remain. Explicit development
+review uses `?anatomyReview=1` (or `?lateralReview=1` for lateral review).
+
+Each selected examination and fresh attempt starts at 0 × 0 mm.
+Both collimator dimensions are available in either exposure mode.
+Until both have a positive aperture, no light field is cast in the
+room or tube’s-eye view and exposure is disabled. The dock can jump
+straight to the controls. Repeat/reposition within the same attempt
+retains the operator’s chosen field so it can be corrected rather than
+discarded. These workflow changes do not change how chest anatomy is
+rendered or enable the offline lateral research.

@@ -1,3 +1,4 @@
+import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -7,7 +8,7 @@ const url='http://127.0.0.1:4173',server=spawn(process.execPath,['node_modules/v
 let browser;
 try{
  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250))}
- browser=await chromium.launch({headless:true,args:['--disable-webgl','--disable-gpu']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-webgl','--disable-gpu']});
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,isMobile:true}),failures=[];
  await mkdir('browser-artifacts',{recursive:true});
  for(const p of RADIOGRAPHIC_POSITIONS){
@@ -21,14 +22,17 @@ try{
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
    if(p.region==='Chest'){
     const registered=/^(AP|PA)\b/i.test(p.projection);
-    await page.waitForFunction(state=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')===state,registered?'ready':'atlas',{timeout:60000});
-    assert.match(await page.getByTestId('chest-anatomy-source').innerText(),registered?/Registered DVC \+ BodyParts3D/:/Reference atlas/);
+    await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready');
+    assert.equal(await page.getByTestId('regional-workspace').getAttribute('data-anatomy-source'),registered?'radregistry-credited-candidate':'atlas');
+    assert.equal(await page.getByTestId('chest-source-panel').count(),0);
    }
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>0},null,{timeout:60000});
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
    const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
+   await expectClosedCollimation(page);
+   await openCollimation(page);
    await page.getByTestId('sim-expose').click();
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='exposed'},null,{timeout:60000});
    const attenuating=Number(await canvas.getAttribute('data-attenuating-pixels'));
