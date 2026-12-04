@@ -1,0 +1,233 @@
+{
+  "baseline": "ca2212a9b5b7cbe5189188eec98cac06174ad5bb",
+  "views": [
+    {
+      "id": "chest-pa-erect",
+      "milestone": "R1",
+      "status": "functional baseline",
+      "nextGate": "Verify laterality, full lung coverage, peripheral vascular markings and a distinct cardiac silhouette against a PA example."
+    },
+    {
+      "id": "chest-ap",
+      "milestone": "R1",
+      "status": "functional baseline",
+      "nextGate": "Verify the expected projection change in the cardiac silhouette without flipping laterality or obscuring peripheral lung markings."
+    },
+    {
+      "id": "chest-lateral-erect",
+      "milestone": "R1",
+      "status": "positioning only",
+      "nextGate": "Verify shared arms-up pose, spine and retrocardiac detail, diaphragm and posterior costophrenic visibility."
+    },
+    {
+      "id": "abdomen-ap-supine",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Check coverage and distinguish gas, abdominal soft tissue, psoas outlines and bony landmarks."
+    },
+    {
+      "id": "pelvis-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Verify pelvic symmetry, both hips, sacrum and femoral neck coverage without false overlap."
+    },
+    {
+      "id": "cspine-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Confirm cervical level coverage, alignment and distinct bony landmarks."
+    },
+    {
+      "id": "cspine-lateral",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Confirm cervical body alignment and evaluate coverage through the cervicothoracic junction."
+    },
+    {
+      "id": "cspine-odontoid",
+      "milestone": "R2",
+      "status": "positioning only",
+      "nextGate": "Require shared movable mandible, open-mouth pose and a visibly unobscured dens and lateral masses."
+    },
+    {
+      "id": "facial-om",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Compare facial structures and sinus boundaries in the recommended orbitomeatal projection."
+    },
+    {
+      "id": "facial-om30",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify orbitomeatal tilt produces the intended separation of overlapping facial structures."
+    },
+    {
+      "id": "lspine-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Confirm lumbar alignment, bony landmarks and exposure-dependent soft-tissue background."
+    },
+    {
+      "id": "lspine-lateral",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Check lumbar vertebral bodies, disc-space visibility and regional soft-tissue attenuation."
+    },
+    {
+      "id": "tspine-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Verify thoracic vertebral alignment and visibility through the chest structures."
+    },
+    {
+      "id": "tspine-lateral",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Verify thoracic body visibility through overlapping tissue and coverage of the thoracic levels."
+    },
+    {
+      "id": "shoulder-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Confirm humeral head, glenoid and overlap appropriate to the specified AP rotation."
+    },
+    {
+      "id": "humerus-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check full shaft coverage, cortical edge and shoulder/elbow inclusion."
+    },
+    {
+      "id": "humerus-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check shaft and end-joint coverage with a demonstrably distinct lateral pose."
+    },
+    {
+      "id": "elbow-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify extended shared pose, joint space and epicondylar alignment."
+    },
+    {
+      "id": "elbow-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify the shared 90-degree elbow pose, epicondylar superimposition, joint profile and no bone crossings."
+    },
+    {
+      "id": "forearm-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check radius and ulna separation and wrist/elbow inclusion."
+    },
+    {
+      "id": "forearm-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify projected overlap and both joint ends follow the shared limb pose."
+    },
+    {
+      "id": "wrist-pa",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify carpal and distal forearm detail, and rotation-dependent joint relationships."
+    },
+    {
+      "id": "wrist-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check distal radius/ulna and carpal alignment in lateral profile."
+    },
+    {
+      "id": "hand-pa",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify all digits, visible phalangeal joint spaces and plausible soft tissue."
+    },
+    {
+      "id": "hand-oblique",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Compare joint and metacarpal overlap with PA and verify a genuinely distinct oblique pose."
+    },
+    {
+      "id": "hip-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check hip joint space and neck/greater trochanter profile with the prescribed AP pose."
+    },
+    {
+      "id": "femur-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check shaft outline and both joint ends across the intended field."
+    },
+    {
+      "id": "femur-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify lateral end-joint overlap and coverage across the shaft."
+    },
+    {
+      "id": "knee-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check tibiofemoral joint, rotation markers and cortical/trabecular contrast."
+    },
+    {
+      "id": "knee-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify flexion from the shared model, condylar overlap and patellofemoral profile."
+    },
+    {
+      "id": "tibfib-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check tibial/fibular alignment and coverage of knee and ankle."
+    },
+    {
+      "id": "tibfib-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Confirm the expected shaft overlap and identify both joint ends."
+    },
+    {
+      "id": "ankle-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check distal tibia/fibula, talar relationship and AP joint-space visibility."
+    },
+    {
+      "id": "ankle-mortise",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify rotation opens the mortise appropriately and differs from AP."
+    },
+    {
+      "id": "ankle-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check talar dome overlap, hindfoot and distal-joint inclusion."
+    },
+    {
+      "id": "foot-dp",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check toe/forefoot coverage and tarsometatarsal relationships."
+    },
+    {
+      "id": "foot-oblique",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify distinct tarsal/metatarsal separation compared with DP."
+    },
+    {
+      "id": "foot-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check expected lateral superimposition, calcaneus and forefoot coverage."
+    }
+  ]
+}
