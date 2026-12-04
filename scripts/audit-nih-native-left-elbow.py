@@ -22,15 +22,16 @@ FILES = {
 }
 
 
-def audit(root):
-    def opened(name):
-        source_id, expected = FILES[name]
-        file = root / name
-        if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
-            raise ValueError(f"Unexpected contents for NIH file {source_id}: {name}")
-        return trimesh.load(file, force="mesh", process=True)
+def open_pinned(root, name):
+    source_id, expected = FILES[name]
+    file = root / name
+    if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"Unexpected contents for NIH file {source_id}: {name}")
+    return trimesh.load(file, force="mesh", process=True)
 
-    whole = opened("upper-left.stl")
+
+def audit(root):
+    whole = open_pinned(root, "upper-left.stl")
     components = whole.split(only_watertight=False, repair=False)
     if len(whole.faces) != 476412 or len(components) != 32:
         raise ValueError("The expected native assembly did not split into 32 components.")
@@ -40,7 +41,7 @@ def audit(root):
     # Matching counts do not establish congruence with separately exported bones.
     identified, results = {}, {}
     for kind in ("humerus", "radius", "ulna"):
-        standalone = opened(f"left-{kind}.stl")
+        standalone = open_pinned(root, f"left-{kind}.stl")
         (mesh,) = [c for c in components if len(c.faces) == len(standalone.faces)]
         if not mesh.is_watertight:
             raise ValueError(f"Open candidate component: {kind}")

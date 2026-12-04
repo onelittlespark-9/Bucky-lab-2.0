@@ -687,3 +687,44 @@ the script validates input SHA-256 values before processing:
 
 Run `python scripts/audit-nih-native-left-elbow.py INPUT_DIRECTORY`. No
 model files should be added to the repository as part of this screening.
+
+### Native NIH elbow: intermediate flexion screen
+
+The screened [native assembly](https://3d.nih.gov/entries/16807) is
+non-intersecting as supplied. It is not documented as equivalent to a
+clinical zero-degree elbow. Scanned 0–90 degrees **added rotation** in
+one-degree steps, with the radius and ulna moving together in both
+directions. The neutral assembly, bone surfaces and relative forearm
+alignment were unchanged. Only whole rigid rotations were applied.
+
+The baseline axis follows the proximal forearm's transverse direction.
+A second axis uses two distal-humerus surface arcs, inspired by the
+[capitellum/trochlea axis methodology](https://pubmed.ncbi.nlm.nih.gov/12793560/).
+Section centers were selected from the pinned native geometry, not from
+collision outcomes, and the arc fits were checked with withheld angular
+samples. The central fit had 0.18 and 0.85 native-unit held-out arc RMS;
+its axis was 40.2 degrees from the simple transverse reference, which
+reinforces that the hand-selected sections are a research approximation.
+
+The anterior-direction transverse reference first intersects the ulna
+and humerus at 9 degrees added rotation. The central two-section axis
+moves first intersection to 24 degrees. Nearby sections (each translated
+by -1 or +1 source unit across the humerus) first intersect at 16 or 52
+degrees respectively. The +1 pair clears the 90-degree endpoint while
+still intersecting at 29 intermediate or final sampled poses; the 90-degree
+endpoint alone would therefore be misleading. None qualifies for
+articulation in the simulator. Reverse-direction scans also intersect.
+A regression verifies that a middle-of-motion collision is detected
+even when both endpoints are clear.
+
+Run `python scripts/test-nih-native-left-elbow-flexion.py` and
+`python scripts/audit-nih-native-left-elbow-flexion.py INPUT_DIRECTORY`
+using the pinned assembly described immediately above. Exit 2 means the
+central two-section motion trial found contact. No source files, model
+assets, production X-ray settings or runtime paths changed.
+
+Next: do not retune the axis to the 90-degree endpoint. Look for
+independent measured elbow transforms or defensible per-pose constraints.
+The separately published [CC BY 4.0 shoulder elevation motion dataset](https://zenodo.org/records/7542069)
+is a candidate for an offline shoulders-up check if elbow motion work is
+blocked; it does not supply elbow motion or a replacement X-ray patient.
