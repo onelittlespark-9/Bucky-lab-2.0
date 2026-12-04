@@ -412,3 +412,17 @@ straight to the controls. Repeat/reposition within the same attempt
 retains the operator’s chosen field so it can be corrected rather than
 discarded. These workflow changes do not change how chest anatomy is
 rendered or enable the offline lateral research.
+
+### Smooth outer-skin lighting in the positioning room
+
+The synthetic outer envelope retains the same posed triangles and acquisition
+path. Only the room's skin lighting changes: shared corners accumulate
+area-weighted normals, and diffuse lighting is interpolated within triangles.
+Equipment and internal anatomy keep their existing shading. The envelope and
+its silhouette remain approximate and are not equivalent to a scanned skin
+surface.
+
+Matched 390 px Chromium AP elbow captures reduced the fraction of high local
+contrast samples within the skin from 42.2% to 15.6%. Baseline and candidate
+exposures matched pixel-for-pixel. The mobile room regression measures those
+interior contrasts independently of the silhouette and saves a skin capture.

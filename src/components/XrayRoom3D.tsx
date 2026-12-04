@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
 import {detectorHousing,fieldGeometry,type RoomGeometry} from '../core/room-geometry';
 import type {RoomAnatomy} from '../core/room-anatomy';
+import {roomSurfaceNormals} from '../core/room-surface-normals';
 
 type V=[number,number,number];
 type Camera={azimuth:number;elevation:number;zoom:number;focus:boolean};
@@ -56,7 +57,7 @@ function framePoints(g:RoomGeometry,bounds:Bounds){
 }
 // Software depth-buffered triangle rendering avoids WebGL context exhaustion on mobile.
 // Geometry is in the acquisition coordinate frame, not a separate visual mannequin.
-function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null,light:boolean,tube:boolean,cam:Camera,bounds:Bounds|null){
+function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null,light:boolean,tube:boolean,cam:Camera,bounds:Bounds|null,skinNormals:Float32Array|null){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const W=canvas.width,H=canvas.height,n=W*H,image=ctx.createImageData(W,H),pixels=image.data,depth=new Float32Array(n).fill(-Infinity),tags=new Uint8Array(n);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;pixels[i]=17+Math.round(10*(1-y/H));pixels[i+1]=28+Math.round(11*(1-y/H));pixels[i+2]=42+Math.round(14*(1-y/H));pixels[i+3]=255;}
@@ -89,16 +90,34 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  }
  const beam=fieldGeometry(g);
  const skinDepth=new Float32Array(n).fill(-Infinity),skinPixels=new Uint8ClampedArray(n*3);
- const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean,isSkin=false)=>{
+ const keyLight=unit([-.3,.8,.6]);
+ const tri=(a:V,b:V,c:V,colour:V,isAnatomy:boolean,skinOffset?:number)=>{
   const A=project(a),B=project(b),C=project(c),det=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(det)<.0001)return;
   const x0=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),x1=Math.min(W-1,Math.ceil(Math.max(A[0],B[0],C[0]))),y0=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),y1=Math.min(H-1,Math.ceil(Math.max(A[1],B[1],C[1])));
   if(x0>x1||y0>y1)return;
-  const normal=unit(cross(sub(world(b),world(a)),sub(world(c),world(a)))),shade=.48+.52*Math.abs(dot(normal,unit([-.3,.8,.6])));
+  const normal=unit(cross(sub(world(b),world(a)),sub(world(c),world(a)))),shade=.48+.52*Math.abs(dot(normal,keyLight));
+  const vertexLight=(i:number)=>{
+   if(!skinNormals)return shade;
+   const n:V=[skinNormals[i],skinNormals[i+1],skinNormals[i+2]];
+   // Some envelopes are wound inside-out. Use the same two-sided light
+   // at all shared corners, even along the limb silhouette.
+   if(n[0]===0&&n[1]===0&&n[2]===0)return shade;
+   return .58+.42*Math.abs(dot(world(n),keyLight));
+  };
+  const lightA=skinOffset===undefined?0:vertexLight(skinOffset);
+  const lightB=skinOffset===undefined?0:vertexLight(skinOffset+3);
+  const lightC=skinOffset===undefined?0:vertexLight(skinOffset+6);
   const red=Math.round(colour[0]*255*shade),green=Math.round(colour[1]*255*shade),blue=Math.round(colour[2]*255*shade);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const u=((x+.5-A[0])*(C[1]-A[1])-(y+.5-A[1])*(C[0]-A[0]))/det,v=((B[0]-A[0])*(y+.5-A[1])-(B[1]-A[1])*(x+.5-A[0]))/det;
    if(u<0||v<0||u+v>1)continue;const z=A[2]+u*(B[2]-A[2])+v*(C[2]-A[2]),i=y*W+x;
-   if(isSkin){if(z>skinDepth[i]){skinDepth[i]=z;skinPixels[i*3]=red;skinPixels[i*3+1]=green;skinPixels[i*3+2]=blue;}continue;}
+   if(skinOffset!==undefined){
+    if(z>skinDepth[i]){
+     const diffuse=255*(lightA+u*(lightB-lightA)+v*(lightC-lightA));
+     skinDepth[i]=z;skinPixels[i*3]=colour[0]*diffuse;skinPixels[i*3+1]=colour[1]*diffuse;skinPixels[i*3+2]=colour[2]*diffuse;
+    }
+    continue;
+   }
    if(z<=depth[i])continue;depth[i]=z;tags[i]=isAnatomy?1:0;pixels[i*4]=red;pixels[i*4+1]=green;pixels[i*4+2]=blue;
   }
  };
@@ -110,7 +129,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  }
  if(anatomy?.skin&&anatomy.skin.opacity>0){
   const {positions:p,colours:c,opacity}=anatomy.skin;
-  for(let i=0;i+8<p.length;i+=9)tri([p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]],[p[i+6],p[i+7],p[i+8]],[c[i],c[i+1],c[i+2]],true,true);
+  for(let i=0;i+8<p.length;i+=9)tri([p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]],[p[i+6],p[i+7],p[i+8]],[c[i],c[i+1],c[i+2]],true,i);
   for(let i=0;i<n;i++)if(Number.isFinite(skinDepth[i])&&skinDepth[i]>=depth[i]){tags[i]=1;depth[i]=skinDepth[i];for(let j=0;j<3;j++)pixels[i*4+j]=Math.round(pixels[i*4+j]*(1-opacity)+skinPixels[i*3+j]*opacity);}
  }
  // Recover the visible surface point from the orthographic room camera.
@@ -145,9 +164,11 @@ export function XrayRoom3D({geometry:g,anatomy,light,tube,fitAnatomy=false}:{geo
  const canvas=useRef<HTMLCanvasElement>(null),host=useRef<HTMLDivElement>(null);
  const [cam,setCam]=useState<Camera>(initialCamera),[size,setSize]=useState({width:460,height:320});
  const bounds=useMemo(()=>fitAnatomy?anatomyBounds(anatomy):null,[fitAnatomy,anatomy]);
+ const skin=anatomy?.skin?.positions;
+ const skinNormals=useMemo(()=>skin?roomSurfaceNormals(skin):null,[skin]);
  const drag=useRef<{x:number;y:number;az:number;el:number}|null>(null);
  useEffect(()=>{const el=host.current;if(!el)return;const resize=()=>{const width=Math.max(1,Math.min(720,Math.round(el.clientWidth)));setSize(s=>s.width===width?s:{width,height:Math.round(clamp(width*.79,280,420))})};const observer=new ResizeObserver(resize);observer.observe(el);resize();return()=>observer.disconnect()},[]);
- useEffect(()=>{const c=canvas.current;if(!c)return;const frame=requestAnimationFrame(()=>render(c,g,anatomy,light,tube,cam,bounds));return()=>cancelAnimationFrame(frame)},[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,cam,size,bounds]);
+ useEffect(()=>{const c=canvas.current;if(!c)return;const frame=requestAnimationFrame(()=>render(c,g,anatomy,light,tube,cam,bounds,skinNormals));return()=>cancelAnimationFrame(frame)},[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,cam,size,bounds,skinNormals]);
  function start(e:PointerEvent<HTMLCanvasElement>){e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,az:cam.azimuth,el:cam.elevation};}
  function move(e:PointerEvent<HTMLCanvasElement>){const d=drag.current;if(d)setCam(s=>({...s,azimuth:d.az+(e.clientX-d.x)*.45,elevation:clamp(d.el-(e.clientY-d.y)*.45,-75,80)}));}
  return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{width:'100%',touchAction:'none'}}>
