@@ -1,4 +1,4 @@
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectClosedCollimation,openCollimation,verifyDragCollimation} from './browser-collimation.mjs';
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -36,6 +36,7 @@ try{
  if(skinContrast.samples<2000||skinContrast.fraction>.28)throw Error('Blocky AP elbow skin shading: '+JSON.stringify(skinContrast));
  await mkdir('browser-artifacts',{recursive:true});
  await apRoom.screenshot({path:'browser-artifacts/elbow-ap-smooth-skin.png'});
+ await verifyDragCollimation(page,process.env.BROWSER!=='webkit');
  await page.getByRole('button',{name:'← Change examination'}).click();
  await page.locator('.area-card').filter({hasText:'Elbow'}).first().click();
  await page.locator('.area-card').filter({hasText:'Lateral'}).click();

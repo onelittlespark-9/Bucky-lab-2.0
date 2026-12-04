@@ -426,3 +426,20 @@ Matched 390 px Chromium AP elbow captures reduced the fraction of high local
 contrast samples within the skin from 42.2% to 15.6%. Baseline and candidate
 exposures matched pixel-for-pixel. The mobile room regression measures those
 interior contrasts independently of the silhouette and saves a skin capture.
+
+### Direct collimation and more legible positioning light
+
+The tube’s-eye viewport has four labelled jaw grips, including at zero
+aperture. Pull a side grip to open the width and a top or bottom grip to
+open the height; the opposing jaw moves symmetrically about the existing
+centre. Drag the lit field to translate it. Pointer movement is converted
+to detector millimetres, including the wider chest positioning viewport.
+Arrow keys move a focused jaw in 1 mm increments (Shift: 10 mm); Home
+closes its pair and End opens it fully. Numeric fields allow exact entry.
+
+The 3D room and tube’s-eye show a brighter warm lamp footprint and
+decorative glints. The tube’s-eye shimmer is static with reduced motion.
+When the lamp is off, or either dimension is zero, none of these visuals
+are shown. Lamp visibility and decorative effects do not change exposure.
+The mobile browser tests drag from zero, check detector scaling and
+centre preservation, close the field again and verify the exposure lock.
