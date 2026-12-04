@@ -479,3 +479,37 @@ returns code 2 on this source, and elbow flexion stays disabled.
 The next experiment should resolve the remaining articular contact,
 including proximal-ulna alignment or constrained joint motion, rather
 than relax the intrusion screen or move the bones arbitrarily apart.
+
+### Elbow flexion: direct surface-crossing localisation (offline research)
+
+A point test can miss two intersecting triangle faces. This additional
+check compares the same registered humeral, radial and ulnar triangles
+at every integer degree from 0° through 90°. It uses a bounding-box
+index and evaluates strict edge/face intersection in both directions.
+The JSON records affected face pairs and bounds of the humeral patch
+in source coordinates so the fit can address the local joint surfaces.
+
+```sh
+python scripts/test-chest-joint-crossings.py
+OPENBLAS_NUM_THREADS=1 python scripts/validate-elbow-triangle-contact.py
+```
+
+The neutral left ulna/humerus already has six crossing face pairs.
+The first changed pair at 2° for the two-section hinge is relative to
+this pre-existing overlap, on the same humeral faces. The left patch
+first reaches an additional humeral face at 7°. Neither result alone
+identifies a separate new contact region.
+The right ulna is clear at neutral and first crosses at 17° with the
+surface hinge (4° with the landmark hinge). Neither radius crosses
+at any sampled angle. The candidate still fails and the script returns
+2. The left neutral overlap must be resolved in the source registration
+before qualifying articulation, rather than pardoned blindly by
+subtracting a count. A remaining issue is maintaining contact through
+right elbow flexion.
+
+Face counts depend on tessellation, and changes in pairs are not
+necessarily distinct penetration sites. This finds strict non-coplanar
+surface crossings, not pure touching, coplanar overlap, enclosed
+volumes without crossing, or crossing between sampled angles. It
+complements the bidirectional containment checks above. It neither
+modifies the posed anatomy nor produces an importable pack.
