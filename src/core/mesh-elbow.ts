@@ -3,7 +3,7 @@ import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regi
 import {occupiedPath,orientedMaterialIntervals,pairedMaterialPath,type DepthInterval} from './projection-material-path';
 import {projectAbdomenDensity,type AbdomenPose} from './abdomen-density';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
-import {simulateDetector} from './detector-physics';
+import {simulateDetector,type DetectorOptions} from './detector-physics';
 import {processChestImage} from './chest-image';
 import {buildSoftTissueEnvelope} from './soft-tissue-envelope';
 import * as THREE from 'three';
@@ -35,7 +35,7 @@ export function hingePoint(p:Point,medial:Point,lateral:Point,flexion:number):Po
  return new THREE.Vector3(...p).sub(pivot).applyAxisAngle(axis,-flexion*Math.PI/180).add(pivot).toArray() as Point;
 }
 export type ElbowField={x:number;y:number;width:number;height:number};
-export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number;tubeAngleDeg?:number;sidCm?:number;showMuscles?:boolean;detector?:{grid:boolean;seed:number;scatterStrength?:number;quantumNoise?:boolean}};
+export type ElbowSettings={flexion:number;view:'AP'|'Lateral';rotation:number;patientX:number;patientY:number;field:ElbowField;kVp:number;mAs:number;tubeAngleDeg?:number;sidCm?:number;showMuscles?:boolean;detector?:{grid:boolean;seed:number;scatterStrength?:number;quantumNoise?:boolean;scatterModel?:DetectorOptions['scatterModel']}};
 export const ELBOW_PIXELS={width:300,height:240};
 export const ELBOW_RECEPTOR_OFFSET_MM=100;
 export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Point,bone:number,muscle=false):Point{
@@ -47,7 +47,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -162,7 +162,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))}):null;
  const displayLine=response?.displayLine??lineIntegral;
  if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
- return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h):posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
+ return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{view:posed.chestView,lateralTransfer:settings.detector?.scatterModel}):posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
 const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();

@@ -54,6 +54,17 @@ export function abdomenRayPose(p:AbdomenPose,detX:number,detY:number,sid:number,
  const local=(x:number,y:number,z:number):V=>{const X=x-p.x,Z=z-p.z;return [cx-(X*p.cos+Z*p.sin)/sx,cy+(-X*p.sin+Z*p.cos)/sy,cz+(y-p.y)/sz];};
  return {a:local(detX,detY,0),b:local(0,-sid*tan,sid)};
 }
+/** Interpolate the registered source grid instead of tracing block-shaped
+ * nearest-neighbour voxels. Edges are clamped to the acquired source bounds. */
+export function sampleRegisteredHU(hu:Int16Array,nx:number,ny:number,nz:number,x:number,y:number,z:number){
+ x=Math.min(nx-1,Math.max(0,x));y=Math.min(ny-1,Math.max(0,y));z=Math.min(nz-1,Math.max(0,z));
+ const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z),row=nx,plane=nx*ny,i=(iz*ny+iy)*nx+ix;
+ const dx=ix+1<nx?1:0,dy=iy+1<ny?row:0,dz=iz+1<nz?plane:0,fx=x-ix,fy=y-iy,fz=z-iz;
+ const a=hu[i]+fx*(hu[i+dx]-hu[i]),b=hu[i+dy]+fx*(hu[i+dy+dx]-hu[i+dy]);
+ const c=hu[i+dz]+fx*(hu[i+dz+dx]-hu[i+dz]),d=hu[i+dz+dy]+fx*(hu[i+dz+dy+dx]-hu[i+dz+dy]);
+ const ab=a+fy*(b-a),cd=c+fy*(d-c);
+ return ab+fz*(cd-ab);
+}
 export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:number){
  const d=p.density,[nx,ny,nz]=d.dimensions,n=w*h,mask=new Uint8Array(n),line=new Float32Array(n),signal=new Float32Array(n),sid=Math.max(700,(s.sidCm??110)*10),tan=Math.tan((s.tubeAngleDeg??0)*Math.PI/180);
  const spectrum=chestSpectrum(s.kVp),tables=spectrum.map(e=>Float32Array.from({length:4096},(_,i)=>{
@@ -74,7 +85,11 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   if(hi>lo){
    const distance=Math.hypot(sid,x+.5-w/2,h/2-y-.5+sid*tan)*(hi-lo),steps=Math.max(1,Math.ceil(distance/2)),dt=(hi-lo)/steps,mm=distance/steps;
    let t0=0,t1=0,t2=0;
-   for(let j=0;j<steps;j++){const t=lo+(j+.5)*dt,ix=Math.round(a[0]+v[0]*t),iy=Math.round(a[1]+v[1]*t),iz=Math.round(a[2]+v[2]*t);if(ix<0||ix>=nx||iy<0||iy>=ny||iz<0||iz>=nz)continue;const hu=Math.max(0,Math.min(4095,d.hu[index(ix,iy,iz,nx,ny)]+1024));t0+=tables[0][hu];t1+=tables[1][hu];t2+=tables[2][hu];}
+   for(let j=0;j<steps;j++){
+    const t=lo+(j+.5)*dt;
+    const hu=sampleRegisteredHU(d.hu,nx,ny,nz,a[0]+v[0]*t,a[1]+v[1]*t,a[2]+v[2]*t);
+    const index=Math.max(0,Math.min(4095,Math.round(hu)+1024));t0+=tables[0][index];t1+=tables[1][index];t2+=tables[2][index];
+   }
    const transmission=spectrum[0].weight*Math.exp(-t0*mm)+spectrum[1].weight*Math.exp(-t1*mm)+spectrum[2].weight*Math.exp(-t2*mm);
    line[i]=Math.max(0,-Math.log(Math.max(1e-12,transmission)));
   }

@@ -5,7 +5,8 @@ import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
 export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
@@ -17,14 +18,23 @@ export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  return {positions,layers,structures,boneCount};
 }
 export async function loadRegionalMesh(region:MeshRegion,projection=''){if(registeredDensityRegion(region,projection))return loadAbdomenDensity(region);const r=await fetch('/anatomy/regional/'+meshSlug(region)+'.bin',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Regional anatomy asset unavailable');const mesh=decodeRegionalMesh(await r.arrayBuffer());const meta=await fetch('/anatomy/regional/'+meshSlug(region)+'.json',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!meta.ok||meta.headers.get('content-type')?.includes('text/html'))throw Error('Regional registration metadata unavailable');const registration=await meta.json();if(registration.region!==region||!Array.isArray(registration.bones)||registration.bones.length!==mesh.boneCount||!Array.isArray(registration.muscles)||registration.muscles.length!==mesh.structures-mesh.boneCount)throw Error('Regional registration metadata mismatch');if(region==='Chest'&&(!Array.isArray(registration.materials)||registration.materials.length!==mesh.structures||registration.materials.filter((v:string)=>v==='envelope').length!==1||registration.materials.some((v:string)=>!['bone','envelope','lung','airway','soft'].includes(v))))throw Error('Torso material registration missing or invalid');const registered={...mesh,registration:registration as RegionalRegistration};return region==='Chest'?addChestVessels(registered):withRegionalEnvelope(registered);}
-export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number,flexion=0,distalLayers:readonly number[]=[],joint:[number,number,number]=[0,0,0],axis:[number,number,number]=[1,0,0],direction:[number,number,number]=[0,-1,0]):PosedElbow{
+export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number,flexion=0,distalLayers:readonly number[]=[],joint:[number,number,number]=[0,0,0],axis:[number,number,number]=[1,0,0],direction:[number,number,number]=[0,-1,0],headExtension=0):PosedElbow{
  const torso=region==='Chest'||region==='Abdomen';
- const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection),a=(rotation+(lateral?(region==='Chest'?-90:90):(torso||!!mesh.abdomenDensity)&&/^PA\b/i.test(projection)?180:oblique?45:mortise?15:0))*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection);
+ const facingDetector=((torso||!!mesh.abdomenDensity)&&/^PA\b/i.test(projection))||(region==='Facial bones'&&/^Occipito/i.test(projection));
+ const a=(rotation+(lateral?(region==='Chest'?-90:90):facingDetector?180:oblique?45:mortise?15:0))*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ // Only the facial source is qualified for rigid head pitch here. Do
+ // not tilt the skin preview of a density-derived source independently
+ // of its attenuation coordinates.
+ const pitch=region==='Facial bones'?Math.max(-20,Math.min(65,headExtension))*Math.PI/180:0;
+ const cp=Math.cos(pitch),sp=Math.sin(pitch);
  const distal=new Set(distalLayers),norm=Math.hypot(...axis)||1,ax=axis[0]/norm,ay=axis[1]/norm,az=axis[2]/norm;
  const positions=new Float32Array(mesh.positions.length),colours=new Float32Array(positions.length);
  const palette=Array.from({length:mesh.structures},(_,layer)=>{const material=mesh.registration?.materials?.[layer];return material==='envelope'?[.85,.66,.53]:material==='lung'?[.69,.56,.54]:mesh.registration?.connective?.includes(mesh.registration.muscles[layer-mesh.boneCount])?[.88,.84,.72]:layer<mesh.boneCount?[.91,.83,.68]:[.72,.38,.30]});
- let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){let px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];const layer=mesh.layers[Math.floor(i/9)];if(!mesh.abdomenDensity&&flexion&&(distal.has(layer)||layer>=mesh.boneCount)){const u=px-joint[0],v=py-joint[1],w=pz-joint[2],d=ax*u+ay*v+az*w;const t=distal.has(layer)?1:Math.max(0,Math.min(1,.5+(u*direction[0]+v*direction[1]+w*direction[2])/80));const angle=flexion*Math.PI/180*t*t*(3-2*t),co=Math.cos(angle),si=Math.sin(angle);px=joint[0]+u*co+(ay*w-az*v)*si+ax*d*(1-co);py=joint[1]+v*co+(az*u-ax*w)*si+ay*d*(1-co);pz=joint[2]+w*co+(ax*v-ay*u)*si+az*d*(1-co);}positions[i]=px*c-pz*s+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);const colour=palette[layer];colours[i]=colour[0];colours[i+1]=colour[1];colours[i+2]=colour[2];}
+ let minZ=Infinity,contactZ=Infinity;for(let i=0;i<positions.length;i+=3){let px=mesh.positions[i],py=mesh.positions[i+1],pz=mesh.positions[i+2];const layer=mesh.layers[Math.floor(i/9)];if(!mesh.abdomenDensity&&flexion&&(distal.has(layer)||layer>=mesh.boneCount)){const u=px-joint[0],v=py-joint[1],w=pz-joint[2],d=ax*u+ay*v+az*w;const t=distal.has(layer)?1:Math.max(0,Math.min(1,.5+(u*direction[0]+v*direction[1]+w*direction[2])/80));const angle=flexion*Math.PI/180*t*t*(3-2*t),co=Math.cos(angle),si=Math.sin(angle);px=joint[0]+u*co+(ay*w-az*v)*si+ax*d*(1-co);py=joint[1]+v*co+(az*u-ax*w)*si+ay*d*(1-co);pz=joint[2]+w*co+(ax*v-ay*u)*si+az*d*(1-co);}if(pitch){const raised=py*cp+pz*sp;pz=-py*sp+pz*cp;py=raised;}const receptorX=px*c-pz*s;positions[i]=receptorX+x;positions[i+1]=py+y;positions[i+2]=px*s+pz*c;minZ=Math.min(minZ,positions[i+2]);if(Math.abs(region==='Chest'&&lateral?receptorX:px)<100&&Math.abs(py)<110)contactZ=Math.min(contactZ,positions[i+2]);const colour=palette[layer];colours[i]=colour[0];colours[i+1]=colour[1];colours[i+2]=colour[2];}
  // Position the selected rigid regional anatomy above the receptor without changing shape.
+ // For lateral chest, support must be measured in the detector plane, not
+ // along the neutral model's left/right axis, which excluded both flanks.
  const depthOffset=8-(Number.isFinite(contactZ)?contactZ:minZ);
  for(let i=2;i<positions.length;i+=3)positions[i]+=depthOffset;
  const connectiveSet=new Set(mesh.registration?.connective??[]);
@@ -34,7 +44,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // attenuation above that baseline. These are educational, not calibrated HU.
  const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.42:m==='envelope'?.42:m==='lung'?-.38:m==='airway'?-.065:tissueNames[i]==='pulmonary_vessels'?.32:tissueNames[i]==='heart'?.18:tissueNames[i]==='diaphragm'?.10:tissueNames[i]==='aorta'?.075:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
  const regionalMaterials=tissueNames.map((name,i)=>classifyRegionalMaterial(name,mesh.registration?.materials?.[i],i<mesh.boneCount,connectiveSet.has(name)));
- return {abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
+ return {abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Copy only selected triangles into exact-size typed buffers. Avoid retaining
@@ -55,11 +65,11 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
  return {...displaySubset(pose,selected,1),kind:'triangles' as const};
 }
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
-export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number){
- const limit=registration.displayY??[-Infinity,Infinity],names=[...registration.bones,...registration.muscles];
+export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
+ const limit=registration.displayY??[-Infinity,Infinity],upper=showSuperiorContext?Infinity:limit[1],names=[...registration.bones,...registration.muscles];
  const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
- for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=limit[1])selected[i]=layerKinds[pose.layers[i]];}
+ for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
  return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};
 }
 
@@ -72,12 +82,22 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
 }
 
 /** Explicitly opt in to a single-source scan candidate; no silent atlas fallback. */
-export async function loadRegisteredChestCandidate(binary:File,metadata:File):Promise<RegionalMesh>{
+export async function loadRegisteredChestCandidate(binary:File,metadata:File,reviewProjection?:string):Promise<RegionalMesh>{
  if(binary.size>40*1024*1024||metadata.size>1024*1024)throw Error('Candidate exceeds review asset limits');
  const buffer=await binary.arrayBuffer(),meta=JSON.parse(await metadata.text()) as RegionalRegistration&{binarySha256?:string;sourceDOI?:string;registrationStatus?:string};
  const scan=meta.sourceKind==='registered-ct-candidate'&&meta.licence==='CC BY 4.0'&&meta.sourceDOI==='10.5281/zenodo.10047292';
  const atlas=meta.sourceKind==='radregistry-credited-candidate'&&meta.licence==='CC BY-SA 4.0; BodyParts3D CC BY-SA 2.1 Japan';
- if(meta.region!=='Chest'||(!scan&&!atlas))throw Error('Unsupported candidate provenance');
+ const review=meta.poseReview;
+ const lateral=reviewProjection==='chest-lateral-erect'&&meta.sourceKind==='lateral-pose-review'&&
+  meta.licence==='CC BY-SA 4.0; BodyParts3D CC BY-SA 2.1 Japan'&&review?.schema===1&&
+  (review.angleDegrees===0||review.angleDegrees===165)&&review.releaseEligible===false&&
+  /^[a-f0-9]{64}$/.test(review.referencePackSha256)&&review.crossings===0&&review.geometryGate===true&&
+  Number.isFinite(review.signedVolumeErrorPercent)&&Math.abs(review.signedVolumeErrorPercent)<=2;
+ if(meta.region!=='Chest'||(!scan&&!atlas&&!lateral))throw Error('Unsupported candidate provenance');
+ if(!lateral&&review!==undefined)throw Error('Unexpected lateral pose review metadata');
+ if(!Array.isArray(meta.bones)||!Array.isArray(meta.muscles)||!Array.isArray(meta.materials)||
+   [...meta.bones,...meta.muscles].some(n=>typeof n!=='string')||
+   meta.materials.some(m=>!['bone','envelope','lung','airway','soft'].includes(m)))throw Error('Invalid candidate layer metadata');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),v=>v.toString(16).padStart(2,'0')).join('');
  if(digest!==meta.binarySha256)throw Error('Candidate geometry and metadata hash mismatch');
  const mesh=decodeRegionalMesh(buffer),names=[...meta.bones,...meta.muscles];
@@ -88,9 +108,9 @@ export async function loadRegisteredChestCandidate(binary:File,metadata:File):Pr
 /** Fetch an opaque mesh asset, not a .gz HTTP representation or a CT volume. */
 export type ChestAnatomySource='atlas'|'scan'|'radregistry';
 export function defaultChestSource(projection:string):ChestAnatomySource {
- // The matched PA review favours the registered mesh with source vascular anatomy.
- // Other projections keep their existing default pending projection-specific review.
- return projection==='PA erect'?'radregistry':'atlas';
+ // Matched AP and PA exposures favour the registered pulmonary and cardiac
+ // geometry. Lateral retains its atlas until its source pose is improved.
+ return /^(AP|PA)\b/i.test(projection)?'radregistry':'atlas';
 }
 export function loadChestSource(projection:string,source=defaultChestSource(projection)){
  return source==='atlas'?loadRegionalMesh('Chest',projection):loadHostedChestCandidate(source);

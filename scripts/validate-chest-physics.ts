@@ -89,3 +89,30 @@ assert.equal(orientRadiograph(asymmetric,2,2,false),asymmetric);
 assert.equal(asymmetric[0],11);
 for(const o of [pa,ap])assert.ok((o.flip?-o.leftX:o.leftX)>(o.flip?-o.rightX:o.rightX));
 console.log('Frontal clinical orientation, asymmetric field reflection, immutable acquisition and lateral exclusion passed.');
+
+// The lateral detector range gets its own contrast response without touching PA.
+const sideInput=Float32Array.of(1.9,2.35,2.6,4,9),sideMask=Uint8Array.of(1,1,1,1,0);
+const side=processChestImage(sideInput,sideMask,5,1,{view:'lateral',detail:0});
+const front=processChestImage(sideInput,sideMask,5,1,{detail:0});
+assert.ok(side[8]-side[0]>1.6*(front[8]-front[0]),'Lateral mid-range visibility');
+assert.equal(side[16],8,'Lateral processing must not leak across the field');
+
+// In the lateral pose the near skin can be outside ±100 mm in neutral X.
+// Receptor support must use the rotated coordinates instead.
+const flankMesh={...mesh,positions:mesh.positions.slice()};
+for(let i=0;i<flankMesh.layers.length;i++)if(flankMesh.layers[i]===2)for(let j=0;j<9;j+=3)flankMesh.positions[i*9+j]*=1.45;
+const lateral=poseRegionalMesh(flankMesh,'Chest','Lateral erect',0,0,0);
+let contact=Infinity;
+for(let i=0;i<lateral.positions.length;i+=3)if(Math.abs(lateral.positions[i])<100&&Math.abs(lateral.positions[i+1])<110)contact=Math.min(contact,lateral.positions[i+2]);
+assert.ok(Math.abs(contact-8)<.02,'Lateral near flank must remain above the fixed receptor plane');
+
+// Uniform patches isolate the optional detector-matched lateral transfer from
+// sharpening effects; this is a display test, not an anatomy-source test.
+const displayBand=(value:number,transfer=false)=>processChestImage(new Float32Array(81).fill(value),new Uint8Array(81).fill(1),9,9,{
+ view:'lateral',lateralTransfer:transfer?'transmitted-single-scatter':undefined,detail:0,
+})[40*4];
+assert.ok(displayBand(5.45,true)-displayBand(5.25,true)>=8);
+assert.ok(displayBand(5.45,true)-displayBand(5.25,true)>displayBand(5.45)-displayBand(5.25));
+assert.ok(displayBand(8.4,true)>displayBand(6.6,true));
+assert.ok(displayBand(8.4,true)<245);
+console.log('Opt-in lateral window preserves dense-path display contrast and highlight headroom.');

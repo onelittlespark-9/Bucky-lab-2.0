@@ -39,13 +39,34 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
  while(head<tail){const i=queue[head++],x=i%nx,y=Math.floor(i/nx)%ny,z=Math.floor(i/plane);
   for(const [delta,ok] of [[-1,x>0],[1,x<nx-1],[-nx,y>0],[nx,y<ny-1],[-plane,z>0],[plane,z<nz-1]] as const){const j=i+delta;if(ok&&!mask[j]&&!outside[j]){outside[j]=1;queue[tail++]=j;}}
  }
- const solid=Uint8Array.from(outside,v=>1-v),out:number[]=[];
+ const solid=Uint8Array.from(outside,v=>1-v),corners:number[]=[];
+ // Record the actual surface edges. Smoothing a shared corner once (rather
+ // than rounding each face separately) preserves the closed acquisition mesh.
+ const edges=new Uint8Array(solid.length),delta=[-1,1,-nx,nx,-plane,plane];
+ const directions=new Map(delta.map((d,i)=>[d,i]));
  // Oriented boundary faces, with shared grid vertices and no open crop planes.
  const faces=[{d:[-1,0,0],q:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},{d:[1,0,0],q:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{d:[0,-1,0],q:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},{d:[0,1,0],q:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},{d:[0,0,-1],q:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]},{d:[0,0,1],q:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]}];
  for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++)if(solid[at(x,y,z)])for(const {d,q} of faces){
   if(solid[at(x+d[0],y+d[1],z+d[2])])continue;
-  for(const j of [0,1,2,0,2,3])out.push(origin[0]+(x+q[j][0]-.5)*step,origin[1]+(y+q[j][1]-.5)*step,origin[2]+(z+q[j][2]-.5)*step);
+  const v=q.map(([a,b,c])=>at(x+a,y+b,z+c));
+  for(let j=0;j<4;j++){
+   const a=v[j],b=v[(j+1)%4],e=directions.get(b-a)!;
+   edges[a]|=1<<e;edges[b]|=1<<(e^1);
+  }
+  corners.push(v[0],v[1],v[2],v[0],v[2],v[3]);
  }
- if(!out.length)throw Error('Empty derived soft-tissue envelope');
- return new Float32Array(out);
+ if(!corners.length)throw Error('Empty derived soft-tissue envelope');
+ const out=new Float32Array(corners.length*3);
+ const countBits=new Uint8Array(64);
+ for(let i=1;i<64;i++)countBits[i]=countBits[i>>1]+(i&1);
+ for(let k=0;k<corners.length;k++){
+  const i=corners[k],m=edges[i],weight=.58/countBits[m],o=k*3;
+  const shift=(axis:number)=>weight*(((m>>(axis+1))&1)-((m>>axis)&1));
+  // Flat places do not move. Convex/concave transitions move less than
+  // a third of a cell, so separated fingers and other narrow gaps stay open.
+  out[o]=origin[0]+(i%nx-.5+shift(0))*step;
+  out[o+1]=origin[1]+(Math.floor(i/nx)%ny-.5+shift(2))*step;
+  out[o+2]=origin[2]+(Math.floor(i/plane)-.5+shift(4))*step;
+ }
+ return out;
 }

@@ -19,16 +19,35 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(p.region,{exact:true})}).click();
    await exams.locator('.area-card').filter({has:page.getByText(p.projection,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
+   if(p.region==='Chest'){
+    const registered=/^(AP|PA)\b/i.test(p.projection);
+    await page.waitForFunction(state=>document.querySelector('[data-testid="chest-source-panel"]')?.getAttribute('data-load-state')===state,registered?'ready':'atlas',{timeout:60000});
+    assert.match(await page.getByTestId('chest-anatomy-source').innerText(),registered?/Registered DVC \+ BodyParts3D/:/Reference atlas/);
+   }
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>0},null,{timeout:60000});
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
+   const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
    await page.getByTestId('sim-expose').click();
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='exposed'},null,{timeout:60000});
    const attenuating=Number(await canvas.getAttribute('data-attenuating-pixels'));
    assert.ok(attenuating>0,'No attenuating anatomy in preset field');
    const range=await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<d.length;i+=4){min=Math.min(min,d[i]);max=Math.max(max,d[i])}return max-min});
    assert.ok(range>10,'Radiograph lacks visible grayscale variation');
+   if(p.id==='chest-lateral-erect'||p.id==='cspine-odontoid'){
+    assert.match(await page.getByTestId('anatomy-limit').innerText(),/Positioning practice only/);
+   }
+   if(p.id==='facial-om'){
+    const first=await canvas.evaluate(c=>c.toDataURL());
+    const pitch=page.getByRole('slider',{name:'Head extension',exact:true});
+    assert.equal(await pitch.inputValue(),'45','Use the planned starting head extension');
+    await pitch.fill('0');
+    await page.waitForFunction((first)=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&c.toDataURL()!==first},startingFace);
+    await page.getByTestId('sim-expose').click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed',null,{timeout:60000});
+    assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),first,'Moving the skull must change a fresh exposure');
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS',p.id,{surface,attenuating,range});
   }catch(e){failures.push({projection:p.id,error:String(e),errors});await page.screenshot({path:'browser-artifacts/'+p.id+'-render-failure.png',fullPage:true,timeout:5000}).catch(()=>{});console.error('FAIL',p.id,String(e));}

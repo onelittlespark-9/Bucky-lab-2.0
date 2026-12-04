@@ -6,6 +6,22 @@ import {MESH_REGIONS,meshSlug} from '../src/core/mesh-regions';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
 import {regionalRay,chestSpectrum} from '../src/core/chest-physics';
+import {BoxGeometry} from 'three';
+import {buildSoftTissueEnvelope} from '../src/core/soft-tissue-envelope';
+const box=new BoxGeometry(12,18,15).toNonIndexed().getAttribute('position').array;
+const boxes=Float32Array.from([...box,...Array.from(box,(v,i)=>i%3===0?v+40:v)]);
+const hull=buildSoftTissueEnvelope(boxes,Uint16Array.from({length:boxes.length/9},(_,i)=>i<box.length/9?0:1),3);
+const hullEdges=new Map<string,number>();
+for(let i=0;i<hull.length;i+=9){
+ const vertices=[0,3,6].map(j=>hull.slice(i+j,i+j+3).join(','));
+ assert.equal(new Set(vertices).size,3,'smoothing must not collapse a face');
+ for(let j=0;j<3;j++){
+  const key=[vertices[j],vertices[(j+1)%3]].sort().join(':');
+  hullEdges.set(key,(hullEdges.get(key)??0)+1);
+ }
+ assert.ok(Array.from(hull.slice(i,i+9)).every((v,j)=>j%3!==0||v<16||v>24),'soft-tissue smoothing must not bridge a separated anatomical gap');
+}
+assert.ok([...hullEdges.values()].every(n=>n===2),'shared smoothing must keep both envelopes closed');
 const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
 const spec=chestSpectrum(60);
 assert.ok(regionalRay(40,0,20,0,spec)>regionalRay(40,0,0,0,spec));
@@ -17,6 +33,22 @@ for(const region of MESH_REGIONS){
  const b=await readFile('public/anatomy/regional/'+meshSlug(region)+'.bin'),registration=JSON.parse(await readFile('public/anatomy/regional/'+meshSlug(region)+'.json','utf8')) as RegionalRegistration;
  const mesh=withRegionalEnvelope({...decodeRegionalMesh(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer),registration});
  assert.ok(mesh.registration?.materials?.includes('envelope'));
+ if(region==='Facial bones'){
+  const neutral=poseRegionalMesh(mesh,region,'Occipito-mental',0,0,0,0,[],undefined,undefined,undefined,0);
+  const extended=poseRegionalMesh(mesh,region,'Occipito-mental',0,0,0,0,[],undefined,undefined,undefined,45);
+  const sourceX=mesh.positions[0],seenX=neutral.positions[0];
+  assert.ok(Math.abs(seenX+sourceX)<.01,'facial OM must face the receptor; not an AP pose');
+  const shoulderIndependentX=extended.positions[0];
+  assert.ok(Math.abs(shoulderIndependentX-seenX)<.01,'sagittal extension must not turn the head sideways');
+  const span=(q:typeof neutral)=>Math.hypot(...[0,1,2].map(k=>q.positions[k]-q.positions[k+3]));
+  assert.ok(Math.abs(span(neutral)-span(extended))<.02,'head extension must preserve source triangle lengths');
+  assert.ok(neutral.positions.some((v,i)=>i%3===1&&Math.abs(v-extended.positions[i])>20),'head extension must move the same displayed anatomy');
+  const settings:ElbowSettings={view:'AP',rotation:0,flexion:0,patientX:0,patientY:0,kVp:63,mAs:16,sidCm:110,field:{x:20,y:20,width:140,height:200}};
+  const a=projectElbow(dummy,settings,neutral,{width:180,height:240}),b=projectElbow(dummy,settings,extended,{width:180,height:240});
+  assert.deepEqual(a.fieldMask,b.fieldMask,'head extension must leave the field fixed');
+  assert.ok(a.lineIntegral.filter((v,i)=>Math.abs(v-b.lineIntegral[i])>.2).length>100,'head extension must change the exposure');
+  console.log('Facial bones: posterior-to-anterior setup, shared head pitch and stable collimation passed');
+ }
  // Verify that the source-density routing changes never freeze the existing
  // hinge-capable limbs. Both displayed triangles and projected attenuation
  // must follow the same flexion, while individual bone geometry stays rigid.
@@ -36,7 +68,7 @@ for(const region of MESH_REGIONS){
   console.log(region+' hinge and shared attenuation regression passed');
  }
  for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region===region)){
-  const h=mesh.registration?.hinge,pose=poseRegionalMesh(mesh,region,p.projection,0,0,0,region==='Knee'&&/lateral/i.test(p.projection)?25:0,h?.distalLayers,h?.pivot,h?.axis,h?.distalDirection),[w,height]=regionalDetectorCm(p).map(v=>v*10);
+  const h=mesh.registration?.hinge,pose=poseRegionalMesh(mesh,region,p.projection,0,0,0,region==='Knee'&&/lateral/i.test(p.projection)?25:0,h?.distalLayers,h?.pivot,h?.axis,h?.distalDirection,p.pose.headExtension),[w,height]=regionalDetectorCm(p).map(v=>v*10);
   const display=atlasTorsoDisplay(pose,mesh.registration!,true,.8);
   assert.ok(display.skin.positions.length>0,p.id+' missing visible soft tissue');
   const settings:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,tubeAngleDeg:p.tubeAngleDeg,field:{x:0,y:0,width:w,height}};
