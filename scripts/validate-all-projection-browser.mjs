@@ -32,6 +32,7 @@ try{
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
    const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
    await expectClosedCollimation(page);
+   assert.equal(await page.getByTestId('collimation-overlay').getByRole('button').count(),4);
    await openCollimation(page);
    await page.getByTestId('sim-expose').click();
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='exposed'},null,{timeout:60000});

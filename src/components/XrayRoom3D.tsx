@@ -136,25 +136,43 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  // Apply light only where that point lies inside the acquisition beam.
  let illuminated=0;
  if(light)for(let i=0;i<n;i++){
-  if(!tags[i])continue;
+  if(!Number.isFinite(depth[i]))continue;
   const u=(i%W+.5-W*.5)/scale,v=(H*.5-Math.floor(i/W)-.5)/scale,d=depth[i];
   const wx=target[0]+right[0]*u+up[0]*v+view[0]*d;
   const wy=target[1]+right[1]*u+up[1]*v+view[1]*d;
   const wz=target[2]+right[2]*u+up[2]*v+view[2]*d;
-  const inside=g.beam==='vertical'?beam.containsPoint(wx,-wz,wy):beam.containsPoint(wx,wy,wz);
-  if(!inside)continue;
+  const [rx,ry,rz]=g.beam==='vertical'?[wx,-wz,wy]:[wx,wy,wz];
+  const receptor=!tags[i]&&Math.abs(rz)<.015&&Math.abs(rx)<=g.detectorWidthMm/2&&Math.abs(ry)<=g.detectorHeightMm/2;
+  if((!tags[i]&&!receptor)||!beam.containsPoint(rx,ry,receptor?0:rz))continue;
   illuminated++;
-  pixels[i*4]=pixels[i*4]*.68+255*.32;
-  pixels[i*4+1]=pixels[i*4+1]*.68+226*.32;
-  pixels[i*4+2]=pixels[i*4+2]*.68+144*.32;
+  const wash=receptor?.50:.46;
+  pixels[i*4]=pixels[i*4]*(1-wash)+255*wash;
+  pixels[i*4+1]=pixels[i*4+1]*(1-wash)+237*wash;
+  pixels[i*4+2]=pixels[i*4+2]*(1-wash)+156*wash;
  }
  canvas.dataset.illuminatedPixels=String(illuminated);
  ctx.putImageData(image,0,0);
  if(light){
   const corners=beam.corners,origins=corners.map(beam.rayOrigin);
   const line=(a:V,b:V)=>{const A=project(a),B=project(b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);};
-  for(let i=0;i<4;i++){const j=(i+1)%4,A=project(origins[i]),B=project(corners[i]),C=project(corners[j]),D=project(origins[j]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.fillStyle='rgba(76,192,242,.095)';ctx.fill();}
-  ctx.strokeStyle='rgba(105,210,255,.85)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}ctx.stroke();
+  for(let i=0;i<4;i++){const j=(i+1)%4,A=project(origins[i]),B=project(corners[i]),C=project(corners[j]),D=project(origins[j]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.fillStyle='rgba(255,218,120,.075)';ctx.fill();}
+  ctx.beginPath();
+  for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}
+  ctx.strokeStyle='rgba(255,201,83,.24)';ctx.lineWidth=4;ctx.stroke();
+  ctx.strokeStyle='rgba(255,235,156,.78)';ctx.lineWidth=1.2;ctx.stroke();
+  // Stable decorative glints in the visible light cone. No effect on rays,
+  // detector signal or the projected footprint; hidden behind solid surfaces.
+  const random=(n:number)=>{const s=Math.sin(n*127.1+83.7)*43758.5453;return s-Math.floor(s)};
+  const [,right,bottom]=corners,[left,top]=corners[0];
+  for(let n=0;n<38;n++){
+   const target:V=[left+(right[0]-left)*random(n*3),top+(bottom[1]-top)*random(n*3+1),0];
+   const start=beam.rayOrigin(target),t=.08+.82*random(n*3+2);
+   const [x,y,z]=project([target[0]+t*(start[0]-target[0]),target[1]+t*(start[1]-target[1]),t*start[2]]);
+   if(x<2||y<2||x>=W-2||y>=H-2||z<depth[Math.floor(y)*W+Math.floor(x)])continue;
+   ctx.fillStyle=n%5?'rgba(255,235,184,.42)':'rgba(255,251,226,.84)';
+   ctx.beginPath();ctx.arc(x,y,n%5?.65:1.35,0,Math.PI*2);ctx.fill();
+  }
+  ctx.lineWidth=1;
   ctx.strokeStyle='rgba(255,225,118,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(beam.rayOrigin(beam.centre),beam.centre);ctx.stroke();ctx.setLineDash([]);
  }
  let count=0;for(const t of tags)count+=t;
