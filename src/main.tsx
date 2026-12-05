@@ -9,6 +9,8 @@ import {RADIOGRAPHIC_POSITIONS} from './core/radiographic-positions';
 import {PathologyLessonPanel} from './components/PathologyLessonPanel';
 import {LearningHub} from './components/LearningHub';
 import {ADAPTED_HIP_ID} from './core/adapted-hip';
+import {ADAPTED_SHOULDER_ID} from './core/adapted-shoulder';
+import {AdaptedShoulderSetup} from './components/AdaptedShoulderSetup';
 import {AdaptedHipSetup} from './components/AdaptedHipSetup';
 import {ExamSelection} from './components/ExamSelection';
 import {PracticeDashboard} from './components/PracticeDashboard';
@@ -24,11 +26,12 @@ function App(){
  const position=RADIOGRAPHIC_POSITIONS.find(p=>p.id===positionId);
  useEffect(()=>{let active=true;fetch('/release.json',{cache:'no-store'}).then(r=>r.json()).then(v=>{if(active&&typeof v.revision==='string')setRelease(v.revision.slice(0,10))}).catch(()=>{});return()=>{active=false}},[]);
  function openXray(){setPositionId(null);setView('xray')}
- function startExam(id:string){if(id===ADAPTED_HIP_ID){setPositionId(id);setView('xray');return;}if(!RADIOGRAPHIC_POSITIONS.some(p=>p.id===id))return;setPositionId(id);setProgress(p=>selectPractice(p,id));setView('xray')}
+ function startExam(id:string){if(id===ADAPTED_HIP_ID||id===ADAPTED_SHOULDER_ID){setPositionId(id);setView('xray');return;}if(!RADIOGRAPHIC_POSITIONS.some(p=>p.id===id))return;setPositionId(id);setProgress(p=>selectPractice(p,id));setView('xray')}
  return <main>
   <header><strong onClick={()=>setView('home')}>Bucky Lab <em>2.0</em></strong>{release&&<small data-testid="release-revision">Build {release}</small>}<nav aria-label="Main navigation"><button aria-current={view==='home'?'page':undefined} onClick={()=>setView('home')}>Dashboard</button><button aria-current={view==='xray'?'page':undefined} onClick={openXray}>Radiography</button><button aria-current={view==='technique'?'page':undefined} onClick={()=>setView('technique')}>Technique</button><button aria-current={view==='learning'?'page':undefined} onClick={()=>openLearning()}>Learning</button></nav></header>
   {view==='home'&&<PracticeDashboard progress={progress} onExam={startExam} onXray={openXray} onTechnique={()=>setView('technique')} onLearn={openLearning} onReset={()=>setProgress(emptyPractice())} storageAvailable={storageAvailable}/>}
   {view==='xray'&&positionId===ADAPTED_HIP_ID&&<AdaptedHipSetup onBack={openXray}/>}
+  {view==='xray'&&positionId===ADAPTED_SHOULDER_ID&&<AdaptedShoulderSetup onBack={openXray}/>}
   {view==='xray'&&!position&&!positionId&&<ExamSelection onSelect={startExam} accepted={progress.accepted}/>}
   {view==='xray'&&position&&(position.region==='Elbow'?<ElbowMeshLab key={position.id} position={position} onBack={openXray} onAccept={()=>setProgress(p=>acceptPractice(p,position.id))}/>:meshRegion(position.region)?<RegionalMeshLab key={position.id} position={position} onBack={openXray} onAccept={()=>setProgress(p=>acceptPractice(p,position.id))}/>:<section className="sim-workspace"><h1>{position.region} · {position.projection}</h1><p role="status">Registered radiographic anatomy is not available for this examination. No exposure can be generated.</p><button onClick={openXray}>← Change examination</button></section>)}
   {view==='technique'&&<section className="learning-hub technique-workspace"><p className="eyebrow">UK RADIOGRAPHY · TECHNIQUE PRACTICE</p><h1>Technique simulator</h1><p className="page-intro">Practise exposure selection and optimisation for UK radiographic examinations. Teaching estimates are not patient dose measurements or locally authorised exposure protocols.</p><ProjectionExposureGuide onReference={startExam} onPractise={startExam}/></section>}

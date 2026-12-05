@@ -24,6 +24,8 @@ jobs:
       - run: node scripts/validate-elbow-browser.mjs
       - run: BROWSER=webkit node scripts/validate-elbow-browser.mjs
       - run: node scripts/validate-adapted-hip-browser.mjs
+      - run: node scripts/validate-adapted-shoulder-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-adapted-shoulder-browser.mjs
       - name: Validate every examination renders anatomy and an actual exposure
         run: node --import tsx scripts/validate-all-projection-browser.mjs
       - uses: actions/upload-artifact@v4
