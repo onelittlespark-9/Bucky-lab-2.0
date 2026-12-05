@@ -2,12 +2,24 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {densityMesh,projectAbdomenDensity,sampleRegisteredHU,abdomenRayPose,type AbdomenPose,type AbdomenDensity} from '../src/core/abdomen-density';
 import {chestSpectrum} from '../src/core/chest-physics';
-import {poseRegionalMesh} from '../src/core/regional-mesh';
+import {externalSkinMask} from '../src/core/density-room-surface';
+import {atlasTorsoDisplay,poseRegionalMesh} from '../src/core/regional-mesh';
 import type {ElbowSettings} from '../src/core/mesh-elbow';
 import {REGISTERED_DENSITY_REGIONS,registeredDensityRegion,densityRegionSlug} from '../src/core/registered-density-regions';
 const oneCell=Int16Array.from([0,40,80,120,160,200,240,280]);
 assert.equal(sampleRegisteredHU(oneCell,2,2,2,.5,.5,.5),140,'partial-volume midpoint must interpolate all eight neighbours');
 assert.equal(sampleRegisteredHU(oneCell,2,2,2,1.4,-.4,.5),120,'source-edge interpolation must clamp to the acquired grid');
+const contour=Uint8Array.from([
+ 0,0,0,0,0,0,0,
+ 0,1,1,1,1,1,0,
+ 0,1,0,1,0,0,0,
+ 0,1,1,1,1,1,0,
+ 0,0,0,0,0,0,0,
+]);
+const exterior=externalSkinMask(contour,[7,5,1]);
+assert.equal(exterior[16],1,'Enclosed air does not create a hole in the visible skin');
+assert.equal(exterior[18],0,'An exterior-connected gap must not be filled');
+assert.equal(contour[16],0,'Visible contour must not modify input geometry or density');
 const hu=new Int16Array(20*20*20).fill(30);
 for(let z=0;z<20;z++)for(let y=0;y<20;y++)for(let x=0;x<20;x++){const i=(z*20+y)*20+x;if(x<3)hu[i]=-900;else if(x>15)hu[i]=650;}
 const density:AbdomenDensity={hu,dimensions:[20,20,20],spacingMm:[3,3,3],centre:[9.5,9.5,9.5]};
@@ -30,6 +42,31 @@ const data=new Int16Array(bytes.length/2);for(let i=0;i<data.length;i++)data[i]=
 const mesh=densityMesh({region,hu:data,dimensions:meta.dimensions,spacingMm:meta.spacingMm,centre:meta.centre});
 const pose=poseRegionalMesh(mesh,region,'AP',0,0,0);
 assert.ok(pose.abdomenPose?.density===mesh.abdomenDensity);
+const registration=mesh.registration!;
+const skin=atlasTorsoDisplay(pose,registration,false,1).skin;
+const legacy={...mesh,densityRoomSkin:undefined};
+const referencePose=poseRegionalMesh(legacy,region,'AP',0,0,0);
+assert.ok(skin.positions.length>0&&skin.positions.every(Number.isFinite),'Smooth patient exterior exists');
+assert.ok(skin.positions.some(v=>Math.abs(v/3-Math.round(v/3))>.02),'Preview contains sub-voxel corners');
+assert.deepEqual(pose.abdomenPose,referencePose.abdomenPose,'Visual skin must not move the acquisition pose');
+assert.deepEqual(pose.positions,referencePose.positions,'Visible smoothing must not change the existing geometry used for contact');
+const optical=new Float32Array([10,20,30,40,50,60,70,80,90]);
+const framed=poseRegionalMesh({...mesh,densityRoomContext:optical},region,'Lateral',0,13,21);
+const regionalOnly=poseRegionalMesh(mesh,region,'Lateral',0,13,21);
+assert.deepEqual(framed.abdomenPose,regionalOnly.abdomenPose,'Room context must not move exposure geometry in a translated lateral pose');
+assert.deepEqual(framed.positions,regionalOnly.positions);
+const c=framed.abdomenPose!;
+for(let i=0;i<optical.length;i+=3){
+ assert.ok(Math.abs(framed.densityRoomContext![i]-(-optical[i+2]+13))<1e-5);
+ assert.equal(framed.densityRoomContext![i+1],optical[i+1]+21);
+ assert.ok(Math.abs(framed.densityRoomContext![i+2]-(optical[i]+c.z))<1e-4);
+}
+assert.equal(atlasTorsoDisplay(framed,registration,false,1,true).skin.positions,framed.densityRoomContext);
+assert.equal(atlasTorsoDisplay(framed,registration,false,1).skin.positions,framed.densityRoomSkin);
+const moved=poseRegionalMesh(mesh,region,'AP',0,0,82);
+const movedSkin=atlasTorsoDisplay(moved,registration,false,1).skin.positions;
+assert.equal(movedSkin.length,skin.positions.length,'Translating the model must not recrop the source exterior');
+for(let j=1;j<movedSkin.length;j+=3)assert.ok(Math.abs(movedSkin[j]-skin.positions[j]-82)<.0001);
 const actual=projectAbdomenDensity(pose.abdomenPose!,{...cfg,field:{x:0,y:0,width:175,height:215}},175,215);
 assert.ok(actual.lineIntegral.filter(v=>v>1).length>1000,'actual source projection must contain tissue');
 const lateral=poseRegionalMesh(mesh,region,'Lateral',0,0,0);assert.ok(lateral.abdomenPose);assert.ok(Math.abs(lateral.abdomenPose!.cos)<1e-6);

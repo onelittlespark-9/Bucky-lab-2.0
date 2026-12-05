@@ -1,7 +1,9 @@
 // Smooth only the displayed outer envelope. The triangles, acquisition mesh
 // and detector values are never edited. Equipment and exposed bone retain
 // their own shading.
+const cache=new WeakMap<Float32Array,Float32Array>();
 export function roomSurfaceNormals(positions:Float32Array):Float32Array{
+ const cached=cache.get(positions);if(cached)return cached;
  const vertices=new Map<string,number>(),cornerIndices=new Uint32Array(positions.length/3),sums:number[]=[];
  for(let i=0;i<positions.length;i+=3){
   // The triangle inputs repeat vertices. Weld to one micron to absorb
@@ -24,9 +26,26 @@ export function roomSurfaceNormals(positions:Float32Array):Float32Array{
   const length=Math.hypot(sums[i],sums[i+1],sums[i+2]);
   if(length){sums[i]/=length;sums[i+1]/=length;sums[i+2]/=length;}
  }
+ // Blend connected normals only, with a rejection threshold that keeps
+ // opposite surfaces and steep crop boundaries from influencing each other.
+ const previous=new Float32Array(sums.length),neighbours=new Float32Array(sums.length);
+ for(let pass=0;pass<2;pass++){
+  previous.set(sums);neighbours.set(previous);
+  for(let i=0;i<cornerIndices.length;i+=3)for(let e=0;e<3;e++){
+   const a=cornerIndices[i+e],b=cornerIndices[i+(e+1)%3],x=a*3,y=b*3;
+   const alignment=previous[x]*previous[y]+previous[x+1]*previous[y+1]+previous[x+2]*previous[y+2];
+   if(alignment<.60)continue;
+   for(let j=0;j<3;j++){neighbours[x+j]+=previous[y+j];neighbours[y+j]+=previous[x+j];}
+  }
+  for(let i=0;i<neighbours.length;i+=3){
+   const size=Math.hypot(neighbours[i],neighbours[i+1],neighbours[i+2]);
+   if(size){sums[i]=neighbours[i]/size;sums[i+1]=neighbours[i+1]/size;sums[i+2]=neighbours[i+2]/size;}
+  }
+ }
  const normals=new Float32Array(positions.length);
  for(let i=0;i<cornerIndices.length;i++){
   const k=cornerIndices[i],j=i*3;normals[j]=sums[k];normals[j+1]=sums[k+1];normals[j+2]=sums[k+2];
  }
+ cache.set(positions,normals);
  return normals;
 }
