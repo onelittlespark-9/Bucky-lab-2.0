@@ -333,7 +333,27 @@ try{
   const exams=page.locator('.exam-selection');
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.locator('.patient-positioner, canvas').count(),0);
-  assert.equal(await exams.locator('.exam-region-group').count(),4);
+  const groups=exams.getByRole('region');
+  assert.deepEqual(await groups.locator(':scope > h2').allTextContents(),[
+   'Chest & abdomen','Head & spine','Upper limb','Pelvis & lower limb','Adapted views',
+  ]);
+  const search=exams.getByRole('searchbox');
+  const adapted=exams.getByRole('region',{name:'Adapted views',exact:true});
+  for(const query of ['lateral hip','cross table','horizontal-beam lateral hip','Danelius–Miller']){
+   await search.fill(query);
+   assert.equal(await adapted.getByRole('button',{name:/Horizontal-beam lateral hip/}).count(),1,query);
+   assert.equal(await exams.locator('.area-card').count(),1,query+' must not select a standard AP projection');
+  }
+  await adapted.getByRole('button',{name:/Horizontal-beam lateral hip/}).click();
+  assert.equal(await page.getByTestId('adapted-hip-workspace').count(),1);
+  assert.equal(await page.getByTestId('sim-expose').count(),0);
+  await page.getByRole('button',{name:'Change examination'}).click();
+  assert.equal(await exams.isVisible(),true);
+  await search.fill('hip');
+  await exams.getByRole('button',{name:/^Hip AP/}).click();
+  assert.equal(await adapted.getByRole('button',{name:/Horizontal-beam lateral hip/}).count(),1);
+  assert.equal(await exams.getByRole('button',{name:/Hip AP Open positioning workspace/}).count(),1);
+  await exams.getByRole('button',{name:'All examinations'}).click();
   await exams.getByRole('searchbox').fill('no-matching-exam');
   assert.match(await exams.getByRole('status').innerText(),/No examinations match/);
   await exams.getByRole('searchbox').fill('elbow');

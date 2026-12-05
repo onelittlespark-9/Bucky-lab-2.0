@@ -11,9 +11,11 @@ export function ExamSelection({onSelect,accepted={}}: {
   const [region, setRegion] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {title.current?.focus(); window.scrollTo(0, 0);}, [region]);
-  const matching = RADIOGRAPHIC_POSITIONS.filter(p =>
+  const searchWords=(text:string)=>text.toLowerCase().match(/[a-z0-9]+/g)??[];
+  const terms=searchWords(query),adaptedWords=searchWords(`${ADAPTED_HIP_TITLE} cross-table Danelius–Miller trolley adapted`);
+  const matching=RADIOGRAPHIC_POSITIONS.filter(p=>
     `${p.region} ${p.projection}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const adapted=!query.trim()||'hip cross-table trolley horizontal-beam lateral adapted'.includes(query.trim().toLowerCase());
+  const adapted=terms.every(term=>adaptedWords.some(word=>word.startsWith(term)));
   const adaptedCard=<div className="area-grid"><button className="area-card" onClick={()=>onSelect(ADAPTED_HIP_ID)}><span className="panel-kicker">Hip · Positioning only</span><strong>{ADAPTED_HIP_TITLE}</strong><span>Practise the trolley, tube and upright detector setup →</span></button></div>;
   const regions = [...new Set(matching.map(p => p.region))];
   return <section className="exam-selection" aria-labelledby="exam-title">

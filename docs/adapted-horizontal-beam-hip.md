@@ -1,7 +1,8 @@
 # Horizontal-beam lateral hip: positioning exercise
 
 Open **Radiography → Adapted views → Horizontal-beam lateral hip**, also
-available from the Hip category. It is deliberately separate from the
+available from the Hip category and findable by searching “lateral hip”,
+“cross table” or “Danelius–Miller”. It is deliberately separate from the
 ordinary AP hip examination and does not create an exposure or add practice
 credit. The [University of Missouri clinical preceptor reference](https://umsystem.pressbooks.pub/proceduresrev/chapter/hip/)
 describes the cross-table technique: supine patient, the unaffected leg clear
@@ -24,7 +25,12 @@ the femoral neck. This is a model for geometry practice, not a trauma protocol.
   the selected focal point, not an AP image turned on its side. It is
   not a radiograph or a collimator footprint.
 
-The source has two femora and derived skin in a rigid, partial supine pose.
+The installed Hip pack has two femora but no tibiae or other lower-leg
+bones, and its derived skin is a single rigid envelope. The pinned upstream
+atlas does contain bilateral patellae, tibiae and fibulae, but its landmark
+index does not label either femoral head and provides tibial landmarks only
+on the left. Adding the structures alone would not provide bilateral
+registered joint axes or skin motion.
 It cannot safely elevate the unaffected leg or reproduce unobscured
 cross-table anatomy. Remaining gates: registered hip/knee articulation with
 soft-tissue and table clearance, anatomically labelled femoral neck and
