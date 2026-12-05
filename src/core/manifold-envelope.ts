@@ -17,7 +17,41 @@ export function manifoldJointEnvelope(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:nu
   }
   return field;
  }
- const base=lowPass(Float32Array.from(solid)),jointField=lowPass(lowPass(base));
+ // The gap between proximal calf components is an artifact of deriving
+ // skin from individual muscles/tendons. Close only short gaps in cross-
+ // sections well up the calf, not between toes or across the ankle joint.
+ const supported=solid.slice(),disk:Vec3[]=[];
+ const extent=Math.ceil(15/step);
+ for(let z=-extent;z<=extent;z++)for(let x=-extent;x<=extent;x++)
+  if(Math.hypot(x*step,z*step)<=15)disk.push([x,0,z]);
+ const dilated=new Uint8Array(nx*nz);
+ for(let y=1;y<ny-1;y++){
+  const distance=origin[1]+y*step-joint[1];
+  if(distance<85)continue;
+  const radius=15*ramp((distance-85)/25);
+  const offsets=disk.filter(([x,,z])=>Math.hypot(x*step,z*step)<=radius).map(([x,,z])=>z*nx+x);
+  dilated.fill(0);
+  for(let z=extent;z<nz-extent;z++)for(let x=extent;x<nx-extent;x++){
+   const i=z*plane+y*nx+x,j=z*nx+x;
+   if(!solid[i])continue;
+   for(const d of offsets)dilated[j+d]=1;
+  }
+  for(let z=extent;z<nz-extent;z++)for(let x=extent;x<nx-extent;x++){
+   const j=z*nx+x,i=z*plane+y*nx+x;
+   if(!solid[i]&&offsets.every(d=>dilated[j+d]))supported[i]=1;
+  }
+ }
+ // A repaired outer wall can enclose a previous fissure. Flood from
+ // outside again so no closed internal skin sheet is emitted.
+ const outside=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=1;outside[0]=1;
+ while(head<tail){
+  const i=queue[head++],x=i%nx,y=Math.floor(i/nx)%ny,z=Math.floor(i/plane);
+  const visit=(j:number)=>{if(!supported[j]&&!outside[j]){outside[j]=1;queue[tail++]=j;}};
+  if(x>0)visit(i-1);if(x<nx-1)visit(i+1);
+  if(y>0)visit(i-nx);if(y<ny-1)visit(i+nx);
+  if(z>0)visit(i-plane);if(z<nz-1)visit(i+plane);
+ }
+ const base=lowPass(Float32Array.from(outside,v=>1-v)),jointField=lowPass(lowPass(base));
  const field=new Float32Array(n);
  for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){
   const i=z*plane+y*nx+x;
