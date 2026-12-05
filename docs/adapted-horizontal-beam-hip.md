@@ -43,3 +43,7 @@ intentional misalignment, and independent equipment transforms. Browser
 checks verify both sides, keyboard and phone-size trolley controls,
 matching patient preview changes, and no exposure or credit. The AP
 hip browser control starts closed and retains ordinary exposure and review.
+
+See the [offline joint-source review](adapted-hip-joint-source-review.md)
+for the bilateral candidate centres and the fixed-hinge collision that
+keeps leg motion out of this exercise.
