@@ -87,7 +87,8 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
   return {...detail,kind:'triangles' as const,skin:{positions:skin,colours,opacity}};
  }
  const limit=registration.displayY??[-Infinity,Infinity],upper=showSuperiorContext?Infinity:limit[1],names=[...registration.bones,...registration.muscles];
- const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
+ const opaqueUpperArm=opacity===1&&(registration.region==='Shoulder'||registration.region==='Humerus');
+ const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:opaqueUpperArm?0:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
  for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
  return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};
@@ -95,7 +96,18 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
 
 export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const reg=mesh.registration;if(!reg||reg.materials?.includes('envelope'))return mesh;
- const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,reg.region==='Ankle'?reg.hinge?.pivot:undefined,reg.region==='Hip'?reg.hipMidlineX:undefined);
+ const upperArm=reg.region==='Humerus'||reg.region==='Shoulder';
+ // Connective structures continue contributing to the radiograph but
+ // should not seed separate patches of exterior skin away from muscle.
+ // Packed ligaments are trailing layers; enforce this contract.
+ const firstConnective=reg.connective?.length?reg.muscles.length-reg.connective.length+mesh.boneCount:mesh.structures;
+ const firstLigamentTriangle=upperArm&&firstConnective<mesh.structures?mesh.layers.findIndex(l=>l>=firstConnective):-1;
+ if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered upper-arm connective geometry');
+ const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
+ const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
+ const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:undefined;
+ const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,
+   reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
  const layers=new Uint16Array(mesh.layers.length+skin.length/9);layers.set(mesh.layers);layers.fill(mesh.structures,mesh.layers.length);
  return {...mesh,positions,layers,structures:mesh.structures+1,registration:{...reg,muscles:[...reg.muscles,'synthetic_soft_tissue_envelope'],materials:[...Array.from({length:mesh.structures},(_,i)=>i<mesh.boneCount?'bone' as const:'soft' as const),'envelope']}};

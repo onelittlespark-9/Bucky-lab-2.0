@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {MESH_REGIONS,meshSlug,type MeshRegion} from '../src/core/mesh-regions';
-type NodeInfo={layer:string;c:number[];box:number[]};
-const root='public/anatomy/radregistry-source',index=JSON.parse(await readFile(root+'/index.json','utf8')) as {nodes:Record<string,NodeInfo>;landmarks:Record<string,{bone:string;p:number[]}>};
+type NodeInfo={layer:string;ta2:string;c:number[];box:number[]};
+const root='public/anatomy/radregistry-source',index=JSON.parse(await readFile(root+'/index.json','utf8')) as {nodes:Record<string,NodeInfo>;adjacency:Record<string,string[]>;landmarks:Record<string,{bone:string;p:number[]}>};
 await MeshoptDecoder.ready;
 const bytes=await readFile(root+'/bones.glb');
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer,'');
@@ -58,7 +58,14 @@ for(const region of MESH_REGIONS){
  if(region==='Chest'||region==='Abdomen')continue;
  const c=config[region],names=Object.entries(index.nodes).filter(([id,v])=>v.layer==='bones'&&c.pick(id,v)).map(([id])=>id);
  const boneCount=names.length;
- const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Shoulder'||region==='Humerus')return left(id)&&x>.08&&y>1.05&&y<1.5&&lower<1.44;
+ const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Shoulder'||region==='Humerus'){
+  const upperArm=left(id)&&x>.08&&y>1.05&&y<1.5&&lower<1.44;
+  // Forearm source tissue adjacent to either packed forearm bone. The
+  // wrist/hand is not the target; do not add layers with long hand tendons.
+  const distal=region==='Humerus'&&left(id)&&x>.18&&y>.83&&y<1.05&&lower>=.81
+   &&index.adjacency[v.ta2]?.some(k=>k==='1210'||k==='1230');
+  return upperArm||distal;
+ }
  if(region==='Hip'||region==='Femur'){
   // Hip already packs both femora. Use each muscle's native contralateral
   // mesh when its left partner matches the selector; no reflected geometry.
@@ -74,7 +81,13 @@ for(const region of MESH_REGIONS){
  const low=[0,1,2].map(i=>Math.min(...bounds.map(b=>b[i]))-.008),high=[0,1,2].map(i=>Math.max(...bounds.map(b=>b[i+3]))+.008);
  // Select registered connective meshes in the bony region; prioritise the
  // examination centre if the packed format's 256-layer budget is exceeded.
- const candidates=Object.entries(index.nodes).filter(([id,v])=>v.layer==='ligaments'&&v.c.every((q,i)=>q>=low[i]&&q<=high[i])&&(!c.minY||v.c[1]>=c.minY)&&(!c.maxY||v.c[1]<=c.maxY)).sort((a,b)=>a[1].c.reduce((sum,q,i)=>sum+(q-c.centre[i])**2,0)-b[1].c.reduce((sum,q,i)=>sum+(q-c.centre[i])**2,0));
+ const shoulderRegion=region==='Shoulder'||region==='Humerus',localBones=new Set(names.map(id=>index.nodes[id].ta2));
+ const relevantConnective=(v:NodeInfo)=>{
+  if(!shoulderRegion)return true;
+  const neighbours=index.adjacency[v.ta2]??[];
+  return neighbours.some(k=>localBones.has(k))&&(region!=='Humerus'||!neighbours.some(k=>hand('ta2-'+k+'.l')));
+ };
+ const candidates=Object.entries(index.nodes).filter(([id,v])=>v.layer==='ligaments'&&relevantConnective(v)&&v.c.every((q,i)=>q>=low[i]&&q<=high[i])&&(!c.minY||v.c[1]>=c.minY)&&(!c.maxY||v.c[1]<=c.maxY)).sort((a,b)=>a[1].c.reduce((sum,q,i)=>sum+(q-c.centre[i])**2,0)-b[1].c.reduce((sum,q,i)=>sum+(q-c.centre[i])**2,0));
  const connective=candidates.slice(0,Math.max(0,255-names.length-muscles.length)).map(([id])=>id);
  names.push(...muscles,...connective);
  const positions:number[]=[],layers:number[]=[];

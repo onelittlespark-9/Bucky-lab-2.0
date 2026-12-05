@@ -69,21 +69,29 @@ function lowPass(field:Float32Array,[nx,ny,nz]:Vec3){
 
 const iso=.465731;
 
-/** Smooth the native bilateral muscle envelope; never dilate one leg
- * toward the other. Eliminate internal skin sheets from pinched cavities
- * only, keeping air connected to the exterior, including the thigh gap. */
-export function manifoldHipEnvelope(solid:Uint8Array,occupied:Uint8Array,dims:Vec3,origin:number[],step:number,midlineX:number){
+/** Reconstruct the envelope from the registered muscle/bone mask. Eliminate
+ * enclosed skin sheets without closing exterior gaps such as axilla or thigh. */
+export function manifoldRegionalEnvelope(solid:Uint8Array,occupied:Uint8Array,dims:Vec3,origin:number[],step:number,
+ {midlineX,boneSupport}:{midlineX?:number;boneSupport?:Uint8Array}){
  const [nx,ny,nz]=dims,plane=nx*ny;
  const field=lowPass(lowPass(Float32Array.from(solid),dims),dims);
- // Dilation of the atlas's muscle shells can fill the narrow medial
- // thigh gap even before smoothing. Preserve empty source columns around
- // the registered sagittal plane below the proximal-thigh transition.
- const medial=Array.from({length:nx},(_,x)=>x).filter(x=>Math.abs(origin[0]+x*step-midlineX)<.8*step);
- for(let y=1;y<ny-1;y++){
-  const t=ramp((-135-origin[1]-y*step)/40);
-  if(!t)continue;
-  if(medial.some(x=>{for(let z=1;z<nz-1;z++)if(occupied[z*plane+y*nx+x])return true;return false;}))continue;
-  for(let z=1;z<nz-1;z++)for(const x of medial)field[z*plane+y*nx+x]*=1-t*t*(3-2*t);
+ if(boneSupport){
+  const padded=Float32Array.from(boneSupport);
+  for(let i=0;i<boneSupport.length;i++)if(boneSupport[i])
+   for(const d of [-1,1,-nx,nx,-plane,plane])padded[i+d]=1;
+  const smooth=lowPass(padded,dims);
+  for(let i=0;i<field.length;i++)field[i]=Math.max(field[i],smooth[i],boneSupport[i]*.7);
+ }
+ // Dilation can fill the thin medial thigh gap even before smoothing.
+ // Preserve source-empty central columns below the proximal thigh.
+ if(midlineX!==undefined){
+  const medial=Array.from({length:nx},(_,x)=>x).filter(x=>Math.abs(origin[0]+x*step-midlineX)<.8*step);
+  for(let y=1;y<ny-1;y++){
+   const t=ramp((-135-origin[1]-y*step)/40);
+   if(!t)continue;
+   if(medial.some(x=>{for(let z=1;z<nz-1;z++)if(occupied[z*plane+y*nx+x])return true;return false;}))continue;
+   for(let z=1;z<nz-1;z++)for(const x of medial)field[z*plane+y*nx+x]*=1-t*t*(3-2*t);
+  }
  }
  const outside=new Uint8Array(field.length),queue=new Int32Array(field.length);
  let head=0,tail=1;outside[0]=1;

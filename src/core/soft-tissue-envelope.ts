@@ -1,20 +1,23 @@
-import {manifoldHipEnvelope,manifoldJointEnvelope} from './manifold-envelope';
+import {manifoldRegionalEnvelope,manifoldJointEnvelope} from './manifold-envelope';
 
 // Educational outer envelope reconstructed from registered bone and muscle meshes.
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],hipMidlineX?:number){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
- const step=Math.max(3,Math.max(...max.map((v,i)=>v-min[i]))/(hipMidlineX!==undefined?144:112)),margin=Math.max(1,Math.min(3,Math.round(paddingMm/step)));
+ const hip=options?.hipMidlineX,upperArmBones=options?.upperArmBoneLayers;
+ const step=Math.max(3,Math.max(...max.map((v,i)=>v-min[i]))/(hip!==undefined?144:upperArmBones?128:112)),margin=Math.max(1,Math.min(3,Math.round(paddingMm/step)));
  const origin=min.map(v=>v-(margin+3)*step),dims=max.map((v,i)=>Math.ceil((v-origin[i])/step)+margin+4);
  const [nx,ny,nz]=dims,plane=nx*ny,at=(x:number,y:number,z:number)=>(z*ny+y)*nx+x;
- const occupied=new Uint8Array(nx*ny*nz),groups=new Map<number,number[]>();
+ const occupied=new Uint8Array(nx*ny*nz),boneSupport=upperArmBones?new Uint8Array(occupied.length):undefined,groups=new Map<number,number[]>();
  for(let i=0;i<layers.length;i++){const list=groups.get(layers[i]);if(list)list.push(i);else groups.set(layers[i],[i]);}
  const lo=new Float32Array(ny*nz),hi=new Float32Array(ny*nz);
- for(const group of groups.values()){
+ for(const [layer,group] of groups){
+  const isBone=!!boneSupport&&layer<upperArmBones!;
+  function mark(i:number){occupied[i]=1;if(isBone)boneSupport![i]=1;}
   lo.fill(Infinity);hi.fill(-Infinity);
   for(const i of group){
    const o=i*9,p=positions,ax=(p[o]-origin[0])/step,ay=(p[o+1]-origin[1])/step,az=(p[o+2]-origin[2])/step;
@@ -26,9 +29,9 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
     const x=ax+u*(bx-ax)+v*(cx-ax),k=z*ny+y;lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
    }
    // Retain thin structures even if their triangles miss a scanline.
-   for(const [x,y,z] of [[ax,ay,az],[bx,by,bz],[cx,cy,cz]])occupied[at(Math.round(x),Math.round(y),Math.round(z))]=1;
+   for(const [x,y,z] of [[ax,ay,az],[bx,by,bz],[cx,cy,cz]])mark(at(Math.round(x),Math.round(y),Math.round(z)));
   }
-  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){const k=z*ny+y;if(!Number.isFinite(lo[k]))continue;for(let x=Math.max(0,Math.floor(lo[k]));x<=Math.min(nx-1,Math.ceil(hi[k]));x++)occupied[at(x,y,z)]=1;}
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){const k=z*ny+y;if(!Number.isFinite(lo[k]))continue;for(let x=Math.max(0,Math.floor(lo[k]));x<=Math.min(nx-1,Math.ceil(hi[k]));x++)mark(at(x,y,z));}
  }
  let mask=occupied;
  for(let pass=0;pass<margin;pass++){
@@ -42,7 +45,7 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
   for(const [delta,ok] of [[-1,x>0],[1,x<nx-1],[-nx,y>0],[nx,y<ny-1],[-plane,z>0],[plane,z<nz-1]] as const){const j=i+delta;if(ok&&!mask[j]&&!outside[j]){outside[j]=1;queue[tail++]=j;}}
  }
  const solid=Uint8Array.from(outside,v=>1-v);
- if(hipMidlineX!==undefined)return manifoldHipEnvelope(solid,occupied,[nx,ny,nz],origin,step,hipMidlineX);
+ if(hip!==undefined||boneSupport)return manifoldRegionalEnvelope(solid,occupied,[nx,ny,nz],origin,step,{midlineX:hip,boneSupport});
  if(joint)return manifoldJointEnvelope(solid,[nx,ny,nz],origin,step,joint);
  const corners:number[]=[];
  // Record the actual surface edges. Smoothing a shared corner once (rather
