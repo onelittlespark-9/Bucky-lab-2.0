@@ -175,8 +175,20 @@ try{
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Regional skeletal radiograph"]');const d=document.querySelector('[data-testid="exposure-dock"]');if(!c||!d)return false;const r=c.getBoundingClientRect(),b=d.getBoundingClientRect();return r.top>=0&&r.bottom<=b.top+2;});
  await page.screenshot({path:'browser-artifacts/chest-exposure.png',fullPage:true});
  const chestExposure=await page.getByLabel('Regional skeletal radiograph').evaluate(c=>c.toDataURL());
- await page.getByLabel('Skin opacity').fill('0');
- if(chestExposure!==await page.getByLabel('Regional skeletal radiograph').evaluate(c=>c.toDataURL()))throw Error('Skin visibility changed exposure');
+ if(await page.getByText('Anatomy display',{exact:true}).count())throw Error('Optical anatomy settings must not appear during image review');
+ await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+ await page.getByText('Anatomy display',{exact:true}).waitFor();
+ // A repeat advances the quantum noise seed. Reopen the same preset instead,
+ // so both comparisons are first exposures with identical noise and settings.
+ await page.getByRole('button',{name:'← Change examination'}).click();
+ await page.locator('.area-card').filter({hasText:'Chest'}).first().click();
+ await page.locator('.area-card').filter({hasText:'PA erect'}).click();
+ await page.getByRole('button',{name:'Show internal anatomy',exact:true}).click();
+ if(await page.getByLabel('Skin opacity',{exact:true}).inputValue()!=='0')throw Error('Internal anatomy toggle did not change the positioning display');
+ await openCollimation(page);
+ await page.getByTestId('sim-expose').click();
+ await page.getByLabel('Regional skeletal radiograph').waitFor({state:'visible'});
+ if(chestExposure!==await page.getByLabel('Regional skeletal radiograph').evaluate(c=>c.toDataURL()))throw Error('Optical anatomy settings changed an otherwise identical first exposure');
  await page.getByLabel('Chest brightness').fill('20');
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Regional skeletal radiograph"]').toDataURL()!==s,chestExposure);
  await page.getByRole('button',{name:'Reset chest processing'}).click();

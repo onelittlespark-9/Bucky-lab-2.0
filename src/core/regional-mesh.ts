@@ -7,7 +7,7 @@ import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
 export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
-export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity};
+export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
  const count=v.getUint32(4,true),structures=v.getUint32(8,true),boneCount=v.getUint32(12,true);
@@ -37,6 +37,13 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // along the neutral model's left/right axis, which excluded both flanks.
  const depthOffset=8-(Number.isFinite(contactZ)?contactZ:minZ);
  for(let i=2;i<positions.length;i+=3)positions[i]+=depthOffset;
+ // This display shell is in the original source frame; apply the same rigid
+ // transform including contact derived from the unmodified footprint above.
+ const densityRoomSkin=mesh.densityRoomSkin&&new Float32Array(mesh.densityRoomSkin.length);
+ if(densityRoomSkin&&mesh.densityRoomSkin)for(let i=0;i<densityRoomSkin.length;i+=3){
+  const px=mesh.densityRoomSkin[i],py=mesh.densityRoomSkin[i+1],pz=mesh.densityRoomSkin[i+2];
+  densityRoomSkin[i]=px*c-pz*s+x;densityRoomSkin[i+1]=py+y;densityRoomSkin[i+2]=px*s+pz*c+depthOffset;
+ }
  const connectiveSet=new Set(mesh.registration?.connective??[]);
  const tissueNames=mesh.registration?[...mesh.registration.bones,...mesh.registration.muscles]:[];
  // Chest coefficients are relative to the soft-tissue envelope: aerated lung
@@ -44,7 +51,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // attenuation above that baseline. These are educational, not calibrated HU.
  const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.42:m==='envelope'?.42:m==='lung'?-.38:m==='airway'?-.065:tissueNames[i]==='pulmonary_vessels'?.32:tissueNames[i]==='heart'?.18:tissueNames[i]==='diaphragm'?.10:tissueNames[i]==='aorta'?.075:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
  const regionalMaterials=tissueNames.map((name,i)=>classifyRegionalMaterial(name,mesh.registration?.materials?.[i],i<mesh.boneCount,connectiveSet.has(name)));
- return {abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
+ return {densityRoomSkin,abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Copy only selected triangles into exact-size typed buffers. Avoid retaining
@@ -66,6 +73,14 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
 }
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
 export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
+ // The density shell is already a full regional crop. Do not reclip it
+ // at a fixed world height as the user translates the patient.
+ if(pose.densityRoomSkin){
+  const skin=pose.densityRoomSkin,colours=new Float32Array(skin.length);
+  for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
+  const detail=opacity<1?displaySubset(pose,Uint8Array.from(pose.layers,l=>l===0?1:0),1):{positions:new Float32Array(0),colours:new Float32Array(0)};
+  return {...detail,kind:'triangles' as const,skin:{positions:skin,colours,opacity}};
+ }
  const limit=registration.displayY??[-Infinity,Infinity],upper=showSuperiorContext?Infinity:limit[1],names=[...registration.bones,...registration.muscles];
  const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);

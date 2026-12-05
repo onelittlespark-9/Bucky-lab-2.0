@@ -4,6 +4,7 @@ import type {ElbowSettings} from './mesh-elbow';
 import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
+import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
 type V=[number,number,number];
 export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V};
 export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
@@ -11,8 +12,9 @@ export const ABDOMEN_SOURCE='TotalSegmentator v2.0.1 s1397 / PyVista, CC BY 4.0'
 const index=(x:number,y:number,z:number,nx:number,ny:number)=>(z*ny+y)*nx+x;
 export function densityMesh(d:AbdomenDensity):RegionalMesh{
  const [nx,ny,nz]=d.dimensions,[sx,sy,sz]=d.spacingMm;
- // Six-millimetre preview surface from the exact source voxels. The exposure
- // retains all source density samples; the display never supplies fake tissue.
+ // Approximate six-millimetre voxel envelope from the exact source grid.
+ // Keep this legacy mesh for detector contact. The separately smoothed
+ // optical exterior never alters contact, pose or the tracked HU samples.
  const step=2,X=Math.ceil(nx/step),Y=Math.ceil(ny/step),Z=Math.ceil(nz/step),n=X*Y*Z;
  const skin=new Uint8Array(n),bone=new Uint8Array(n);
  for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
@@ -23,17 +25,19 @@ export function densityMesh(d:AbdomenDensity):RegionalMesh{
   }
   const i=index(x,y,z,X,Y);skin[i]=Number(body>=total/2);bone[i]=Number(dense>=total/3);
  }
- const positions:number[]=[],layers:number[]=[];
+ const positions:number[]=[],layers:number[]=[],outer=externalSkinMask(skin,[X,Y,Z]);
+ const roomSkin=new DensityRoomSurface([X+1,Y+1,Z+1],[sx*step,sy*step,sz*step]);
  const faces=[{dir:[-1,0,0],corners:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},{dir:[1,0,0],corners:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{dir:[0,-1,0],corners:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},{dir:[0,1,0],corners:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},{dir:[0,0,-1],corners:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]},{dir:[0,0,1],corners:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]}];
- for(const [layer,mask] of [bone,skin].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
+ for(const [layer,mask] of [bone,skin,outer].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
   if(!mask[index(x,y,z,X,Y)])continue;
   for(const face of faces){const a=x+face.dir[0],b=y+face.dir[1],c=z+face.dir[2];if(a>=0&&a<X&&b>=0&&b<Y&&c>=0&&c<Z&&mask[index(a,b,c,X,Y)])continue;
-   for(const j of [0,1,2,0,2,3]){const q=face.corners[j];positions.push(-(Math.min(nx,(x+q[0])*step)-.5-d.centre[0])*sx,(Math.min(nz,(z+q[2])*step)-.5-d.centre[2])*sz,(Math.min(ny,(y+q[1])*step)-.5-d.centre[1])*sy);}
-   layers.push(layer,layer);
+   const points=face.corners.flatMap(q=>[-(Math.min(nx,(x+q[0])*step)-.5-d.centre[0])*sx,(Math.min(nz,(z+q[2])*step)-.5-d.centre[2])*sz,(Math.min(ny,(y+q[1])*step)-.5-d.centre[1])*sy]);
+   if(layer===2)roomSkin.addFace(face.corners,points,x,y,z);
+   else{for(const j of [0,1,2,0,2,3])positions.push(points[j*3],points[j*3+1],points[j*3+2]);layers.push(layer,layer);}
   }
  }
  if(!layers.includes(0)||!layers.includes(1))throw Error('Abdominal source has insufficient bone or body geometry');
- return {positions:Float32Array.from(positions),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
+ return {positions:Float32Array.from(positions),densityRoomSkin:roomSkin.smooth(),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
 }
 export async function loadAbdomenDensity(region:RegisteredDensityRegion='Abdomen'):Promise<RegionalMesh>{
  const root='/anatomy/registered-'+densityRegionSlug(region)+'/';
