@@ -5,7 +5,7 @@ import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
 export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
@@ -95,7 +95,7 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
 
 export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const reg=mesh.registration;if(!reg||reg.materials?.includes('envelope'))return mesh;
- const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,reg.region==='Ankle'?reg.hinge?.pivot:undefined);
+ const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,reg.region==='Ankle'?reg.hinge?.pivot:undefined,reg.region==='Hip'?reg.hipMidlineX:undefined);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
  const layers=new Uint16Array(mesh.layers.length+skin.length/9);layers.set(mesh.layers);layers.fill(mesh.structures,mesh.layers.length);
  return {...mesh,positions,layers,structures:mesh.structures+1,registration:{...reg,muscles:[...reg.muscles,'synthetic_soft_tissue_envelope'],materials:[...Array.from({length:mesh.structures},(_,i)=>i<mesh.boneCount?'bone' as const:'soft' as const),'envelope']}};

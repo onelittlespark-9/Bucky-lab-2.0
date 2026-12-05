@@ -59,7 +59,12 @@ for(const region of MESH_REGIONS){
  const c=config[region],names=Object.entries(index.nodes).filter(([id,v])=>v.layer==='bones'&&c.pick(id,v)).map(([id])=>id);
  const boneCount=names.length;
  const muscles=Object.entries(index.nodes).filter(([id,v])=>{if(v.layer!=='muscles')return false;const [x,y]=v.c;const [,,,X,Y]=v.box;const lower=v.box[1];if(region==='Shoulder'||region==='Humerus')return left(id)&&x>.08&&y>1.05&&y<1.5&&lower<1.44;
- if(region==='Hip'||region==='Femur')return left(id)&&x<.19&&y>.42&&y<1.08&&lower<.95&&Y>.60;
+ if(region==='Hip'||region==='Femur'){
+  // Hip already packs both femora. Use each muscle's native contralateral
+  // mesh when its left partner matches the selector; no reflected geometry.
+  const source=left(id)?v:region==='Hip'&&id.endsWith('.r')?index.nodes[id.slice(0,-1)+'l']:undefined;
+  return source?.layer==='muscles'&&source.c[0]<.19&&source.c[1]>.42&&source.c[1]<1.08&&source.box[1]<.95&&source.box[4]>.60;
+ }
  if(region==='Pelvis')return Math.abs(x)<.17&&y>.76&&y<1.12&&lower<1.02&&Y>.88;
  if(region==='Cervical spine')return Math.abs(x)<.10&&y>1.39&&y<1.57&&lower<1.55&&Y>1.45;
  if(region==='Thoracic spine')return Math.abs(x)<.13&&y>1.12&&y<1.46&&lower<1.42&&Y>1.18;
@@ -101,6 +106,6 @@ for(const region of MESH_REGIONS){
   const direction=frame(region==='Hand'||region==='Wrist'?longitudinal.clone():region==='Ankle'?new THREE.Vector3(0,-1,.5):new THREE.Vector3(0,-1,0)).normalize();
   hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers,distalDirection:direction.toArray()};
  }
- await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
+ await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,hipMidlineX:region==='Hip'?-c.centre[0]*1000:undefined,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
  console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+connective.length+' / '+candidates.length+' connective structures, '+layers.length+' triangles');
 }

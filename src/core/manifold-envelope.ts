@@ -6,17 +6,7 @@ const ramp=(v:number)=>Math.max(0,Math.min(1,v));
 /** Interpolate the closed source mask and locally soften the joint transition.
  * No box, disconnected second skin or attachment between different datasets. */
 export function manifoldJointEnvelope(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:number[],step:number,joint:Vec3){
- const plane=nx*ny,strides=[1,nx,plane],n=solid.length;
- function lowPass(field:Float32Array){
-  for(const d of strides){
-   const next=new Float32Array(n);
-   for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){
-    const i=z*plane+y*nx+x;next[i]=.25*(field[i-d]+2*field[i]+field[i+d]);
-   }
-   field=next;
-  }
-  return field;
- }
+ const dims:Vec3=[nx,ny,nz],plane=nx*ny,n=solid.length;
  // The gap between proximal calf components is an artifact of deriving
  // skin from individual muscles/tendons. Close only short gaps in cross-
  // sections well up the calf, not between toes or across the ankle joint.
@@ -51,7 +41,7 @@ export function manifoldJointEnvelope(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:nu
   if(y>0)visit(i-nx);if(y<ny-1)visit(i+nx);
   if(z>0)visit(i-plane);if(z<nz-1)visit(i+plane);
  }
- const base=lowPass(Float32Array.from(outside,v=>1-v)),jointField=lowPass(lowPass(base));
+ const base=lowPass(Float32Array.from(outside,v=>1-v),dims),jointField=lowPass(lowPass(base,dims),dims);
  const field=new Float32Array(n);
  for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){
   const i=z*plane+y*nx+x;
@@ -61,7 +51,60 @@ export function manifoldJointEnvelope(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:nu
   const t=ramp((66-r)/35);
   field[i]=base[i]+(jointField[i]-base[i])*t*t*(3-2*t);
  }
- const points:number[]=[],iso=.465731,offsets=corners.map(([x,y,z])=>z*plane+y*nx+x);
+ return interpolateClosedEnvelope(field,[nx,ny,nz],origin,step);
+}
+
+function lowPass(field:Float32Array,[nx,ny,nz]:Vec3){
+ const plane=nx*ny;
+ for(const d of [1,nx,plane]){
+  const next=new Float32Array(field.length);
+  for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){
+   const i=z*plane+y*nx+x;
+   next[i]=.25*(field[i-d]+2*field[i]+field[i+d]);
+  }
+  field=next;
+ }
+ return field;
+}
+
+const iso=.465731;
+
+/** Smooth the native bilateral muscle envelope; never dilate one leg
+ * toward the other. Eliminate internal skin sheets from pinched cavities
+ * only, keeping air connected to the exterior, including the thigh gap. */
+export function manifoldHipEnvelope(solid:Uint8Array,occupied:Uint8Array,dims:Vec3,origin:number[],step:number,midlineX:number){
+ const [nx,ny,nz]=dims,plane=nx*ny;
+ const field=lowPass(lowPass(Float32Array.from(solid),dims),dims);
+ // Dilation of the atlas's muscle shells can fill the narrow medial
+ // thigh gap even before smoothing. Preserve empty source columns around
+ // the registered sagittal plane below the proximal-thigh transition.
+ const medial=Array.from({length:nx},(_,x)=>x).filter(x=>Math.abs(origin[0]+x*step-midlineX)<.8*step);
+ for(let y=1;y<ny-1;y++){
+  const t=ramp((-135-origin[1]-y*step)/40);
+  if(!t)continue;
+  if(medial.some(x=>{for(let z=1;z<nz-1;z++)if(occupied[z*plane+y*nx+x])return true;return false;}))continue;
+  for(let z=1;z<nz-1;z++)for(const x of medial)field[z*plane+y*nx+x]*=1-t*t*(3-2*t);
+ }
+ const outside=new Uint8Array(field.length),queue=new Int32Array(field.length);
+ let head=0,tail=1;outside[0]=1;
+ while(head<tail){
+  const i=queue[head++],x=i%nx,y=Math.floor(i/nx)%ny,z=Math.floor(i/plane);
+  // Match the edges used by the tetrahedral subdivision. An air path
+  // across a nonexistent diagonal must not retain an internal skin sheet.
+  for(const sign of [-1,1])for(let k=1;k<8;k++){
+   const a=x+sign*(k&1),b=y+sign*((k>>1)&1),c=z+sign*(k>>2);
+   if(a<0||a>=nx||b<0||b>=ny||c<0||c>=nz)continue;
+   const j=c*plane+b*nx+a;
+   if(!outside[j]&&field[j]<iso){outside[j]=1;queue[tail++]=j;}
+  }
+ }
+ for(let i=0;i<field.length;i++)if(!outside[i]&&field[i]<iso)field[i]=1;
+ return interpolateClosedEnvelope(field,dims,origin,step);
+}
+
+function interpolateClosedEnvelope(field:Float32Array,[nx,ny,nz]:Vec3,origin:number[],step:number){
+ const plane=nx*ny;
+ const points:number[]=[],offsets=corners.map(([x,y,z])=>z*plane+y*nx+x);
  for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
   const i=z*plane+y*nx+x;
   const sign=offsets.reduce((mask,v,k)=>mask|(Number(field[i+v]>=iso)<<k),0);
