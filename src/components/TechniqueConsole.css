@@ -16,3 +16,7 @@ html:has(.exposure-dock){scroll-padding-top:100px;scroll-padding-bottom:165px}
 .exposure-dock .sim-expose{width:100%;min-height:48px;letter-spacing:.035em}
 .sim-workspace .exposure-result-frame canvas{object-fit:contain;background:#05090e}
 @media(max-width:760px){.sim-workspace{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}.sim-case h1{font-size:20px;margin:5px 0 8px}.sim-case-detail{padding:8px}.exposure-dock{border-left:0;border-right:0;border-radius:12px 12px 0 0}.exposure-dock-info>div{gap:4px 8px}.exposure-dock-info b{font-size:14px}}
+
+.sim-advanced{border:1px solid #365068;border-radius:9px;padding:0 10px}
+.sim-advanced>summary{cursor:pointer;min-height:44px;padding:12px 0;color:#dceaf8;font-size:13px}
+.sim-advanced .sim-options{margin-bottom:8px}

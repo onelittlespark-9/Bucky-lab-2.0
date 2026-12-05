@@ -1,29 +1,21 @@
-.collimation-overlay{position:absolute;inset:0;z-index:8;pointer-events:none}
-.collimation-overlay .collimation-light-field{min-width:0;min-height:0;box-sizing:border-box;pointer-events:auto;user-select:none}
-.collimation-overlay .collimation-light-field>span{pointer-events:none}
-.collimation-closed-centre{position:absolute;color:#ffe9a3;font-size:23px;font-weight:700;line-height:1;transform:translate(-50%,-50%);text-shadow:0 0 4px #07111f}
-.collimator-grip{position:absolute;display:grid;place-items:center;z-index:9;width:44px;height:44px;min-height:44px;padding:0;border:0;background:transparent;transform:translate(-50%,-50%);touch-action:none;pointer-events:auto;user-select:none}
-.collimator-width{cursor:ew-resize}.collimator-height{cursor:ns-resize}
-.collimator-grip>span{display:grid;place-items:center;pointer-events:none;width:32px;height:32px;border:1px solid #f6df63;border-radius:8px;color:#ffe9a3;background:#172735;font-size:21px;font-weight:700;line-height:1;box-shadow:0 1px 5px #000b}
-.collimator-grip:hover>span,.collimator-grip:focus-visible>span{background:#66531b;color:#fff}
-.collimator-grip:focus-visible{outline:2px solid #fff;outline-offset:-2px}
-.collimation-assist{margin:0 0 8px;font-size:13px;line-height:1.4;color:#f9e8b1}
+.collimation-overlay{position:absolute;inset:0;z-index:8;touch-action:none;user-select:none;cursor:crosshair}
+.collimation-overlay>*{pointer-events:none}
+.collimation-overlay .collimation-light-field{min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 45%,#fff5,#f5fbff25 75%,#f9fcff58);
+ border-color:#f8fbff;box-shadow:0 0 0 1px #10273e,0 0 10px #d4ecffad,inset 0 0 10px #edf6ff8a}
+.collimation-light-field:before,.collimation-light-field:after{background:#eff8ffa0}
+.collimation-light-field .field-label{color:#fff}
+.collimation-light-field .field-centre{border-color:#fff;box-shadow:0 0 5px #edf7ff}
+.collimation-unlit{position:absolute;border:1px dashed #c4d7eb8a}
+.collimation-closed-centre{position:absolute;color:#f4f9ff;font-size:24px;line-height:1;transform:translate(-50%,-50%);text-shadow:0 0 4px #07111f}
+.collimation-assist{margin:0 0 8px;font-size:13px;line-height:1.4;color:#dceaf8}
+.collimation-assist .touch-collimation-tip{display:none}
+@media(pointer:coarse){.collimation-assist .touch-collimation-tip{display:inline}.collimation-assist .mouse-collimation-tip{display:none}}
 #collimation-controls{scroll-margin-top:142px}
-
-.collimation-overlay .collimation-light-field{
- background:radial-gradient(ellipse at 50% 45%,#fff0ae45,#ffdc7430 60%,#ffe39161);
- border-color:#fff2ae;box-shadow:0 0 0 1px #392508,0 0 10px #ffe17d85,inset 0 0 11px #ffe99180
-}
-.collimation-light-field .field-label{color:#fff6cf}
-.collimation-light-field .field-centre{border-color:#fffade;box-shadow:0 0 5px #ffed93}
-.collimation-light-field .field-glints{position:absolute;inset:0;overflow:hidden;
- background:radial-gradient(circle at 12% 28%,#fff7d8d0 0 .65px,transparent 1.5px),
- radial-gradient(circle at 28% 76%,#fff8caaa 0 .6px,transparent 1.3px),
- radial-gradient(circle at 42% 38%,#fffdb6aa 0 .7px,transparent 1.7px),
- radial-gradient(circle at 58% 82%,#fffbe5e0 0 .65px,transparent 1.8px),
- radial-gradient(circle at 72% 56%,#fff8b5aa 0 .75px,transparent 1.6px),
- radial-gradient(circle at 85% 20%,#fffbe5cb 0 .65px,transparent 1.5px);
- animation:collimation-shimmer 4s ease-in-out infinite alternate
-}
-@keyframes collimation-shimmer{0%{opacity:.60}100%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.collimation-light-field .field-glints{animation:none}}
+.field-glints{position:absolute;inset:0;overflow:hidden}
+.field-glints i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 4px 1px #fff9,0 0 8px 2px #e4f6ff73;
+ animation:beam-twinkle ease-in-out infinite;transform:translate(-50%,-50%) scale(.5);opacity:.18}
+.field-glints i:nth-child(3n)::before,.field-glints i:nth-child(3n)::after{content:'';position:absolute;top:50%;left:50%;width:11px;height:1px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,#fff,transparent)}
+.field-glints i:nth-child(3n)::after{transform:translate(-50%,-50%) rotate(90deg)}
+@keyframes beam-twinkle{0%,15%,100%{opacity:.15;transform:translate(-50%,-50%) scale(.45)}43%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}72%{opacity:.27;transform:translate(-50%,-50%) scale(.62)}}
+@media(prefers-reduced-motion:reduce){.field-glints i{animation:none;opacity:.46;transform:translate(-50%,-50%) scale(.75)}}

@@ -1,4 +1,4 @@
-import {expectClosedCollimation,openCollimation,verifyDragCollimation} from './browser-collimation.mjs';
+import {expectClosedCollimation,openCollimation,verifyTouchCollimation} from './browser-collimation.mjs';
 // Functional smoke test of the current registered mesh-based X-ray engine.
 // Clinical accuracy is a separate review.
 import assert from 'node:assert/strict';
@@ -40,7 +40,7 @@ try{
  await page.getByTestId('recommended-aoi').waitFor({state:'attached'});
  await page.getByRole('button',{name:'Adjust collimation',exact:true}).click();
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'collimation-controls');
- await verifyDragCollimation(page,mobile&&!useWebKit);
+ await verifyTouchCollimation(page,mobile&&!useWebKit);
  await openCollimation(page);
  await expose.click();
  assert.equal(await page.getByTestId('manual-exposure-critique').count(),0);
@@ -105,6 +105,8 @@ try{
   console.log('DVC + BodyParts3D hosted anatomy loaded and exposed');
  }
  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+ assert.ok(await page.getByRole('slider',{name:'Technique kVp',exact:true}).isEnabled());
+ assert.ok(await page.getByRole('slider',{name:'Technique mAs',exact:true}).isEnabled());
  await expectClosedCollimation(page);
  await openCollimation(page,180,200);
  await expose.click();
