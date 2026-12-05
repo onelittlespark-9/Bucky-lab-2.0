@@ -5,6 +5,7 @@ import {roomSurfaceNormals} from '../core/room-surface-normals';
 
 type V=[number,number,number];
 type Camera={azimuth:number;elevation:number;zoom:number;focus:boolean};
+type Glint={x:number;y:number;phase:number;period:number;accent:boolean};
 const initialCamera:Camera={azimuth:36,elevation:24,zoom:1,focus:true};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const sub=(a:V,b:V):V=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -29,7 +30,7 @@ function equipment(g:RoomGeometry,tube:boolean,light:boolean,source:V){
   const local=(p:V):V=>[source[0]+right[0]*p[0]+up[0]*p[1]+forward[0]*p[2],source[1]+right[1]*p[0]+up[1]*p[1]+forward[1]*p[2],source[2]+right[2]*p[0]+up[2]*p[1]+forward[2]*p[2]];
   box(faces,[0,0,105],[240,180,150],metal,local);
   box(faces,[0,0,17],[160,130,50],dark,local);
-  box(faces,[0,0,-9],[115,90,10],light?[1,.87,.42]:panel,local);
+  box(faces,[0,0,-9],[115,90,10],light?[.95,.98,1]:panel,local);
   box(faces,[0,source[1],sid+205],[72,72,115],metal);
   box(faces,[0,source[1]+155,sid+275],[105,310,70],dark);
  }
@@ -58,7 +59,8 @@ function framePoints(g:RoomGeometry,bounds:Bounds){
 // Software depth-buffered triangle rendering avoids WebGL context exhaustion on mobile.
 // Geometry is in the acquisition coordinate frame, not a separate visual mannequin.
 function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null,light:boolean,tube:boolean,cam:Camera,bounds:Bounds|null,skinNormals:Float32Array|null){
- const ctx=canvas.getContext('2d');if(!ctx)return;
+ const ctx=canvas.getContext('2d');if(!ctx)return [];
+ const glints:Glint[]=[];
  const W=canvas.width,H=canvas.height,n=W*H,image=ctx.createImageData(W,H),pixels=image.data,depth=new Float32Array(n).fill(-Infinity),tags=new Uint8Array(n);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;pixels[i]=17+Math.round(10*(1-y/H));pixels[i+1]=28+Math.round(11*(1-y/H));pixels[i+2]=42+Math.round(14*(1-y/H));pixels[i+3]=255;}
  const world=(p:V):V=>g.beam==='vertical'?[p[0],p[2],-p[1]]:p;
@@ -146,22 +148,22 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
   if((!tags[i]&&!receptor)||!beam.containsPoint(rx,ry,receptor?0:rz))continue;
   illuminated++;
   const wash=receptor?.50:.46;
-  pixels[i*4]=pixels[i*4]*(1-wash)+255*wash;
-  pixels[i*4+1]=pixels[i*4+1]*(1-wash)+237*wash;
-  pixels[i*4+2]=pixels[i*4+2]*(1-wash)+156*wash;
+  pixels[i*4]=pixels[i*4]*(1-wash)+248*wash;
+  pixels[i*4+1]=pixels[i*4+1]*(1-wash)+251*wash;
+  pixels[i*4+2]=pixels[i*4+2]*(1-wash)+255*wash;
  }
  canvas.dataset.illuminatedPixels=String(illuminated);
  ctx.putImageData(image,0,0);
  if(light){
   const corners=beam.corners,origins=corners.map(beam.rayOrigin);
   const line=(a:V,b:V)=>{const A=project(a),B=project(b);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);};
-  for(let i=0;i<4;i++){const j=(i+1)%4,A=project(origins[i]),B=project(corners[i]),C=project(corners[j]),D=project(origins[j]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.fillStyle='rgba(255,218,120,.075)';ctx.fill();}
+  for(let i=0;i<4;i++){const j=(i+1)%4,A=project(origins[i]),B=project(corners[i]),C=project(corners[j]),D=project(origins[j]);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.fillStyle='rgba(240,248,255,.08)';ctx.fill();}
   ctx.beginPath();
   for(let i=0;i<4;i++){line(origins[i],corners[i]);line(corners[i],corners[(i+1)%4]);}
-  ctx.strokeStyle='rgba(255,201,83,.24)';ctx.lineWidth=4;ctx.stroke();
-  ctx.strokeStyle='rgba(255,235,156,.78)';ctx.lineWidth=1.2;ctx.stroke();
-  // Stable decorative glints in the visible light cone. No effect on rays,
-  // detector signal or the projected footprint; hidden behind solid surfaces.
+  ctx.strokeStyle='rgba(223,241,255,.22)';ctx.lineWidth=4;ctx.stroke();
+  ctx.strokeStyle='rgba(245,251,255,.83)';ctx.lineWidth=1.2;ctx.stroke();
+  // Cache the visible particle locations after depth testing. Animate them on
+  // a separate layer, without rerasterizing the patient or changing acquisition.
   const random=(n:number)=>{const s=Math.sin(n*127.1+83.7)*43758.5453;return s-Math.floor(s)};
   const [,right,bottom]=corners,[left,top]=corners[0];
   for(let n=0;n<38;n++){
@@ -169,27 +171,60 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
    const start=beam.rayOrigin(target),t=.08+.82*random(n*3+2);
    const [x,y,z]=project([target[0]+t*(start[0]-target[0]),target[1]+t*(start[1]-target[1]),t*start[2]]);
    if(x<2||y<2||x>=W-2||y>=H-2||z<depth[Math.floor(y)*W+Math.floor(x)])continue;
-   ctx.fillStyle=n%5?'rgba(255,235,184,.42)':'rgba(255,251,226,.84)';
-   ctx.beginPath();ctx.arc(x,y,n%5?.65:1.35,0,Math.PI*2);ctx.fill();
+   glints.push({x,y,phase:random(1000+n),period:1350+1500*random(1100+n),accent:n%4===0});
   }
   ctx.lineWidth=1;
-  ctx.strokeStyle='rgba(255,225,118,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(beam.rayOrigin(beam.centre),beam.centre);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='rgba(235,247,255,.65)';ctx.setLineDash([4,4]);ctx.beginPath();line(beam.rayOrigin(beam.centre),beam.centre);ctx.stroke();ctx.setLineDash([]);
  }
  let count=0;for(const t of tags)count+=t;
  canvas.dataset.anatomyPixels=String(count);canvas.dataset.rendered='true';canvas.dataset.renderer='software-3d';
+ return glints;
+}
+function twinkle(ctx:CanvasRenderingContext2D,glints:Glint[],ms:number,reduced:boolean){
+ ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+ for(const {x,y,phase,period,accent} of glints){
+  const p=(ms/period+phase)%1;
+  const peak=reduced?.40:Math.pow(Math.sin(Math.PI*p),7);
+  const r=.55+(accent?1.15:.67)*peak;
+  ctx.globalAlpha=.12+.82*peak;
+  ctx.fillStyle='#fff';
+  if(accent&&peak>.37){
+   const arm=r*3;
+   ctx.beginPath();
+   ctx.moveTo(x-arm,y);ctx.lineTo(x,y-r*.52);ctx.lineTo(x,y-arm);ctx.lineTo(x+r*.52,y);
+   ctx.lineTo(x+arm,y);ctx.lineTo(x,y+r*.52);ctx.lineTo(x,y+arm);ctx.lineTo(x-r*.52,y);
+   ctx.closePath();ctx.fill();
+  }
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
 }
 export function XrayRoom3D({geometry:g,anatomy,light,tube,fitAnatomy=false}:{geometry:RoomGeometry;anatomy:RoomAnatomy|null;light:boolean;tube:boolean;fitAnatomy?:boolean}){
- const canvas=useRef<HTMLCanvasElement>(null),host=useRef<HTMLDivElement>(null);
+ const canvas=useRef<HTMLCanvasElement>(null),sparkles=useRef<HTMLCanvasElement>(null),host=useRef<HTMLDivElement>(null);
  const [cam,setCam]=useState<Camera>(initialCamera),[size,setSize]=useState({width:460,height:320});
  const bounds=useMemo(()=>fitAnatomy?anatomyBounds(anatomy):null,[fitAnatomy,anatomy]);
  const skin=anatomy?.skin?.positions;
  const skinNormals=useMemo(()=>skin?roomSurfaceNormals(skin):null,[skin]);
  const drag=useRef<{x:number;y:number;az:number;el:number}|null>(null);
  useEffect(()=>{const el=host.current;if(!el)return;const resize=()=>{const width=Math.max(1,Math.min(720,Math.round(el.clientWidth)));setSize(s=>s.width===width?s:{width,height:Math.round(clamp(width*.79,280,420))})};const observer=new ResizeObserver(resize);observer.observe(el);resize();return()=>observer.disconnect()},[]);
- useEffect(()=>{const c=canvas.current;if(!c)return;const frame=requestAnimationFrame(()=>render(c,g,anatomy,light,tube,cam,bounds,skinNormals));return()=>cancelAnimationFrame(frame)},[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,cam,size,bounds,skinNormals]);
+ useEffect(()=>{
+  const c=canvas.current,layer=sparkles.current?.getContext('2d');if(!c)return;
+  let frame=0,glints:Glint[]=[];
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const paint=(ms:number)=>{
+   if(!layer)return;
+   twinkle(layer,glints,ms,media.matches);
+   if(glints.length&&!media.matches)frame=requestAnimationFrame(paint);
+  };
+  const refresh=()=>{cancelAnimationFrame(frame);paint(performance.now())};
+  frame=requestAnimationFrame(ms=>{glints=render(c,g,anatomy,light,tube,cam,bounds,skinNormals);paint(ms)});
+  media.addEventListener('change',refresh);
+  return()=>{cancelAnimationFrame(frame);media.removeEventListener('change',refresh)};
+ },[g.sidMm,g.detectorWidthMm,g.detectorHeightMm,g.tubeAngleDeg,g.sourceDistanceMm,g.beam,g.parallel,g.field.x,g.field.y,g.field.width,g.field.height,anatomy,light,tube,cam,size,bounds,skinNormals]);
  function start(e:PointerEvent<HTMLCanvasElement>){e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,az:cam.azimuth,el:cam.elevation};}
  function move(e:PointerEvent<HTMLCanvasElement>){const d=drag.current;if(d)setCam(s=>({...s,azimuth:d.az+(e.clientX-d.x)*.45,elevation:clamp(d.el-(e.clientY-d.y)*.45,-75,80)}));}
- return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{width:'100%',touchAction:'none'}}>
+ return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{width:'100%',touchAction:'none',position:'relative'}}>
  <canvas ref={canvas} width={size.width} height={size.height} data-testid="room-3d-canvas" aria-label="Interactive three-dimensional regional X-ray room" style={{display:'block',width:'100%',height:'auto',touchAction:'none',borderRadius:8}} onPointerDown={start} onPointerMove={move} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}/>
+ <canvas ref={sparkles} width={size.width} height={size.height} data-testid="room-3d-glints" aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}/>
  </div><div className="room-toolbar room-view-controls"><button type="button" aria-pressed={!cam.focus} onClick={()=>setCam({...initialCamera,focus:false})}>Room overview</button><button type="button" aria-pressed={cam.focus} onClick={()=>setCam({...initialCamera,focus:true,elevation:34})}>Focus anatomy</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom*1.2,.5,3)}))}>Zoom in</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom/1.2,.5,3)}))}>Zoom out</button></div><small>Drag to orbit · zoom or focus without changing acquisition geometry.</small></div>;
 }
