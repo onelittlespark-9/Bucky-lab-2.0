@@ -8,13 +8,13 @@ export function receptorPoint(p:V,g:RoomGeometry):[number,number]{
  const sourceY=-g.sourceDistanceMm*Math.tan(g.tubeAngleDeg*Math.PI/180),factor=g.sidMm/Math.max(1,g.sidMm-p[2]);
  return [p[0]*factor,sourceY+(p[1]-sourceY)*factor];
 }
-export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,offsetYmm=0,smoothSkin=false):{width:number;height:number;data:Uint8ClampedArray;visible:number;depth:Float32Array}{
+export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,offsetYmm=0,smoothSkin=false,project?:(p:V)=>[number,number]):{width:number;height:number;data:Uint8ClampedArray;visible:number;depth:Float32Array}{
  const width=Math.max(160,Math.min(512,Math.round(g.detectorWidthMm*scale/2))),height=Math.max(180,Math.min(640,Math.round(g.detectorHeightMm*scale/2))),n=width*height;
  const data=new Uint8ClampedArray(n*4),depth=new Float32Array(n).fill(-Infinity),p=anatomy.positions,c=anatomy.colours;
  const normals=smoothSkin?roomSurfaceNormals(p):null;
  const light=(nx:number,ny:number,nz:number)=>.46+.54*Math.abs((-.25*nx+.38*ny+.89*nz)/(Math.hypot(nx,ny,nz)||1));
  const W=g.detectorWidthMm*scale,H=g.detectorHeightMm*scale;
- const point=(i:number):V=>{const q:V=[p[i],p[i+1],p[i+2]],r=receptorPoint(q,g);return [(r[0]/W+.5)*width,(.5-(r[1]-offsetYmm)/H)*height,q[2]]};
+ const point=(i:number):V=>{const q:V=[p[i],p[i+1],p[i+2]],r=project?project(q):receptorPoint(q,g);return [(r[0]/W+.5)*width,(.5-(r[1]-offsetYmm)/H)*height,q[2]]};
  for(let i=0;i+8<p.length;i+=9){
   const a=point(i),b=point(i+3),d=point(i+6),det=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);if(Math.abs(det)<1e-6)continue;
   const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(width-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(height-1,Math.ceil(Math.max(a[1],b[1],d[1])));
@@ -30,7 +30,7 @@ export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,off
  }
  let visible=0;for(const d of depth)if(Number.isFinite(d))visible++;
  if(anatomy.skin&&anatomy.skin.opacity>0){
- const skin=renderRoomSurface({positions:anatomy.skin.positions,colours:anatomy.skin.colours,kind:'triangles'},g,scale,offsetYmm,true),alpha=anatomy.skin.opacity;
+ const skin=renderRoomSurface({positions:anatomy.skin.positions,colours:anatomy.skin.colours,kind:'triangles'},g,scale,offsetYmm,true,project),alpha=anatomy.skin.opacity;
  for(let i=0;i<n;i++)if(skin.data[i*4+3]&&skin.depth[i]>=depth[i]){
   const a=data[i*4+3]/255,out=alpha+a*(1-alpha);
   if(!a)visible++;

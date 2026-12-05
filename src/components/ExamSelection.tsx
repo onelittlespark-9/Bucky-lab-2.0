@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
+import {ADAPTED_HIP_ID,ADAPTED_HIP_TITLE} from '../core/adapted-hip';
 import {meshRegion} from '../core/mesh-regions';
 
 const REGION_GROUPS=[{title:'Chest & abdomen',names:['Chest','Abdomen']},{title:'Head & spine',names:['Facial bones','Cervical spine','Thoracic spine','Lumbar spine']},{title:'Upper limb',names:['Shoulder','Humerus','Elbow','Forearm','Wrist','Hand']},{title:'Pelvis & lower limb',names:['Pelvis','Hip','Femur','Knee','Tibia/fibula','Ankle','Foot']}];
@@ -12,6 +13,8 @@ export function ExamSelection({onSelect,accepted={}}: {
   useEffect(() => {title.current?.focus(); window.scrollTo(0, 0);}, [region]);
   const matching = RADIOGRAPHIC_POSITIONS.filter(p =>
     `${p.region} ${p.projection}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const adapted=!query.trim()||'hip cross-table trolley horizontal-beam lateral adapted'.includes(query.trim().toLowerCase());
+  const adaptedCard=<div className="area-grid"><button className="area-card" onClick={()=>onSelect(ADAPTED_HIP_ID)}><span className="panel-kicker">Hip · Positioning only</span><strong>{ADAPTED_HIP_TITLE}</strong><span>Practise the trolley, tube and upright detector setup →</span></button></div>;
   const regions = [...new Set(matching.map(p => p.region))];
   return <section className="exam-selection" aria-labelledby="exam-title">
     <p className="eyebrow">RADIOGRAPHY LAB</p>
@@ -31,12 +34,14 @@ export function ExamSelection({onSelect,accepted={}}: {
           <span className="panel-kicker">{p.region}</span><strong>{p.projection}</strong>
           <span>Open positioning workspace →</span>{accepted[p.id]>0&&<small className="exam-accepted" aria-hidden="true">{accepted[p.id]} accepted</small>}
         </button>)}</div>
+      {region==='Hip'&&<section className="exam-region-group" aria-label="Adapted views"><h2>Adapted views</h2>{adaptedCard}</section>}
     </> : <>
       {[...REGION_GROUPS,{title:'Other examinations',names:regions.filter(n=>!REGION_GROUPS.some(g=>g.names.includes(n)))}].map(group=>{const names=group.names.filter(n=>regions.includes(n));return names.length>0&&<section className="exam-region-group" key={group.title} aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{names.map(name => {const projections=RADIOGRAPHIC_POSITIONS.filter(p=>p.region===name);const done=projections.filter(p=>accepted[p.id]>0).length;return <button className="area-card" key={name} onClick={() => setRegion(name)}>
         <strong>{name}</strong><span>{projections.map(p=>p.projection).join(' · ')}</span>
         <span className="area-link">{projections.length} projections · {done} accepted</span>
         </button>})}</div></section>})}
-      {regions.length === 0 && <p role="status">No examinations match “{query}”. Try another anatomical area or projection.</p>}
+      {adapted&&<section className="exam-region-group" aria-label="Adapted views"><h2>Adapted views</h2>{adaptedCard}</section>}
+      {regions.length === 0&&!adapted && <p role="status">No examinations match “{query}”. Try another anatomical area or projection.</p>}
     </>}
   </section>;
 }
