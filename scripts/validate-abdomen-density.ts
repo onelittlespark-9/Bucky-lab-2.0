@@ -50,6 +50,19 @@ assert.ok(skin.positions.length>0&&skin.positions.every(Number.isFinite),'Smooth
 assert.ok(skin.positions.some(v=>Math.abs(v/3-Math.round(v/3))>.02),'Preview contains sub-voxel corners');
 assert.deepEqual(pose.abdomenPose,referencePose.abdomenPose,'Visual skin must not move the acquisition pose');
 assert.deepEqual(pose.positions,referencePose.positions,'Visible smoothing must not change the existing geometry used for contact');
+const optical=new Float32Array([10,20,30,40,50,60,70,80,90]);
+const framed=poseRegionalMesh({...mesh,densityRoomContext:optical},region,'Lateral',0,13,21);
+const regionalOnly=poseRegionalMesh(mesh,region,'Lateral',0,13,21);
+assert.deepEqual(framed.abdomenPose,regionalOnly.abdomenPose,'Room context must not move exposure geometry in a translated lateral pose');
+assert.deepEqual(framed.positions,regionalOnly.positions);
+const c=framed.abdomenPose!;
+for(let i=0;i<optical.length;i+=3){
+ assert.ok(Math.abs(framed.densityRoomContext![i]-(-optical[i+2]+13))<1e-5);
+ assert.equal(framed.densityRoomContext![i+1],optical[i+1]+21);
+ assert.ok(Math.abs(framed.densityRoomContext![i+2]-(optical[i]+c.z))<1e-4);
+}
+assert.equal(atlasTorsoDisplay(framed,registration,false,1,true).skin.positions,framed.densityRoomContext);
+assert.equal(atlasTorsoDisplay(framed,registration,false,1).skin.positions,framed.densityRoomSkin);
 const moved=poseRegionalMesh(mesh,region,'AP',0,0,82);
 const movedSkin=atlasTorsoDisplay(moved,registration,false,1).skin.positions;
 assert.equal(movedSkin.length,skin.positions.length,'Translating the model must not recrop the source exterior');

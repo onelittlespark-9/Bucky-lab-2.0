@@ -35,3 +35,15 @@ for(const slug of ['abdomen','pelvis','lumbar-spine','thoracic-spine','cervical-
  const root='dist/anatomy/registered-'+slug,meta=JSON.parse(await readFile(root+'/source.json','utf8')),density=await readFile(root+'/density.bin');
  if(meta.region!==slug||density.length!==meta.dimensions.reduce((a,b)=>a*b,1)*2||createHash('sha256').update(density).digest('hex')!==meta.sha256)throw Error('Invalid deployed registered density '+slug);
 }
+
+const contextRoot='dist/anatomy/registered-room-context';
+const context=JSON.parse(await readFile(contextRoot+'/source.json','utf8')),shell=await readFile(contextRoot+'/exterior.i16');
+if(context.version!==1||context.sourceCase!=='s1397'||context.scaleMm!==.1||context.licence!=='CC BY 4.0'||!Number.isInteger(context.triangles)||context.triangles<2000||context.triangles>200000||shell.length!==18*context.triangles||createHash('sha256').update(shell).digest('hex')!==context.meshSha256)throw Error('Invalid optical-only room exterior pack');
+const sourceVolume=gunzipSync(await readFile('public/cases/totalseg-s1397/volume.i16.gz'));
+if(createHash('sha256').update(sourceVolume).digest('hex')!==context.sourceSha256)throw Error('Room exterior does not match its archived source');
+for(const slug of ['abdomen','pelvis','lumbar-spine','thoracic-spine','cervical-spine']){
+ const density=JSON.parse(await readFile('dist/anatomy/registered-'+slug+'/source.json','utf8')),region=context.regions[slug];
+ const centre=[density.centre[0],density.centre[1],density.centre[2]+density.sourceBounds.z0];
+ if(!region||region.densitySha256!==density.sha256||context.spacingMm.some((v,i)=>v!==density.spacingMm[i])||centre.some((v,i)=>v!==region.centre[i]))throw Error('Optical exterior and density registration mismatch '+slug);
+}
+console.log('Verified continuous optical room exterior against all five regional density packs');

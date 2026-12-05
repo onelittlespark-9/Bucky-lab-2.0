@@ -4,8 +4,8 @@ import {roomBeam,type RoomGeometry} from '../core/room-geometry';
 import './RegionalXrayRoom.css';
 import {XrayRoom3D} from './XrayRoom3D';
 import type {RoomAnatomy} from '../core/room-anatomy';
-type Props={region:string;projection:string;geometry:RoomGeometry;children:(light:boolean)=>ReactNode;onAngle:(value:number)=>void;onSid?:(value:number)=>void;lockSid?:boolean;available:boolean;anatomy?:RoomAnatomy|null;fitAnatomy?:boolean;exposed?:boolean;clinicalFrontal?:boolean};
-export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,onSid,lockSid=false,available,anatomy,fitAnatomy=false,exposed=false,clinicalFrontal=false}:Props){
+type Props={region:string;projection:string;geometry:RoomGeometry;children:(light:boolean)=>ReactNode;onAngle:(value:number)=>void;onSid?:(value:number)=>void;lockSid?:boolean;available:boolean;anatomy?:RoomAnatomy|null;fitAnatomy?:boolean;sourceContext?:boolean;exposed?:boolean;clinicalFrontal?:boolean};
+export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,onSid,lockSid=false,available,anatomy,fitAnatomy=false,sourceContext=false,exposed=false,clinicalFrontal=false}:Props){
  const [light,setLight]=useState(true),[tube,setTube]=useState(true),[mode,setMode]=useState<'room'|'eye'|'3d'>('3d');
  const fieldOpen=collimationOpen(g.field),lamp=light&&available&&fieldOpen;
  const beam=roomBeam(g),vertical=g.beam==='vertical';
@@ -29,7 +29,7 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
    <button type="button" aria-pressed={tube} onClick={()=>setTube(v=>!v)}>Tube {tube?'visible':'hidden'}</button>
    <button type="button" aria-pressed={light} onClick={()=>setLight(v=>!v)}>Light {light?'on':'off'}</button>
   </div>
-  {mode==='3d'&&!exposed&&<XrayRoom3D fitAnatomy={fitAnatomy} geometry={g} anatomy={available?anatomy??null:null} light={lamp} tube={tube}/>}
+  {mode==='3d'&&!exposed&&<XrayRoom3D context={sourceContext} fitAnatomy={fitAnatomy} geometry={g} anatomy={available?anatomy??null:null} light={lamp} tube={tube}/>}
   {mode==='room'&&!exposed&&<div className="room-equipment" data-testid="equipment-elevation">
    <svg viewBox="0 0 360 184" role="img" aria-label={(vertical?'Tabletop':'Upright')+' X-ray tube, detector and beam side elevation'}>
     <defs><linearGradient id="room-metal" x1="0" x2="1"><stop stopColor="#a5b4c3"/><stop offset="1" stopColor="#40556a"/></linearGradient></defs>

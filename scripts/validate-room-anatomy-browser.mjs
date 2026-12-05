@@ -24,6 +24,20 @@ try{
   const density=registeredDensityRegion(p.region,p.projection);
   await room.screenshot({path:path+'/'+p.id+'-room.png'});
   const surface=await room.evaluate(el=>el.toDataURL());
+  if(density){
+   const workspace=page.getByTestId('regional-workspace');
+   assert.equal(await workspace.getAttribute('data-room-context'),'same-source-exterior',p.id+' must load the registered context');
+   assert.ok(Number(await room.getAttribute('data-fitted-frame-padding-px'))>0,p.id+' full surface should fit in the camera');
+   if(p.id==='abdomen-ap-supine'){
+    const bounds=await room.boundingBox();
+    const x=bounds.x+bounds.width*.52,y=bounds.y+bounds.height*.52;
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-70,y+30,{steps:4});await page.mouse.up();
+    await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==old,surface);
+    await room.screenshot({path:path+'/'+p.id+'-orbit.png'});
+    await page.getByRole('button',{name:'Focus anatomy',exact:true}).click();
+    await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()===old,surface);
+   }
+  }
   if(density||p.id==='elbow-ap'||p.id==='chest-pa-erect'){
    const appearance=page.locator('details').filter({has:page.getByText('Anatomy display',{exact:true})});
    if(!await appearance.evaluate(el=>el.open))await appearance.locator('summary').click();
