@@ -1,8 +1,10 @@
+import {manifoldJointEnvelope} from './manifold-envelope';
+
 // Educational outer envelope reconstructed from registered bone and muscle meshes.
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number]){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
@@ -39,7 +41,9 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
  while(head<tail){const i=queue[head++],x=i%nx,y=Math.floor(i/nx)%ny,z=Math.floor(i/plane);
   for(const [delta,ok] of [[-1,x>0],[1,x<nx-1],[-nx,y>0],[nx,y<ny-1],[-plane,z>0],[plane,z<nz-1]] as const){const j=i+delta;if(ok&&!mask[j]&&!outside[j]){outside[j]=1;queue[tail++]=j;}}
  }
- const solid=Uint8Array.from(outside,v=>1-v),corners:number[]=[];
+ const solid=Uint8Array.from(outside,v=>1-v);
+ if(joint)return manifoldJointEnvelope(solid,[nx,ny,nz],origin,step,joint);
+ const corners:number[]=[];
  // Record the actual surface edges. Smoothing a shared corner once (rather
  // than rounding each face separately) preserves the closed acquisition mesh.
  const edges=new Uint8Array(solid.length),delta=[-1,1,-nx,nx,-plane,plane];

@@ -95,7 +95,7 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
 
 export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const reg=mesh.registration;if(!reg||reg.materials?.includes('envelope'))return mesh;
- const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6);
+ const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,reg.region==='Ankle'?reg.hinge?.pivot:undefined);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
  const layers=new Uint16Array(mesh.layers.length+skin.length/9);layers.set(mesh.layers);layers.fill(mesh.structures,mesh.layers.length);
  return {...mesh,positions,layers,structures:mesh.structures+1,registration:{...reg,muscles:[...reg.muscles,'synthetic_soft_tissue_envelope'],materials:[...Array.from({length:mesh.structures},(_,i)=>i<mesh.boneCount?'bone' as const:'soft' as const),'envelope']}};
