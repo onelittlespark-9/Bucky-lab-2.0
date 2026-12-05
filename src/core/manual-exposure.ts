@@ -1,5 +1,6 @@
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import type {RadiographicPosition} from './radiographic-positions';
+import {receptorPoint} from './room-surface-projection';
 import {exposureReference} from './exposure-reference-library';
 export type Field={x:number;y:number;width:number;height:number};
 export type ExposureMode='preset'|'manual';
@@ -14,10 +15,41 @@ export function changeField(f:Field,w:number,h:number,key:'cx'|'cy'|'width'|'hei
 }
 export function manualStart(w:number,h:number){return {kVp:70,mAs:5,sidCm:110,grid:false,field:closedField(w,h)}}
 export function intersection(a:Field,b:Field){return Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y))}
+// The forearm range is based on both shafts, the proximal carpal row
+// and the actual distal humerus, not a rectangle floating over the limb.
+export function forearmTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):Field|null {
+ const names=pose.forearmBoneNames;
+ if(!names)return null;
+ const layers=['ta2-1210.l','ta2-1230.l','ta2-1250.l','ta2-1252.l','ta2-1254.l','ta2-1255.l'].map(n=>names.indexOf(n));
+ const humerus=names.indexOf('ta2-1180.l'),include=new Set(layers);
+ if(humerus<0||layers.some(l=>l<0))return null;
+ const p=pose.positions;
+ let distalHumerus=Infinity;
+ for(let i=0;i<pose.layers.length;i++)if(pose.layers[i]===humerus)
+  for(let j=i*9+1;j<i*9+9;j+=3)distalHumerus=Math.min(distalHumerus,p[j]);
+ if(!Number.isFinite(distalHumerus))return null;
+ const sid=(s.sidCm??position.exposure.sidCm)*10;
+ const g={sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:s.tubeAngleDeg??position.tubeAngleDeg,
+  detectorWidthMm:w,detectorHeightMm:h,beam:position.beam,field:s.field};
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(let i=0;i<pose.layers.length;i++){
+  const l=pose.layers[i];
+  if(!include.has(l)&&l!==humerus)continue;
+  for(let j=i*9;j<i*9+9;j+=3){
+   if(l===humerus&&p[j+1]>distalHumerus+32)continue;
+   const [rx,ry]=receptorPoint([p[j],p[j+1],p[j+2]],g),x=w/2+rx,y=h/2-ry;
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+  }
+ }
+ return x1>x0&&y1>y0?{x:x0-8,y:y0-8,width:x1-x0+16,height:y1-y0+16}:null;
+}
 export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):{field:Field;basis:string}{
- // Chest lung surfaces are selected from the actual posed geometry. Other
- // regions lack validated anatomical landmark masks; use a nominal receptor
- // window registered to patient translation, not a claimed segmented AOI.
+ if(position.region==='Forearm'){
+  const field=forearmTarget(position,pose,w,h,s);
+  if(field)return {field,basis:'Projected radius, ulna, proximal carpals and distal humerus plus an 8 mm teaching margin. This measures coverage, not elbow flexion or joint alignment.'};
+ }
+ // Use registered lung surfaces when available; otherwise use a nominal
+ // receptor window rather than claiming segmented anatomy.
  if(position.region==='Chest'&&pose.chestLayerNames){
   const ids=new Set(pose.chestLayerNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]));
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;

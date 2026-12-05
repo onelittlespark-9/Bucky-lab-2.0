@@ -37,6 +37,16 @@ try{
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
    const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
    await expectClosedCollimation(page);
+   if(p.region==='Forearm'){
+    assert.equal(await page.getByLabel('Collimation width (mm)',{exact:true}).getAttribute('max'),'300');
+    assert.equal(await page.getByLabel('Collimation height (mm)',{exact:true}).getAttribute('max'),'400');
+    await page.getByRole('switch',{name:'Show recommended area of interest'}).check();
+    const guide=page.getByTestId('recommended-aoi');
+    assert.match(await guide.getAttribute('title'),/radius, ulna, proximal carpals and distal humerus/);
+    const bounds=await guide.boundingBox(),aperture=await page.getByTestId('collimation-overlay').boundingBox();
+    assert.ok(bounds.y>=aperture.y&&bounds.y+bounds.height<=aperture.y+aperture.height,'The guide must fit inside the visible physical aperture');
+    await page.getByRole('switch',{name:'Show recommended area of interest'}).uncheck();
+   }
    assert.equal(await page.getByTestId('collimation-overlay').getByRole('button').count(),4);
    await openCollimation(page);
    await page.getByTestId('sim-expose').click();
