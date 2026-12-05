@@ -35,8 +35,8 @@ tracks. No clinical-use or dosimetry claim is implied.
 | R2 | Abdomen, pelvis and spine. Registered region sources are a baseline; odontoid is positioning-only. | Appropriate abdominal soft-tissue/gas and psoas visibility, pelvis symmetry, sacral and hip joint visibility, spine coverage and projection-specific bony landmarks. An open-mouth view requires jaw alignment and an unobscured odontoid rather than a generic neck image. |
 | R3 | Upper limb, lower limb and facial bones. Existing views render; individual clinical-style fidelity remains open. | Per view verify joint profile, overlap, cortical/trabecular detail, soft-tissue outline, positioning, rotation response, centring, markers and plausible collimation. Include hand/wrist, forearm/elbow, shoulder/humerus, hip/femur, knee/tibia-fibula, ankle/foot and facial views. Check only clinically meaningful visible landmarks for each projection. |
 | R4 | Room/physics/technique. Closed defaults are live; drag + brighter lamp is separate draft PR #35. Hidden preset mA and remaining physics/usability work are open. | Runtime controls move the actual ray/detector, light and acquisition together; lamp is visual only. Both jaws close at new exam. kVp and mAs are visible and editable, altering exposure in the expected directions; preset mA only appears under Advanced. Verify mAs/quantum noise, kVp/contrast, SID, grid and DAP units and plausible educational ranges. Check keyboard, touch, responsiveness, memory/performance, recovery and safe exposure gating. |
-| T1 | Adapted hip: first adapted-view batch, not yet implemented. | Supine patient on a movable and angle-adjustable trolley; horizontal-beam lateral hip with separate receptor placement/orientation. Table and patient moves update the same pose and registration used in the resulting exposure. Confirm adapted positioning and limitations against permitted guidance and validate appropriate lateral hip landmarks/contact. |
-| T2 | Upright Bucky shoulder axial, then backless-chair seated adaptation: not yet implemented. | Keep the requested true axial shoulder distinct from apical oblique Garth. The 45° caudal vertical-Bucky adaptation is a seated or standing Garth setup, subject to the geometry and image checks below; a tabletop Wallace setup is separate. Further adapted views enter the ledger only once defined. |
+| T1 | Adapted hip: trolley geometry tested in draft #38; no adapted exposure. | Supine patient on a movable and angle-adjustable trolley; horizontal-beam lateral hip with separate receptor placement/orientation. Table and patient moves update the same pose and registration used in the resulting exposure. Confirm adapted positioning and limitations against permitted guidance and validate appropriate lateral hip landmarks/contact. |
+| T2 | Standing and seated upright-Bucky Garth geometry tested in draft #38; a true axial remains separate and open. | Keep the requested true axial shoulder distinct from apical oblique Garth. The 45° caudal vertical-Bucky adaptation is a seated or standing Garth setup, subject to the geometry and image checks below; a tabletop Wallace setup is separate. Further adapted views enter the ledger only once defined. |
 | L1 | Learner workflow and exam links. Current cases are a baseline rather than finished coverage. | Separate Anatomy, Pathology, Positioning, Exposure/Physics and Room Setup. For each worked item provide teaching explanation, projection-specific examples, and an independent test with feedback; avoid curriculum-facing copy. For PLATECAANN require a judgement before reveal; rotate scenarios, show evidence/corrections and compare to a worked answer. |
 | L2 | Detailed practice imagery and reviews. | Original/licensed positioning and collimation examples, simulated and acquired images clearly labelled, normal-versus-pathology comparisons (including bullous change), a visual MSP example and why it matters. Overlays only after acquisition/review and registered to the actual image, not general anatomy stickers. Layer physics from fundamentals through modality introductions without joining CT to X-ray acquisition. |
 | S1 | Provenance, safety and release readiness. | Review attribution for all newly shipped assets, no protected data in public static paths, validate access boundary and privacy/security claims, pass required hosted workflows, then verify live revision and representative mobile exposures after approved release. Keep the separate Cloudflare automatic check distinguishable from the authoritative production deploy. |
@@ -63,7 +63,10 @@ leg an acceptance condition for the trauma scenario.
 Test both sides, correct and intentionally misaligned equipment, and touch
 controls. In the aligned result check the acetabulum, femoral head and neck
 with appropriate separation; the unaligned result should show the expected
-coverage or overlap change. This is not yet a released case.
+coverage or overlap change. The held exercise has independent equipment
+and a registered optical preview. Its native lower-leg review rejects a
+fixed knee hinge because of bone overlap, so exposure and assessment
+remain disabled. See [implementation notes](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/952bf7d149dbe53c410aadab783590bbc3412969/docs/adapted-horizontal-beam-hip.md).
 [University of Missouri clinical preceptor guide](https://umsystem.pressbooks.pub/proceduresrev/chapter/hip/).
 
 ### T2: true axial, upright Garth and seated options
@@ -83,7 +86,14 @@ projection. A flat detector alone does not identify Wallace: Clark’s also
 mentions a tabletop Garth variant. Keep the selected protocol, posture,
 detector plane and ray orientation explicit. Verify both sides, glenohumeral
 coverage and relative overlap; require the visible positioning and actual
-acquisition geometry to agree. No adapted shoulder view is live yet.
+acquisition geometry to agree. Draft #38 now provides the standing and
+backless-chair Garth exercise with independent patient, tube and receptor
+controls and measured beam intersection. It is a positioning schematic,
+not a qualified anatomical exposure. See [implementation notes](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/952bf7d149dbe53c410aadab783590bbc3412969/docs/adapted-garth-shoulder.md).
+The local [NNUH seated modified axial](https://www.nnuh.nhs.uk/publication/download/justification-criteria-technique-guide-for-plain-radiological-examinations-version-8/#page=53)
+uses a separate elbow-contact cassette and compound tube angle; do not
+blend it with seated upright-Bucky Garth. Neither a true axial nor an
+adapted shoulder exposure has been released.
 [Clark’s chapter text](https://studylib.net/doc/27805795/clarks-positioning-in-radiography-13e).
 
 ### A2 / R1: independent shoulder-motion cross-check
