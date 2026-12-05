@@ -57,6 +57,18 @@ try{
    assert.ok(range>10,'Radiograph lacks visible grayscale variation');
    if(p.id==='chest-lateral-erect'||p.id==='cspine-odontoid'){
     assert.match(await page.getByTestId('anatomy-limit').innerText(),/Positioning practice only/);
+    const dock=page.getByTestId('exposure-dock');
+    assert.match(await dock.getByRole('status').innerText(),/Positioning preview/);
+    assert.equal(await dock.getByRole('button',{name:'Accept image'}).count(),0);
+    await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+    await expectClosedCollimation(page);
+    await openCollimation(page);
+    await page.getByTestId('sim-expose').click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+    assert.equal(await page.getByText('CRITICAL IMAGE ANALYSIS',{exact:true}).count(),0);
+    assert.equal(await dock.getByRole('button',{name:'Accept image'}).count(),0);
+   }else{
+    assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),1);
    }
    if(p.id==='facial-om'){
     const first=await canvas.evaluate(c=>c.toDataURL());
