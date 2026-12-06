@@ -21,6 +21,12 @@ try{
   await exams.locator('.area-card').filter({has:page.getByText(p.projection,{exact:true})}).click();
   const room=page.getByTestId('room-3d-canvas');
   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
+  const sampling=await room.evaluate(c=>({
+   width:c.width,height:c.height,layoutWidth:Math.min(720,c.parentElement.clientWidth),
+   layoutHeight:Math.round(Math.max(280,Math.min(420,Math.min(720,c.parentElement.clientWidth)*.79)))
+  }));
+  assert.equal(sampling.width,2*sampling.layoutWidth,p.id+' should draw two depth samples per horizontal pixel');
+  assert.equal(sampling.height,2*sampling.layoutHeight,p.id+' should draw two depth samples per vertical pixel');
   const density=registeredDensityRegion(p.region,p.projection);
   await room.screenshot({path:path+'/'+p.id+'-room.png'});
   const surface=await room.evaluate(el=>el.toDataURL());
@@ -31,7 +37,12 @@ try{
    if(p.id==='abdomen-ap-supine'){
     const bounds=await room.boundingBox();
     const x=bounds.x+bounds.width*.52,y=bounds.y+bounds.height*.52;
-    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-70,y+30,{steps:4});await page.mouse.up();
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.waitForFunction(width=>document.querySelector('[data-testid="room-3d-canvas"]').width===width,sampling.layoutWidth);
+    await page.mouse.move(x-70,y+30,{steps:4});
+    await page.mouse.up();
+    await page.waitForFunction(width=>document.querySelector('[data-testid="room-3d-canvas"]').width===width,sampling.width);
     await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==old,surface);
     await room.screenshot({path:path+'/'+p.id+'-orbit.png'});
     await page.getByRole('button',{name:'Focus anatomy',exact:true}).click();

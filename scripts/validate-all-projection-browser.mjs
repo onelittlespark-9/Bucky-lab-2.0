@@ -21,6 +21,8 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(p.region,{exact:true})}).click();
    await exams.locator('.area-card').filter({has:page.getByText(p.projection,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
+   const room=page.getByTestId('room-3d-canvas');
+   assert.equal(await room.evaluate(c=>c.width),await room.evaluate(c=>2*Math.min(720,c.parentElement.clientWidth)),'3D room must sample edges above display resolution');
    if(registeredDensityRegion(p.region,p.projection)){
     assert.equal(await page.getByTestId('regional-workspace').getAttribute('data-room-context'),'same-source-exterior');
     assert.ok(Number(await page.getByTestId('room-3d-canvas').getAttribute('data-fitted-frame-padding-px'))>0);
@@ -55,7 +57,7 @@ try{
    assert.ok(attenuating>0,'No attenuating anatomy in preset field');
    const range=await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<d.length;i+=4){min=Math.min(min,d[i]);max=Math.max(max,d[i])}return max-min});
    assert.ok(range>10,'Radiograph lacks visible grayscale variation');
-   if(p.id==='chest-lateral-erect'||p.id==='cspine-odontoid'){
+   if(p.id==='chest-lateral-erect'||p.id==='cspine-odontoid'||p.id==='pelvis-ap'){
     assert.match(await page.getByTestId('anatomy-limit').innerText(),/Positioning practice only/);
     const dock=page.getByTestId('exposure-dock');
     assert.match(await dock.getByRole('status').innerText(),/Positioning preview/);
