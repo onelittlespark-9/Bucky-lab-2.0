@@ -173,13 +173,13 @@
       "id": "knee-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check tibiofemoral joint, rotation markers and cortical/trabecular contrast."
+      "nextGate": "Draft shared skin reduces grid artefacts. Verify source joint alignment, tibiofemoral spacing and cortical/trabecular contrast against the AP reference."
     },
     {
       "id": "knee-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify flexion from the shared model, condylar overlap and patellofemoral profile."
+      "nextGate": "Draft shared skin keeps the posterior indentation at 25 degrees. Verify coupled flexion clearance, condylar overlap and patellofemoral profile against the lateral reference."
     },
     {
       "id": "tibfib-ap",

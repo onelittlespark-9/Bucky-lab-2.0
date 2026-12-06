@@ -59,6 +59,8 @@ from this reconstruction. In held commit [900f6f8](https://github.com/onelittles
 
 [Local AP pelvis comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/205411001f1e9eb7070cd4729f57d50f2df5a761/docs/pelvis-shared-preview.md) now traces a smoother, closed envelope from the native body surface and tests a transmitted scatter estimate against the baseline. In matched mobile exposures the sacral openings, obturator foramina and femoral outlines are clearer without changing primary attenuation or pose. The pubic joint and fine cortical-to-medullary structure still differ from the acquired comparison. This is local review evidence only: do not enable the candidate in the catalogue or alter its positioning-only classification.
 
+[AP and lateral knee surface evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/81f7af8fd1c6d2a68447d6b9a6b59ba5be7f2353/docs/knee-shared-surface-review.md): the draft replaces visible grid steps in the shared patient surface, not its colour alone. The same envelope changes attenuation in the actual X-ray. Neutral AP and 0°/25° lateral browser views were compared; ankle and tibia/fibula controls stayed unchanged. The synthetic skin, extreme-angle fit, kinematics, contact and clinical-style cortical/trabecular review remain open. The knee entries are still functional baselines only.
+
 ## Source-checked implementation notes
 
 ### T1: cross-table lateral hip
