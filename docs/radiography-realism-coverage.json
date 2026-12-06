@@ -119,37 +119,73 @@
       "id": "forearm-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check radius and ulna separation and wrist/elbow inclusion."
+      "nextGate": "Check radius and ulna separation and wrist/elbow inclusion.",
+      "evidence": {
+        "revision": "611c3d83b8a22949a2b688a42c8bbfa761fd5d8e",
+        "pose": "Neutral and ±15° rotation",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md",
+        "checks": "Smooth shared skin, both joints retained on 30 × 40 cm, matched browser exposures. Comparative qualification remains open."
+      }
     },
     {
       "id": "forearm-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify projected overlap and both joint ends follow the shared limb pose."
+      "nextGate": "Verify projected overlap and both joint ends follow the shared limb pose.",
+      "evidence": {
+        "revision": "611c3d83b8a22949a2b688a42c8bbfa761fd5d8e",
+        "pose": "Neutral and ±15° rotation",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md",
+        "checks": "Smooth shared skin, both joints retained on 30 × 40 cm, matched browser exposures. Comparative qualification remains open."
+      }
     },
     {
       "id": "wrist-pa",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify carpal and distal forearm detail, and rotation-dependent joint relationships."
+      "nextGate": "Verify carpal and distal forearm detail, and rotation-dependent joint relationships.",
+      "evidence": {
+        "revision": "e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2",
+        "pose": "Neutral and ±20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md",
+        "checks": "Shared closed skin, full wrist target and detector clearance; paired mobile/desktop exposures. Comparative qualification remains open."
+      }
     },
     {
       "id": "wrist-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check distal radius/ulna and carpal alignment in lateral profile."
+      "nextGate": "Check distal radius/ulna and carpal alignment in lateral profile.",
+      "evidence": {
+        "revision": "e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2",
+        "pose": "Neutral and ±20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md",
+        "checks": "Shared closed skin, full wrist target and detector clearance; paired mobile/desktop exposures. Comparative qualification remains open."
+      }
     },
     {
       "id": "hand-pa",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify all digits, visible phalangeal joint spaces and plausible soft tissue."
+      "nextGate": "Verify all digits, visible phalangeal joint spaces and plausible soft tissue.",
+      "evidence": {
+        "revision": "f3bc304a7403f8c6bc18995193b1dc9dabe95d61",
+        "pose": "Neutral and 20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md",
+        "checks": "Shared closed skin; digit-pair air paths and paired mobile/desktop exposures. Comparative qualification remains open."
+      }
     },
     {
       "id": "hand-oblique",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Compare joint and metacarpal overlap with PA and verify a genuinely distinct oblique pose."
+      "nextGate": "Compare joint and metacarpal overlap with PA and verify a genuinely distinct oblique pose.",
+      "evidence": {
+        "revision": "f3bc304a7403f8c6bc18995193b1dc9dabe95d61",
+        "pose": "Neutral and 20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md",
+        "checks": "Shared closed skin; digit-pair air paths and paired mobile/desktop exposures. Comparative qualification remains open."
+      }
     },
     {
       "id": "hip-ap",

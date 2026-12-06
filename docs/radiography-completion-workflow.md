@@ -65,6 +65,8 @@ from this reconstruction. In held commit [900f6f8](https://github.com/onelittles
 
 [Foot DP, oblique and lateral surface evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/94c0266cb9dde4e296378cf41fb7bcbf4d3a4d73/docs/foot-shared-surface-review.md): the draft replaces the visibly stepped foot outline with an interpolated shared skin. Its calf support is limited to the source's superior axis, away from the heel and digits. Tested bone coverage and open sampled toe gaps are retained; the larger proximal source fork, visual texture, clinical positioning and fine bone detail remain unresolved. No change in qualification.
 
+Draft surface comparisons now cover [Hand PA and oblique](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md), [Wrist PA and lateral](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md), and [Forearm AP and lateral](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md). These advances retain the same anatomy in positioning and exposure. They do not qualify full-body proportions, joint kinematics, or comparative radiograph realism. Treat the RadRegistry [positioning simulator](https://www.radregistryprep.com/simulator) as a visual benchmark for the entire patient. Review the shared room and tube's-eye renderer across torso, limbs and head; do not confuse better lighting with fixing source silhouettes or use a preview-only substitute model.
+
 ## Source-checked implementation notes
 
 ### T1: cross-table lateral hip
