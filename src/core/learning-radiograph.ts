@@ -1,24 +1,27 @@
+import {ABDOMEN_LATERAL_EDGE_FRACTION} from './learning-evidence';
 import {regionalDetectorCm} from './detector-workspace';
 import {ELBOW_PIXELS, loadElbowMesh, poseElbowWithEnvelope, projectElbow, type ElbowModel, type ElbowSettings} from './mesh-elbow';
 import {regionalPresetField} from './projection-material-path';
 import {RADIOGRAPHIC_POSITIONS} from './radiographic-positions';
 import {chestDisplayOrientation, orientRadiograph} from './radiograph-orientation';
-import {loadChestSource, poseRegionalMesh} from './regional-mesh';
+import {loadChestSource, loadRegionalMesh, poseRegionalMesh} from './regional-mesh';
 
-export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-slight-rotation';
+export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-slight-rotation' | 'abdomen-lateral-cutoff' | 'abdomen-wide-field';
 let elbow: ReturnType<typeof loadElbowMesh> | undefined;
+let abdomen: ReturnType<typeof loadRegionalMesh> | undefined;
 let chest: ReturnType<typeof loadChestSource> | undefined;
 const reusable = <T>(load: () => Promise<T>, reset: () => void) => load().catch(error => { reset(); throw error; });
 const emptyMesh: ElbowModel = {triangles:[], medial:[0,0,0], lateral:[1,0,0]};
 
 async function projectReviewImage(id: ReviewImage) {
   const isChest = id.startsWith('chest-'), lateral = id==='elbow-lateral'||id==='elbow-clipped';
-  const projection = RADIOGRAPHIC_POSITIONS.find(p=>p.id===(isChest?'chest-pa-erect':lateral?'elbow-lateral':'elbow-ap'));
+  const isAbdomen=id.startsWith('abdomen-');
+  const projection = RADIOGRAPHIC_POSITIONS.find(p=>p.id===(isAbdomen?'abdomen-ap-supine':isChest?'chest-pa-erect':lateral?'elbow-lateral':'elbow-ap'));
   if(!projection) throw new Error('Missing teaching projection');
-  const [w,h] = isChest?regionalDetectorCm(projection).map(cm=>cm*10):[ELBOW_PIXELS.width,ELBOW_PIXELS.height];
+  const [w,h] = isChest||isAbdomen?regionalDetectorCm(projection).map(cm=>cm*10):[ELBOW_PIXELS.width,ELBOW_PIXELS.height];
   const {kVp,mAs,sidCm,grid}=projection.exposure;
-  const f=regionalPresetField('Chest');
-  const field=isChest
+  const f=regionalPresetField(projection.region);
+  const field=id==='abdomen-lateral-cutoff'?{x:w*ABDOMEN_LATERAL_EDGE_FRACTION,y:0,width:w*(1-ABDOMEN_LATERAL_EDGE_FRACTION),height:h}:isChest||isAbdomen
     ? {x:f.x*w/100,y:f.y*h/100,width:f.width*w/100,height:(id==='chest-clipped'?63:f.height)*h/100}
     : id==='elbow-clipped'?{x:20,y:20,width:158,height:200}:{x:20,y:20,width:260,height:200};
   const rotation=id==='chest-slight-rotation'?4:0;
@@ -28,6 +31,14 @@ async function projectReviewImage(id: ReviewImage) {
     const posed=poseRegionalMesh(model,'Chest','PA erect',rotation,0,0);
     const result=projectElbow(emptyMesh,settings,posed,{width:w,height:h});
     return {width:w,height:h,pixels:orientRadiograph(result.radiograph,w,h,!!chestDisplayOrientation(posed,'PA erect')?.flip)};
+  }
+  if(isAbdomen){
+    // Match the actual AP abdomen workspace: same registered density,
+    // pose transform, receptor and technique. Change one collimator edge, not image pixels.
+    const model=await (abdomen??=reusable(()=>loadRegionalMesh('Abdomen',projection.projection),()=>{abdomen=undefined;}));
+    const posed=poseRegionalMesh(model,'Abdomen',projection.projection,rotation,0,0);
+    const result=projectElbow(emptyMesh,settings,posed,{width:w,height:h});
+    return {width:w,height:h,pixels:result.radiograph};
   }
   const model=await (elbow??=reusable(loadElbowMesh,()=>{elbow=undefined;}));
   const result=projectElbow(model,settings,poseElbowWithEnvelope(model,settings),{width:w,height:h});

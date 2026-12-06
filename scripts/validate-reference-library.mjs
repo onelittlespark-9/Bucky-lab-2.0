@@ -93,6 +93,53 @@ try{
     await third.getByRole('button',{name:'Read image description'}).click();
     assert.match(await third.innerText(),/Both lung apices/);
     assert.ok(await third.evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth),'Review must fit on mobile without horizontal scrolling');
+    await third.getByRole('button',{name:'Skip to next image case'}).click();
+    const abdomen=hub.locator('[data-review-case="abdomen-field"]');
+    const actual=abdomen.locator('[data-review-primary] [data-recon="abdomen-lateral-cutoff"][data-state="ready"] canvas');
+    await actual.waitFor();
+    assert.match(await abdomen.innerText(),/Case 4 of 4/);
+    assert.equal(await abdomen.locator('[data-review-feedback], [data-evidence], [data-comparison-cue]').count(),0);
+    assert.equal(await abdomen.getByRole('button',{name:'Show simulator comparison'}).count(),0);
+    assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
+    await abdomen.getByRole('radio').nth(1).check();
+    assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
+    await abdomen.getByRole('radio').nth(4).check();
+    await abdomen.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await abdomen.innerText(),/Session score 3\/4/);
+    assert.match(await abdomen.locator('[data-review-feedback]').innerText(),/Not quite/);
+    assert.match(await abdomen.getByRole('link',{name:/Royal College of Radiologists/}).getAttribute('href'),/rcr\.ac\.uk/);
+    await abdomen.getByRole('button',{name:'Show simulator comparison'}).click();
+    const restored=abdomen.locator('[data-recon="abdomen-wide-field"][data-state="ready"] canvas');
+    await restored.waitFor();
+    assert.match(await abdomen.locator('[data-comparison-cue]').innerText(),/only one beam edge opens/);
+    assert.equal(await abdomen.locator('[data-evidence]').count(),2);
+    assert.equal(await abdomen.locator('[data-review-primary] [data-evidence]').count(),0);
+    assert.equal(await abdomen.locator('[data-evidence="edge"] line').getAttribute('x1'),'25');
+    for(const [image,open] of [[actual,false],[restored,true]]){
+     const p=await image.evaluate(c=>{
+      const {width,height}=c,px=c.getContext('2d').getImageData(0,0,width,height).data;
+      let left=0,central=0;
+      for(let y=100;y<340;y++)for(let x=0;x<width;x++){
+       if(x>=8&&x<77&&px[(y*width+x)*4]>60)left++;
+       if(x>=120&&x<300&&px[(y*width+x)*4]>60)central++;
+      }
+      return {width,height,left,central};
+     });
+     assert.deepEqual([p.width,p.height],[350,430]);
+     assert.ok(p.central>11000,'Both images retain central anatomy');
+     assert.ok(open?p.left>12000:p.left===0,'Lateral jaw must restore actual detector anatomy, not an overlay');
+    }
+    if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
+    await abdomen.getByRole('button',{name:'Next image case'}).click();
+    await first.getByRole('button',{name:'Skip to next image case'}).click();
+    await second.getByRole('button',{name:'Skip to next image case'}).click();
+    await third.getByRole('button',{name:'Skip to next image case'}).click();
+    await actual.waitFor();
+    await abdomen.getByRole('radio').nth(0).check();
+    await abdomen.getByRole('radio').nth(4).check();
+    await abdomen.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await abdomen.innerText(),/Session score 3\/4/,'Revisiting a case must not overwrite its first-attempt score');
+
    }
    if(title==='Exposure factors'){
     const areaSelect=hub.getByLabel('Exposure anatomical area');

@@ -70,3 +70,7 @@
 @media(max-width:720px){.recon-layout{grid-template-columns:1fr;gap:.65rem}}
 
 .recon-pair{flex:1 1 100%;width:100%}.recon-pair .recon-figure{max-width:none}
+
+.recon-detector-frame{position:relative;max-width:430px;margin:.5rem auto 0}
+.recon-detector-frame canvas:not([hidden]){margin:0}
+.recon-detector-frame svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
