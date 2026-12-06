@@ -131,3 +131,5 @@ comparison. Use measured humeral elevation and the same 45° baseline where
 bracketed. Retain bone clearance, skin containment, detector contact and
 matched lateral-image gates. Do not copy the separately licensed toolbox,
 republish source data, or replace the X-ray patient with a reference volume.
+
+[Whole-body source audit](whole-body-source-review.md): the original atlas skin has recoverable continuity but fails a direct registration and attenuation check. Keep original skin and internal anatomy together in a local candidate before any routing.
