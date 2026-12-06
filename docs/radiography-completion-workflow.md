@@ -63,6 +63,8 @@ from this reconstruction. In held commit [900f6f8](https://github.com/onelittles
 
 [AP and lateral tibia/fibula evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/265cacc7296d1080c9402c98f05fd4094a2a468a/docs/lower-leg-shared-surface-review.md): the same synthetic shared skin now produces smoother contours before and after exposure. The long lower leg remains in front of the receptor in all four checked poses, with both tibial/fibular ends on the unchanged detector. Neighbouring knee and ankle views are unchanged in the comparison. Do not confuse source landmark coverage with clinical comparative realism or integrated knee/ankle articulation.
 
+[Foot DP, oblique and lateral surface evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/94c0266cb9dde4e296378cf41fb7bcbf4d3a4d73/docs/foot-shared-surface-review.md): the draft replaces the visibly stepped foot outline with an interpolated shared skin. Its calf support is limited to the source's superior axis, away from the heel and digits. Tested bone coverage and open sampled toe gaps are retained; the larger proximal source fork, visual texture, clinical positioning and fine bone detail remain unresolved. No change in qualification.
+
 ## Source-checked implementation notes
 
 ### T1: cross-table lateral hip
