@@ -4,11 +4,11 @@ import {manifoldRegionalEnvelope,manifoldJointEnvelope} from './manifold-envelop
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;kneeBoneLayers?:number}){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
- const hip=options?.hipMidlineX,boneLayers=options?.upperArmBoneLayers??options?.kneeBoneLayers;
+ const hip=options?.hipMidlineX,boneLayers=options?.upperArmBoneLayers??options?.interpolatedLimbBoneLayers;
  const step=Math.max(3,Math.max(...max.map((v,i)=>v-min[i]))/(hip!==undefined?144:options?.upperArmBoneLayers?128:112)),margin=Math.max(1,Math.min(3,Math.round(paddingMm/step)));
  const origin=min.map(v=>v-(margin+3)*step),dims=max.map((v,i)=>Math.ceil((v-origin[i])/step)+margin+4);
  const [nx,ny,nz]=dims,plane=nx*ny,at=(x:number,y:number,z:number)=>(z*ny+y)*nx+x;

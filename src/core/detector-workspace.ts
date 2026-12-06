@@ -26,6 +26,13 @@ export function regionalDetectorCm(position:RadiographicPosition):readonly[numbe
  const [short,long]=small[position.region]??[35,43];return position.detector==='landscape'?[long,short]:[short,long];
 }
 
+/** Default superior offset of this atlas's long lower leg to balance
+ * magnified distal joint coverage on the 43 cm receptor. The learner can
+ * still move the patient independently of the field and detector. */
+export function regionalStartingPatientY(region:string){
+ return region==='Tibia/fibula'?6:0;
+}
+
 export function workspaceProjection(input:AcquisitionInput&{regionalGeometry:RegionalGeometry}):ProjectionOptions {
  const state=createAcquisitionState(input),b=input.regionalGeometry.sourceBounds;
  const [detectorWidthCm,detectorHeightCm]=regionalDetectorCm(input.position);

@@ -5,8 +5,12 @@ import {chromium,webkit} from 'playwright';
 import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
-const output=process.env.KNEE_EVIDENCE_DIR??'/tmp/knee-browser';
-const baseline=process.env.KNEE_BASELINE_DIR;
+const lowerLeg=process.argv.includes('--lower-leg');
+const changed=lowerLeg?'tibia-fibula':'knee';
+const output=process.env.SURFACE_EVIDENCE_DIR??process.env.KNEE_EVIDENCE_DIR??'/tmp/'+changed+'-browser';
+const baseline=process.env.SURFACE_BASELINE_DIR??process.env.KNEE_BASELINE_DIR;
+const cases=lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
+ [['Knee','AP',[0]],['Knee','Lateral',[25,0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]];
 const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
 await mkdir(output,{recursive:true});
 const captures={};
@@ -19,7 +23,7 @@ try{
    await writeFile(output+'/'+id+'.png',png);
    captures[id]=createHash('sha256').update(png).digest('hex');
   }
-  for(const [region,projection,angles] of [['Knee','AP',[0]],['Knee','Lateral',[25,0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]){
+  for(const [region,projection,angles] of cases){
    await page.goto(url);
    await page.getByRole('button',{name:'Radiography',exact:true}).click();
    const exams=page.locator('.exam-selection');
@@ -63,10 +67,10 @@ try{
   const control=JSON.parse(await readFile(baseline+'/manifest.json','utf8'));
   assert.deepEqual(Object.keys(captures),Object.keys(control));
   for(const [id,hash] of Object.entries(captures)){
-   if(id.includes('-knee-'))assert.notEqual(hash,control[id],id+' must reflect the actual changed knee mesh');
+   if(id.includes('-'+changed+'-'))assert.notEqual(hash,control[id],id+' must reflect the actual changed patient mesh');
    else assert.equal(hash,control[id],id+' must remain byte-exact');
   }
  }
  await writeFile(output+'/manifest.json',JSON.stringify(captures,null,2)+'\n');
- console.log('Knee AP and 0°/25° lateral views, with ankle and tibia/fibula lateral controls, checked at 390 and 1280 px.');
+ console.log(changed+' AP and lateral, with neighbouring controls, checked at 390 and 1280 px.');
 }finally{await browser.close();}

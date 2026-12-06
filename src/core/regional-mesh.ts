@@ -35,7 +35,10 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // Position the selected rigid regional anatomy above the receptor without changing shape.
  // For lateral chest, support must be measured in the detector plane, not
  // along the neutral model's left/right axis, which excluded both flanks.
- const depthOffset=8-(Number.isFinite(contactZ)?contactZ:minZ);
+ const localSupport=8-(Number.isFinite(contactZ)?contactZ:minZ);
+ // The long lower leg includes an ankle/foot outside the central contact
+ // band. Keep the whole shared limb in front of the detector, even lateral.
+ const depthOffset=region==='Tibia/fibula'?Math.max(localSupport,.25-minZ):localSupport;
  for(let i=2;i<positions.length;i+=3)positions[i]+=depthOffset;
  // This display shell is in the original source frame; apply the same rigid
  // transform including contact derived from the unmodified footprint above.
@@ -105,9 +108,9 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered upper-arm connective geometry');
  const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
- // The AP and lateral knee share an interpolated skin envelope seeded
- // from the existing registered anatomy, not a display-only skin.
- const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'?{kneeBoneLayers:mesh.boneCount}:undefined;
+ // Knee and long lower-leg views use interpolated skin seeded from
+ // their own registered geometry. The skin also contributes to attenuation.
+ const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'?{interpolatedLimbBoneLayers:mesh.boneCount}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);

@@ -19,7 +19,7 @@ const skin=candidate.positions.subarray(mesh.positions.length);
 if(!baselineOnly){
  const box=new BoxGeometry(12,18,15).toNonIndexed().getAttribute('position').array;
  const separated=Float32Array.from([...box,...Array.from(box,(v,i)=>i%3===0?v+50:v)]);
- const shell=buildSoftTissueEnvelope(separated,Uint16Array.from({length:separated.length/9},(_,i)=>i<box.length/9?0:1),6,undefined,{kneeBoneLayers:2});
+ const shell=buildSoftTissueEnvelope(separated,Uint16Array.from({length:separated.length/9},(_,i)=>i<box.length/9?0:1),6,undefined,{interpolatedLimbBoneLayers:2});
  assert.equal(surfaceTopology(shell).components,2,'Do not fuse separated source components');
  for(let i=0;i<shell.length;i+=3)assert.ok(shell[i]<18||shell[i]>32,'Keep separated air outside the envelope');
  const topology=surfaceTopology(skin);
@@ -118,10 +118,10 @@ for(const view of ['AP','Lateral'])for(const angle of (view==='AP'?[0]:[0,15,25,
   if(view==='Lateral'&&angle===25)assert.notEqual(checksum(now.radiograph),neutralLateral,'Actual exposure follows flexion');
  }
 }
-for(const [region,slug] of [['Ankle','ankle'],['Tibia/fibula','tibia-fibula']] as const){
+for(const [region,slug] of [['Ankle','ankle']] as const){
  const data=await readFile('public/anatomy/regional/'+slug+'.bin'),reg=JSON.parse(await readFile('public/anatomy/regional/'+slug+'.json','utf8')) as RegionalRegistration,m=withRegionalEnvelope({...decodeRegionalMesh(Uint8Array.from(data).buffer),registration:reg}),h=reg.hinge;
  const hash=checksum(projected(poseRegionalMesh(m,region,'Lateral',0,0,0,0,h?.distalLayers,h?.pivot,h?.axis,h?.distalDirection)).radiograph);
- const previous=slug==='ankle'?'3559457e5576e87d6b4d6dcab18f9c322a7d352302f1556d0d95df6cb15f73df':'46533733ae164085f8cad2edf46d02418f8d7515e72dec09d3079bf0bdebd0e5';
+ const previous='3559457e5576e87d6b4d6dcab18f9c322a7d352302f1556d0d95df6cb15f73df';
  assert.equal(hash,previous,'Neighbouring control must remain unchanged');
  console.log(slug,hash);
 }
