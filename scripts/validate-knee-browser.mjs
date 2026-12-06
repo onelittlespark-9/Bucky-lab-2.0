@@ -8,10 +8,11 @@ const url=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
 const lowerLeg=process.argv.includes('--lower-leg');
 const foot=process.argv.includes('--foot');
 const hand=process.argv.includes('--hand');
-const changed=hand?'hand':foot?'foot':lowerLeg?'tibia-fibula':'knee';
+const wrist=process.argv.includes('--wrist');
+const changed=wrist?'wrist':hand?'hand':foot?'foot':lowerLeg?'tibia-fibula':'knee';
 const output=process.env.SURFACE_EVIDENCE_DIR??process.env.KNEE_EVIDENCE_DIR??'/tmp/'+changed+'-browser';
 const baseline=process.env.SURFACE_BASELINE_DIR??process.env.KNEE_BASELINE_DIR;
-const cases=hand?[['Hand','PA',[0,20]],['Hand','Oblique',[0,20]],['Wrist','PA',[0]],['Wrist','Lateral',[0]],['Forearm','AP',[0]]]:foot?[['Foot','DP',[0]],['Foot','Oblique',[0]],['Foot','Lateral',[0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]:lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
+const cases=wrist?[['Wrist','PA',[0,20,-20]],['Wrist','Lateral',[0,20,-20]],['Hand','PA',[0]],['Forearm','AP',[0]]]:hand?[['Hand','PA',[0,20]],['Hand','Oblique',[0,20]],['Wrist','PA',[0]],['Wrist','Lateral',[0]],['Forearm','AP',[0]]]:foot?[['Foot','DP',[0]],['Foot','Oblique',[0]],['Foot','Lateral',[0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]:lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
  [['Knee','AP',[0]],['Knee','Lateral',[25,0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]];
 const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
 await mkdir(output,{recursive:true});
@@ -37,7 +38,7 @@ try{
    const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
    const states=[];
    for(const angle of angles){
-    if(region==='Knee'||region==='Hand')await page.getByRole('slider',{name:'Regional joint flexion'}).fill(String(angle));
+    if(region==='Knee'||region==='Hand'||(wrist&&region==='Wrist'))await page.getByRole('slider',{name:'Regional joint flexion'}).fill(String(angle));
     if(hand&&region==='Hand'&&projection==='Oblique'&&angle===20)await page.getByRole('slider',{name:'Horizontal position (mm)'}).fill('-5');
     const id=[width,region.toLowerCase().replace('/','-'),projection.toLowerCase(),angle].join('-');
     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
@@ -61,7 +62,7 @@ try{
      await expectClosedCollimation(page);
     }
    }
-   if(angles.length>1)assert.notEqual(states[0],states[1],'Flexion must change the acquired X-ray');
+   if(angles.length>1)assert.equal(new Set(states).size,angles.length,'Each flexion setting must change the acquired X-ray');
   }
   assert.deepEqual(errors,[]);
   await page.close();
