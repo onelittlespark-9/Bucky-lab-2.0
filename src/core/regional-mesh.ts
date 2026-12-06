@@ -113,9 +113,9 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered regional connective geometry');
  const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
- // Knee, long lower-leg, foot, hand and wrist use interpolated skin seeded from
+ // Knee, long lower-leg, foot, hand, wrist and forearm use interpolated skin seeded from
  // their own registered geometry. The skin also contributes to attenuation.
- const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||fineHandFrame?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
+ const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,fineHandFrame?1.5:reg.region==='Foot'?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
