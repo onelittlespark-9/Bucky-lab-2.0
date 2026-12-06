@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {chromium,webkit} from 'playwright';
+import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+
+const url=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
+const output=process.env.KNEE_EVIDENCE_DIR??'/tmp/knee-browser';
+const baseline=process.env.KNEE_BASELINE_DIR;
+const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
+await mkdir(output,{recursive:true});
+const captures={};
+try{
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:850},isMobile:width===390,hasTouch:width===390,deviceScaleFactor:1,reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  async function capture(canvas,id){
+   const png=Buffer.from((await canvas.evaluate(c=>c.toDataURL())).split(',')[1],'base64');
+   await writeFile(output+'/'+id+'.png',png);
+   captures[id]=createHash('sha256').update(png).digest('hex');
+  }
+  for(const [region,projection,angles] of [['Knee','AP',[0]],['Knee','Lateral',[25,0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]){
+   await page.goto(url);
+   await page.getByRole('button',{name:'Radiography',exact:true}).click();
+   const exams=page.locator('.exam-selection');
+   await exams.locator('.area-card').filter({has:page.getByText(region,{exact:true})}).click();
+   await exams.locator('.area-card').filter({has:page.getByText(projection,{exact:true})}).click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
+   await expectClosedCollimation(page);
+   const room=page.getByTestId('room-3d-canvas');
+   const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
+   const states=[];
+   for(const angle of angles){
+    if(region==='Knee')await page.getByRole('slider',{name:'Regional joint flexion'}).fill(String(angle));
+    const id=[width,region.toLowerCase().replace('/','-'),projection.toLowerCase(),angle].join('-');
+    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
+    await capture(room,id+'-room');
+    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
+    await capture(eye,id+'-eye');
+    await openCollimation(page);
+    await page.getByTestId('sim-expose').click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+    assert.ok(Number(await eye.getAttribute('data-attenuating-pixels'))>1000);
+    await capture(eye,id+'-xray');
+    states.push(captures[id+'-xray']);
+    if(angles.length>states.length){
+     // A fresh setup repeats the same technique and deterministic noise seed.
+     await page.reload();
+     await page.getByRole('button',{name:'Radiography',exact:true}).click();
+     await exams.locator('.area-card').filter({has:page.getByText(region,{exact:true})}).click();
+     await exams.locator('.area-card').filter({has:page.getByText(projection,{exact:true})}).click();
+     await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
+     await expectClosedCollimation(page);
+    }
+   }
+   if(angles.length>1)assert.notEqual(states[0],states[1],'Flexion must change the acquired X-ray');
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ if(baseline){
+  const control=JSON.parse(await readFile(baseline+'/manifest.json','utf8'));
+  assert.deepEqual(Object.keys(captures),Object.keys(control));
+  for(const [id,hash] of Object.entries(captures)){
+   if(id.includes('-knee-'))assert.notEqual(hash,control[id],id+' must reflect the actual changed knee mesh');
+   else assert.equal(hash,control[id],id+' must remain byte-exact');
+  }
+ }
+ await writeFile(output+'/manifest.json',JSON.stringify(captures,null,2)+'\n');
+ console.log('Knee AP and 0°/25° lateral views, with ankle and tibia/fibula lateral controls, checked at 390 and 1280 px.');
+}finally{await browser.close();}

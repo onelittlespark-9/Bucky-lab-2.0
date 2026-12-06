@@ -105,7 +105,9 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered upper-arm connective geometry');
  const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
- const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:undefined;
+ // The AP and lateral knee share an interpolated skin envelope seeded
+ // from the existing registered anatomy, not a display-only skin.
+ const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'?{kneeBoneLayers:mesh.boneCount}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
