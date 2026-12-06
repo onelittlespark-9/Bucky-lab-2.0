@@ -28,8 +28,8 @@
     {
       "id": "pelvis-ap",
       "milestone": "R2",
-      "status": "functional baseline",
-      "nextGate": "Verify pelvic symmetry, both hips, sacrum and femoral neck coverage without false overlap."
+      "status": "positioning only",
+      "nextGate": "Replace the truncated source with qualified, shared skin and attenuation. Verify bilateral obturator foramina, symphysis, sacrum, hips and proximal femora in the actual image and validate rotation response before restoring assessment."
     },
     {
       "id": "cspine-ap",
