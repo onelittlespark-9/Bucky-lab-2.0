@@ -29,7 +29,7 @@
       "id": "pelvis-ap",
       "milestone": "R2",
       "status": "positioning only",
-      "nextGate": "Replace the truncated source with qualified, shared skin and attenuation. Verify bilateral obturator foramina, symphysis, sacrum, hips and proximal femora in the actual image and validate rotation response before restoring assessment."
+      "nextGate": "Qualify the shared source and actual detector image against a projection reference. Local contour and scatter trials improve foramina and outlines; symphyseal separation, cortical and cancellous detail, contact and rotation response still need validation before restoring assessment."
     },
     {
       "id": "cspine-ap",

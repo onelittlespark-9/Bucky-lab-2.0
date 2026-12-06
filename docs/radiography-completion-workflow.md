@@ -57,6 +57,8 @@ intersects the pelvic and femoral anatomy. A complete pelvis and proximal
 femoral source is required before teaching comparative foraminal coverage
 from this reconstruction. In held commit [900f6f8](https://github.com/onelittlespark-9/Bucky-lab-2.0/commit/900f6f8b05e2aa452e53c5efbf57bf393e130868), AP pelvis is explicitly positioning-only. The same commit documents two offline source comparisons and smoother 3D display sampling across regional rooms without changing X-ray acquisition. Neither implements a complete articulated patient; production was not changed.
 
+[Local AP pelvis comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/205411001f1e9eb7070cd4729f57d50f2df5a761/docs/pelvis-shared-preview.md) now traces a smoother, closed envelope from the native body surface and tests a transmitted scatter estimate against the baseline. In matched mobile exposures the sacral openings, obturator foramina and femoral outlines are clearer without changing primary attenuation or pose. The pubic joint and fine cortical-to-medullary structure still differ from the acquired comparison. This is local review evidence only: do not enable the candidate in the catalogue or alter its positioning-only classification.
+
 ## Source-checked implementation notes
 
 ### T1: cross-table lateral hip
