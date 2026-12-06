@@ -54,3 +54,43 @@ is rigid, not a validated contact model. Compare the candidate to an
 appropriate licensed pelvis reference and verify real skin/positioning and
 unaffected abdomen and hip acquisitions before enabling it beyond this
 development route.
+
+## Source-contour candidate: flatter sampling ridges, same registered anatomy
+
+The first 4 mm surface showed repeated ridges across the skin, including
+in the tube’s-eye view with the same renderer. A second local candidate
+intersects the actual atlas triangles at 149 planes and converts the
+outside of the closed contours into a continuous distance field before
+extracting the skin mesh. Finding the outer contours avoids treating the
+thin inner surface of the labelled skin as a hollow body. One seam of
+0.0044 mm was joined; the contour algorithm refuses larger open gaps.
+A 1.2 mm allowance reconciles the contour with partially occupied 2 mm
+reference cells; it is not a clinical thickness measurement.
+
+To generate and compare it (use fresh directories for the two revisions):
+
+```sh
+PELVIS_CANDIDATE_DIR=/tmp/pelvis-grid node --import tsx scripts/prepare-shared-pelvis-review.ts
+node --import tsx scripts/prepare-shared-pelvis-review.ts --native-contour
+node --import tsx scripts/compare-pelvis-preview-surfaces.ts /tmp/pelvis-grid scripts/pelvis-review/data
+```
+
+Across 10,260 shared pixels through the central trunk in a matched
+tube’s-eye, the 95th-percentile longitudinal depth ripple error fell
+from 0.626 to 0.096 mm relative to the same native skin. The positional
+depth error fell from 2.309 to 1.426 mm. These are differences between
+two simulated surfaces, not clinical accuracy measurements. The visible
+ridge improvement was also checked in the actual local room and tube’s-eye.
+
+The same revised 279,998-triangle surface enters attenuation. It retains
+one outward-facing manifold component, with the real thigh and separated
+body paths still present. Across the four pose trials the 95th-percentile
+tissue-path error fell to 1.645–1.917 mm. No resolved bony path escaped the
+body or lay behind the detector. Three grazing rays needed their crossing
+multiplicity verified by independent triangle intersections rather than
+being treated as outside the body. The room renderer, exposure processing
+and live anatomy selection are unchanged.
+
+The visible ends are still cropped, parts of the skin remain imperfect,
+and bone contrast is still not qualified. This is not the whole articulated
+patient and remains local-only.

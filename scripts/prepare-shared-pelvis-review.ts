@@ -6,18 +6,21 @@ import {join} from 'node:path';
 import {decodeRegionalMesh,poseRegionalMesh,type RegionalRegistration} from '../src/core/regional-mesh';
 import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
+import {fromNativeContours} from './pelvis-source-contours';
 import {derivePelvisSkinInterior} from './pelvis-skin-volume';
 import {auditPelvisPaths} from './pelvis-path-review';
 import {replaceSkinWithSolid,simplifyReviewSurface,surfaceTopology} from './pelvis-shared-candidate';
 import {supportSharedPelvis} from './pelvis-review/support';
 import {selectOpenPelvis} from './pelvis-source-selection';
 
-const dir='scripts/pelvis-review/data',sha=(x:Buffer)=>createHash('sha256').update(x).digest('hex');
+const dir=process.env.PELVIS_CANDIDATE_DIR??'scripts/pelvis-review/data',sha=(x:Buffer)=>createHash('sha256').update(x).digest('hex');
 const root='public/anatomy/regional/abdomen';
 const raw=await readFile(root+'.bin'),registration=JSON.parse(await readFile(root+'.json','utf8')) as RegionalRegistration;
 assert.equal(sha(raw),'3ef52a612642317c6080f862a397cf952d31f1bb8a8f463515a6d5633e0eb787','Prepared source hash must match the reviewed Open Anatomy atlas');
 const mesh=selectOpenPelvis({...decodeRegionalMesh(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength) as ArrayBuffer),registration});
-const derived=derivePelvisSkinInterior(mesh),{positions:surface,errorMm,maxFairingMm}=await simplifyReviewSurface(derived.surface());
+const derived=derivePelvisSkinInterior(mesh);
+const direct=process.argv.includes('--native-contour')?fromNativeContours(mesh):null;
+const {positions:surface,errorMm,maxFairingMm}=await simplifyReviewSurface(direct?.surface??derived.surface(),direct?280000:240000,direct?.surface ? .075 : .35,!!direct);
 const topology={...surfaceTopology(surface),simplifierErrorMm:errorMm,maxFairingMm};
 const candidate=replaceSkinWithSolid(mesh,surface);
 console.log('Closed candidate topology',topology);
@@ -38,7 +41,7 @@ for(const [angle,x,y] of [[0,0,0],[18,0,0],[-35,24,-30],[35,-24,30]]){
  assert.ok(q95<4&&mean<1.5,'4 mm candidate exceeds thickness tolerance at '+angle+'°: p95 '+q95+', mean '+mean);
  assert.equal(resolved.stats.bodyBehindDetectorRays,0);
  assert.ok(resolved.stats.disjointSkinRays>2000&&resolved.stats.unclosedSkinRays<50);
- assert.ok(resolved.stats.boneOutsideBodyRays<40&&resolved.stats.maxBoneOutsideBodyMm<3);
+ assert.ok(resolved.stats.boneOutsideBodyRays<40&&resolved.stats.maxBoneOutsideBodyMm<3,'Resolved bone paths must stay inside the body envelope: '+JSON.stringify(resolved.stats));
  const result=projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},settings,pose,{width:w,height:h});
  const intensityDifference=result.lineIntegral.reduce((sum,v,i)=>sum+Math.abs(v-resolved.lineIntegral[i]),0)/result.lineIntegral.length;
  assert.ok(intensityDifference<.08,'Actual projector must reproduce material-bounded audit');
@@ -54,4 +57,4 @@ for(let i=0;i<candidate.layers.length;i++){
 }
 await mkdir(dir,{recursive:true});
 await writeFile(join(dir,'candidate.bin'),pack);
-await writeFile(join(dir,'candidate.json'),JSON.stringify({qualified:false,registration:candidate.registration,sourceSha256:sha(raw),sha256:sha(pack),topology,trialSummaries},null,2)+'\n');
+await writeFile(join(dir,'candidate.json'),JSON.stringify({qualified:false,method:direct?'native-contours':'occupancy-grid',contourStats:direct?.contourStats,registration:candidate.registration,sourceSha256:sha(raw),sha256:sha(pack),topology,trialSummaries},null,2)+'\n');

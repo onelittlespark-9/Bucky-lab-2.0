@@ -39,11 +39,12 @@ export function surfaceTopology(surface:Float32Array){
  return {triangles:surface.length/9,vertices:id.size,edges:edges.size,components:new Set(parent.map((_,i)=>root(i))).size,volumeMm3:volume};
 }
 
-export async function simplifyReviewSurface(surface:Float32Array){
+export async function simplifyReviewSurface(surface:Float32Array,targetTriangles=240000,toleranceMm=.35,protectTopology=false){
  const tool='three/addons/libs/meshopt_simplifier.module.js';
  const {MeshoptSimplifier}=await import(tool) as {MeshoptSimplifier:{
   ready:Promise<void>;generatePositionRemap(p:Float32Array,stride:number):Uint32Array;
   simplify(indices:Uint32Array,vertices:Float32Array,stride:number,target:number,error:number,flags:string[]):[Uint32Array,number];
+  simplifyWithAttributes(indices:Uint32Array,vertices:Float32Array,stride:number,attributes:Float32Array,attributeStride:number,weights:number[],locks:Uint8Array,target:number,error:number,flags:string[]):[Uint32Array,number];
  }};
  await MeshoptSimplifier.ready;
  const index=MeshoptSimplifier.generatePositionRemap(surface,3);
@@ -57,8 +58,27 @@ export async function simplifyReviewSurface(surface:Float32Array){
   index[i]=compactIndex[v];
  }
  const vertices=packed.subarray(0,count*3);
- const [small,errorMm]=MeshoptSimplifier.simplify(index,vertices,3,720000,.35,['ErrorAbsolute','LockBorder']);
- assert.ok(small.length<=1230000&&errorMm<=.35,'Browser budget and error: '+small.length/3+' triangles, '+errorMm+' mm');
+ const flags=['ErrorAbsolute','LockBorder'];
+ let [small,errorMm]=MeshoptSimplifier.simplify(index,vertices,3,targetTriangles*3,toleranceMm,flags);
+ if(protectTopology){
+  let locked=new Uint8Array(count);
+  for(let iteration=0;iteration<6;iteration++){
+   const bad=problemEdges(small,count);
+   if(!bad.length)break;
+   for(const j of bad)locked[j]=1;
+   // Keep two native vertex rings around a pinch. This constrains
+   // simplification, rather than deleting or painting over bad triangles.
+   for(let ring=0;ring<2;ring++){
+    const next=locked.slice();
+    for(let i=0;i<index.length;i+=3)
+     if(locked[index[i]]||locked[index[i+1]]||locked[index[i+2]])next[index[i]]=next[index[i+1]]=next[index[i+2]]=1;
+    locked=next;
+   }
+   [small,errorMm]=MeshoptSimplifier.simplifyWithAttributes(index,vertices,3,new Float32Array(0),0,[],locked,targetTriangles*3,toleranceMm,flags);
+  }
+  assert.equal(problemEdges(small,count).length,0,'Topology-preserving simplification did not converge');
+ }
+ assert.ok(small.length<=1230000&&errorMm<=toleranceMm,'Browser budget and error: '+small.length/3+' triangles, '+errorMm+' mm');
  const {surface:positions,maxFairingMm}=fairMesh(vertices,small);
  return {positions,errorMm,maxFairingMm};
 }
@@ -97,4 +117,15 @@ function fairMesh(original:Float32Array,indices:Uint32Array){
   surface.set(vertices.subarray(j,j+3),i*3);
  }
  return {surface,maxFairingMm};
+}
+
+function problemEdges(indices:Uint32Array,n:number){
+ const counts=new Map<number,number>();
+ for(let i=0;i<indices.length;i+=3)for(let j=0;j<3;j++){
+  const a=indices[i+j],b=indices[i+(j+1)%3],k=Math.min(a,b)*n+Math.max(a,b);
+  counts.set(k,(counts.get(k)??0)+1);
+ }
+ const vertices:number[]=[];
+ for(const [k,count] of counts)if(count!==2)vertices.push(Math.floor(k/n),k%n);
+ return vertices;
 }

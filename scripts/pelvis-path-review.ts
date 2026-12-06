@@ -37,13 +37,21 @@ export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number
  const inside=(intervals:readonly DepthInterval[],body:readonly DepthInterval[])=>intervals.reduce((sum,[a,b])=>sum+body.reduce((l,[c,d])=>l+Math.max(0,Math.min(b,d)-Math.max(a,c)),0),0);
  const lineIntegral=new Float32Array(N),envelopeMap=new Float32Array(N),field=new Uint8Array(N).fill(1);
  const spectral=chestSpectrum(settings.kVp),background=REGION_PROFILES.Pelvis.softFraction;
- const stats={skinRays:0,unclosedSkinRays:0,disjointSkinRays:0,skinSignedMismatch:0,maxBridgedAirMm:0,bodyBehindDetectorRays:0,maxBodyBehindDetectorMm:0,boneRays:0,boneWithoutBodyRays:0,boneOutsideBodyRays:0,maxBoneOutsideBodyMm:0,unclosedTissueRays:0};
+ const stats={skinRays:0,unclosedSkinRays:0,independentRayRecoveries:0,disjointSkinRays:0,skinSignedMismatch:0,maxBridgedAirMm:0,bodyBehindDetectorRays:0,maxBodyBehindDetectorMm:0,boneRays:0,boneWithoutBodyRays:0,boneOutsideBodyRays:0,maxBoneOutsideBodyMm:0,unclosedTissueRays:0};
  const byLayer=Array.from({length:crossings.length},()=>({unclosed:0,outside:0,maxOutsideMm:0}));
  let worstGap:{pixel:number;intervals:DepthInterval[]}|undefined;
  for(let i=0;i<N;i++){
   const skinHits=crossings[skin][i];
-  const body=skinHits?orientedMaterialIntervals(skinHits):[];
+  let body=skinHits?orientedMaterialIntervals(skinHits):[];
   if(skinHits)stats.skinRays++;
+  if(!body&&!filledBody){
+   // Numerical ties at a projected triangle edge are not a physical
+   // opening. Retry an independently intersected ray at the same pixel.
+   const independent=directRayHits(i,pose,skin,w,h,sid,tan);
+   body=orientedMaterialIntervals(independent)??unmergedIntervals(independent);
+   if(body?.length)stats.independentRayRecoveries++;
+
+  }
   if(!body)stats.unclosedSkinRays++;
   const raw=filledBody?filledBody.ray(i%w+.5-w/2,h/2-Math.floor(i/w)-.5,tan,sid):body??[];
   if(raw[0]?.[0]<0){
@@ -95,7 +103,7 @@ export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number
 
 // Use direct ray/triangle intersection as a second calculation on the ray
 // with the widest gap. Not another screen-space interpolation of its roots.
-function checkRay(i:number,pose:PosedElbow,skin:number,w:number,h:number,sid:number,tan:number,expected:DepthInterval[]){
+function directRayHits(i:number,pose:PosedElbow,skin:number,w:number,h:number,sid:number,tan:number){
  const source=[0,-sid*tan,sid],d=[i%w+.5-w/2,h/2-Math.floor(i/w)-.5-source[1],-sid];
  const sub=(a:number[],b:number[])=>a.map((v,i)=>v-b[i]);
  const cross=(a:number[],b:number[])=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -115,9 +123,28 @@ function checkRay(i:number,pose:PosedElbow,skin:number,w:number,h:number,sid:num
   // Match the full line beyond the focal spot, even below the receptor.
   if(frac>=0)hits.push(sid*(1-frac),Math.sign(q0));
  }
- const actual=orientedMaterialIntervals(hits);
+ return hits;
+}
+function checkRay(i:number,pose:PosedElbow,skin:number,w:number,h:number,sid:number,tan:number,expected:DepthInterval[]){
+ const actual=orientedMaterialIntervals(directRayHits(i,pose,skin,w,h,sid,tan));
  assert.ok(actual);
  assert.equal(actual.length,expected.length);
  assert.ok(actual.every((p,j)=>p.every((z,k)=>Math.abs(z-expected[j][k])<.001)),'Direct ray calculation must match the discrete screen intersections');
  return {x:i%w,y:Math.floor(i/w),intervals:actual};
+}
+
+// Pinching together sub-micron neighbouring roots is safe for most meshes,
+// but a grazing ray can contain several distinct oriented roots in that
+// bin. Preserve their multiplicity when independently confirmed.
+function unmergedIntervals(hits:number[]):DepthInterval[]|null{
+ const roots=Array.from({length:hits.length/2},(_,i)=>[hits[i*2],hits[i*2+1]]).sort((a,b)=>a[0]-b[0]);
+ const intervals:DepthInterval[]=[];
+ let start=0,winding=0;
+ for(const [z,sign] of roots){
+  const next=winding+sign;
+  if(!winding&&next)start=z;
+  if(winding&&!next&&z>start)intervals.push([start,z]);
+  winding=next;
+ }
+ return winding?null:intervals;
 }
