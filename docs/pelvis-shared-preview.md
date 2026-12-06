@@ -94,3 +94,61 @@ and live anatomy selection are unchanged.
 The visible ends are still cropped, parts of the skin remain imperfect,
 and bone contrast is still not qualified. This is not the whole articulated
 patient and remains local-only.
+
+## Detector comparison: where the pelvic detail went
+
+Use the native-contour candidate and run:
+
+```sh
+node --import tsx scripts/compare-pelvis-detector.ts scripts/pelvis-review/data scripts/pelvis-review/data/detector
+PELVIS_COMPARE_SCATTER=1 node scripts/validate-shared-pelvis-browser.mjs
+```
+
+After **Simulate exposure**, toggle **Baseline scatter** and **Transmitted
+scatter**. The latter uses the existing transmitted single-scatter
+approximation, not sharpening or a contrast overlay. The pose, field,
+settings (73 kVp, 25 mAs, 110 cm, grid and seed), primary line integrals,
+primary detector counts and grayscale mapping algorithm are unchanged.
+The alternative estimates scattering along an attenuating path as
+`τ exp(−τ)`, rather than the legacy deposited fraction `1 − exp(−τ)`.
+That legacy estimate can make predicted scatter dominate thick anatomy
+and conceal contrast already present in the primary image. The new mode is
+also an approximation; neither is calibrated against a real pelvis
+detector or physical scatter phantom. This choice is local to the review.
+Baseline remains the default and its four image hashes are unchanged.
+
+Independently traced 5×5 detector patches in the centred view quantify
+layers already present in the shared source. Difference values below are
+mean 8-bit code separation between the chosen structure and its nearby
+opening or contour background, with noise disabled **for the analysis**
+only. Each display recomputes the same adaptive windowing algorithm from
+its own detector signal. Actual simulated comparison images retain noise.
+
+| Source feature | Baseline | Transmitted |
+| --- | ---: | ---: |
+| Upper sacral opening, right / left | 3.7 / 3.1 | 15.3 / 13.9 |
+| Obturator foramen, right / left | 9.8 / 10.0 | 22.6 / 23.3 |
+| Proximal femoral silhouette, right / left | 11.5 / 11.3 | 19.6 / 18.8 |
+
+These are fixed patches, not a sensitivity study or diagnostic threshold.
+The adjacent dense/low-density patches differ by 22–31 mm of corresponding
+source bone path and 0.47–0.77 primary log-attenuation units before detector
+processing. Around the sampled centre of the sacrum the simulated scatter
+to primary ratio changes from 9.37 to 0.13; both numbers are model outputs,
+not measurements. Saved primary and source bone-path images show what exists
+before either scatter treatment. Four same-pose comparisons are required
+to preserve the original primary arrays and field exactly.
+
+Compare visually with [RadsWiki's acquired AP pelvis](https://commons.wikimedia.org/wiki/File:Normal-pelvis-001.jpg)
+(CC BY-SA 3.0, minor inferior pubic ramus enthesophytes). It is the existing
+unmodified `public/clinical-reference/pelvis-ap.jpg`, not a registered
+target, detector calibration or source for the simulation. The local
+alternative makes the obturator openings, upper sacral outline and
+femoral contours easier to distinguish. The symphyseal joint is still much
+less distinct than in the acquired example, and the simulated proximal
+femora lack its fine trabecular and cortical-to-medullary detail. The source
+has exterior bone meshes with an estimated cortex contribution, not a
+spatial measurement of cortical thickness, cancellous structure or marrow.
+Switching scatter cannot supply that information; don't paint it from a
+reference or substitute an unrelated CT. Pelvis remains positioning-only
+in the standard application and this comparison does not qualify it.

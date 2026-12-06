@@ -7,7 +7,7 @@ import {processRegionalImage,REGION_PROFILES} from '../src/core/regional-image';
 import type {ElbowSettings,PosedElbow} from '../src/core/mesh-elbow';
 import type {MaterialLengths} from '../src/core/regional-materials';
 
-export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number,h:number,filledBody?:{ray(dx:number,dy:number,tan:number,sid:number):DepthInterval[]}){
+export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number,h:number,filledBody?:{ray(dx:number,dy:number,tan:number,sid:number):DepthInterval[]},recordBones=false){
  const sid=settings.sidCm!*10,tan=Math.tan((settings.tubeAngleDeg??0)*Math.PI/180);
  const {positions,layers,regionalEnvelopeLayer:skin,boneCount}=pose;
  assert.ok(skin!==undefined&&boneCount===4&&settings.detector&&sid>0);
@@ -38,6 +38,7 @@ export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number
  const lineIntegral=new Float32Array(N),envelopeMap=new Float32Array(N),field=new Uint8Array(N).fill(1);
  const spectral=chestSpectrum(settings.kVp),background=REGION_PROFILES.Pelvis.softFraction;
  const stats={skinRays:0,unclosedSkinRays:0,independentRayRecoveries:0,disjointSkinRays:0,skinSignedMismatch:0,maxBridgedAirMm:0,bodyBehindDetectorRays:0,maxBodyBehindDetectorMm:0,boneRays:0,boneWithoutBodyRays:0,boneOutsideBodyRays:0,maxBoneOutsideBodyMm:0,unclosedTissueRays:0};
+ const bonePaths=recordBones?Array.from({length:boneCount},()=>new Float32Array(N)):null;
  const byLayer=Array.from({length:crossings.length},()=>({unclosed:0,outside:0,maxOutsideMm:0}));
  let worstGap:{pixel:number;intervals:DepthInterval[]}|undefined;
  for(let i=0;i<N;i++){
@@ -82,7 +83,7 @@ export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number
    const clipped=inside(intervals,resolved),outside=length(intervals)-clipped,mat=pose.regionalMaterials![l];
    if(outside>.1){byLayer[l].outside++;byLayer[l].maxOutsideMm=Math.max(byLayer[l].maxOutsideMm,outside);}
    materials[mat]=(materials[mat]??0)+clipped;
-   if(l<boneCount){bone+=clipped;boneOutside+=outside;cortex+=Math.min(clipped,3);}
+   if(l<boneCount){bone+=clipped;boneOutside+=outside;cortex+=Math.min(clipped,3);if(bonePaths)bonePaths[l][i]=clipped;}
   }
   if(hasBone){
    stats.boneRays++;
@@ -98,7 +99,7 @@ export function auditPelvisPaths(pose:PosedElbow,settings:ElbowSettings,w:number
  assert.ok(worstGap,'The source must present at least one separated-body ray at this angle');
  const validatedGap=filledBody?null:checkRay(worstGap.pixel,pose,skin,w,h,sid,tan,worstGap.intervals);
  const detector=simulateDetector(lineIntegral,field,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))});
- return {stats,byLayer,validatedGap,radiograph:processRegionalImage('Pelvis',detector.displayLine,lineIntegral,field,w,h,detector.expectedLine),lineIntegral,envelopeMap};
+ return {stats,byLayer,validatedGap,radiograph:processRegionalImage('Pelvis',detector.displayLine,lineIntegral,field,w,h,detector.expectedLine),lineIntegral,envelopeMap,bonePaths};
 }
 
 // Use direct ray/triangle intersection as a second calculation on the ray

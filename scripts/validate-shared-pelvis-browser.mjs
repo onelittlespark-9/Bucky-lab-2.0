@@ -4,6 +4,14 @@ import {chromium,webkit} from 'playwright';
 const url=process.env.BUCKY_BASE_URL||'http://127.0.0.1:4177';
 const evidence=process.env.PELVIS_EVIDENCE_PATH;
 const metadata=JSON.parse(await readFile('scripts/pelvis-review/data/candidate.json','utf8'));
+const detectorEvidence=process.env.PELVIS_COMPARE_SCATTER==='1'
+ ?JSON.parse(await readFile('scripts/pelvis-review/data/detector/summary.json','utf8')):null;
+if(detectorEvidence)assert.equal(detectorEvidence.candidateSha256,metadata.sha256);
+const receptorHash=c=>c.evaluate(async canvas=>{
+ const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+ const bytes=await crypto.subtle.digest('SHA-256',rgba);
+ return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+});
 const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
@@ -32,13 +40,22 @@ try{
   if(evidence&&target.angle===0)await receptor.screenshot({path:evidence+'/neutral-tube-eye.png'});
   await expose.click();
   assert.equal(await receptor.getAttribute('data-state'),'exposed');
-  const hash=await receptor.evaluate(async c=>{
-   const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-   const bytes=await crypto.subtle.digest('SHA-256',rgba);
-   return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
-  });
+  const hash=await receptorHash(receptor);
   assert.equal(hash,target.imageSha256,'Browser exposure must match exactly the offline posed-geometry result');
   if(evidence&&target.angle===0)await receptor.screenshot({path:evidence+'/neutral-exposed.png'});
+  if(detectorEvidence){
+   const transmitted=detectorEvidence.trials.find(t=>t.angle===target.angle&&t.x===target.x&&t.y===target.y);
+   assert.equal(transmitted.baselineSha256,hash);
+   assert.equal(await receptor.getAttribute('data-scatter'),'baseline');
+   const before=await room.evaluate(c=>c.toDataURL());
+   await page.getByRole('radio',{name:'Transmitted scatter'}).check();
+   assert.equal(await receptor.getAttribute('data-scatter'),'transmitted');
+   assert.equal(await receptorHash(receptor),transmitted.transmittedSha256);
+   assert.equal(await room.evaluate(c=>c.toDataURL()),before,'Changing detector scatter must not move/repaint positioning');
+   if(evidence&&target.angle===0)await receptor.screenshot({path:evidence+'/neutral-transmitted.png'});
+   await page.getByRole('radio',{name:'Baseline scatter'}).check();
+   assert.equal(await receptorHash(receptor),hash);
+  }
   await page.getByRole('button',{name:'Return to positioning'}).click();
  }
  assert.deepEqual(errors,[]);
