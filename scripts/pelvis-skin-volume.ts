@@ -3,6 +3,7 @@
 // open space between independent body parts such as the thighs and hands.
 import assert from 'node:assert/strict';
 import type {RegionalMesh} from '../src/core/regional-mesh';
+import {interpolateClosedEnvelope} from '../src/core/manifold-envelope';
 import type {DepthInterval} from '../src/core/projection-material-path';
 const step=2,origin=[-346,-300,-158],nx=347,nz=159,ny=301;
 const plane=nx*nz,offset=(y:number)=>y*plane;
@@ -58,7 +59,20 @@ export function derivePelvisSkinInterior(m:RegionalMesh){
  assert.ok(contains(0,0,0),'Pelvic midline must have enclosed tissue');
  assert.ok(contains(-90,-195,-25)&&contains(90,-195,-25),'Both thighs must remain filled');
  assert.ok(!contains(0,-195,-25),'Midline air between the thighs must remain open');
- return {ray(dx:number,dy:number,tan:number,sid:number,angle:number,support:number,shiftX:number,shiftY:number):DepthInterval[]{
+ return {surface(){
+  // The extreme rows are artificial caps outside the study field. Never
+  // make those rows part of a claimed whole-body or clinical result.
+  // The dense 2 mm occupancy remains the independent ray reference.
+  // Decimate only the candidate lattice; blend immediate neighbouring
+  // samples to reduce phase-dependent steps on diagonals.
+  const X=(nx+1)/2,Y=(ny+1)/2,Z=(nz+1)/2;
+  const dims:[number,number,number]=[X,Y,Z],field=new Float32Array(X*Y*Z);
+  for(let z=1;z<Z-1;z++)for(let y=1;y<Y-1;y++)for(let x=1;x<X-1;x++){
+   const i=offset(y*2)+at(x*2,z*2);
+   field[(z*Y+y)*X+x]=(6*occupancy[i]+occupancy[i-nx]+occupancy[i+nx]+occupancy[i-1]+occupancy[i+1]+occupancy[i-plane]+occupancy[i+plane])/12;
+  }
+  return interpolateClosedEnvelope(field,dims,origin,step*2);
+ },ray(dx:number,dy:number,tan:number,sid:number,angle:number,support:number,shiftX:number,shiftY:number):DepthInterval[]{
   const a=Math.cos(angle*Math.PI/180),b=Math.sin(angle*Math.PI/180);
   const path:DepthInterval[]=[];
   let start=NaN,last=0;

@@ -9,6 +9,7 @@ import {projectElbow,type ElbowModel,type ElbowSettings} from '../src/core/mesh-
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
 import {densityMesh} from '../src/core/abdomen-density';
+import {selectOpenPelvis} from './pelvis-source-selection';
 import {derivePelvisSkinInterior} from './pelvis-skin-volume';
 import {auditPelvisPaths} from './pelvis-path-review';
 
@@ -26,26 +27,8 @@ async function packed(slug:string){
  return {model:{...decodeRegionalMesh(arrayBuffer(bytes)),registration},sha256:sha(bytes)};
 }
 const native=await packed('pelvis'),open=await packed('abdomen');
-assert.match(open.model.registration.source??'',/^Open Anatomy 3D \/ BodyParts3D/);
-assert.equal(open.model.registration.licence,'CC BY 4.0');
-const names=[...open.model.registration.bones,...open.model.registration.muscles];
-const bones=['spine_lumbar','pelvis','femur_l','femur_r'];
-const tissue=['skin','bladder','colon','small_intestine','abdominal_muscles','back_muscles_l','back_muscles_r'];
-const selected=[...bones,...tissue].map(name=>names.indexOf(name));
-assert.ok(selected.every(v=>v>=0));
-const pos:number[]=[],layerIds:number[]=[];
-for(let i=0;i<open.model.layers.length;i++){
- const layer=selected.indexOf(open.model.layers[i]);
- if(layer<0)continue;
- // The parent pack uses a centre of y=1065 mm in this atlas. Translate all
- // selected anatomy together to the candidate pelvic centre, y=930 mm.
- for(let j=0;j<9;j++)pos.push(open.model.positions[i*9+j]+(j%3===1?135:0));
- layerIds.push(layer);
-}
-const openPelvis:RegionalMesh={
- positions:Float32Array.from(pos),layers:Uint16Array.from(layerIds),structures:selected.length,boneCount:bones.length,
- registration:{region:'Pelvis',bones,muscles:tissue,materials:selected.map(i=>open.model.registration.materials![i])},
-};
+const openPelvis=selectOpenPelvis(open.model);
+const {bones,muscles:tissue}=openPelvis.registration!;
 const raw='public/anatomy/registered-pelvis/';
 const metadata=JSON.parse(await readFile(raw+'source.json','utf8'));
 const sourceBytes=await readFile(raw+'density.bin');

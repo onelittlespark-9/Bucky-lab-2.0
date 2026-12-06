@@ -110,7 +110,7 @@ export function manifoldRegionalEnvelope(solid:Uint8Array,occupied:Uint8Array,di
  return interpolateClosedEnvelope(field,dims,origin,step);
 }
 
-function interpolateClosedEnvelope(field:Float32Array,[nx,ny,nz]:Vec3,origin:number[],step:number){
+export function interpolateClosedEnvelope(field:Float32Array,[nx,ny,nz]:Vec3,origin:number[],step:number){
  const plane=nx*ny;
  const points:number[]=[],offsets=corners.map(([x,y,z])=>z*plane+y*nx+x);
  for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
