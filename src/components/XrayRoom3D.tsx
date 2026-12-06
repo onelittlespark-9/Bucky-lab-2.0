@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
 import {detectorHousing,fieldGeometry,type RoomGeometry} from '../core/room-geometry';
 import type {RoomAnatomy} from '../core/room-anatomy';
+import {patientSurfaceTone} from '../core/patient-surface-tone';
 import {roomSurfaceNormals} from '../core/room-surface-normals';
 
 type V=[number,number,number];
@@ -107,7 +108,7 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
    // Some envelopes are wound inside-out. Use the same two-sided light
    // at all shared corners, even along the limb silhouette.
    if(n[0]===0&&n[1]===0&&n[2]===0)return shade;
-   return context?.70+.30*Math.abs(dot(world(n),keyLight)):.58+.42*Math.abs(dot(world(n),keyLight));
+   return patientSurfaceTone(dot(world(n),keyLight));
   };
   const lightA=skinOffset===undefined?0:vertexLight(skinOffset);
   const lightB=skinOffset===undefined?0:vertexLight(skinOffset+3);

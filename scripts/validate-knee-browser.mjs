@@ -10,10 +10,11 @@ const foot=process.argv.includes('--foot');
 const hand=process.argv.includes('--hand');
 const wrist=process.argv.includes('--wrist');
 const forearm=process.argv.includes('--forearm');
-const changed=forearm?'forearm':wrist?'wrist':hand?'hand':foot?'foot':lowerLeg?'tibia-fibula':'knee';
+const optical=process.argv.includes('--optical');
+const changed=optical?'skin':forearm?'forearm':wrist?'wrist':hand?'hand':foot?'foot':lowerLeg?'tibia-fibula':'knee';
 const output=process.env.SURFACE_EVIDENCE_DIR??process.env.KNEE_EVIDENCE_DIR??'/tmp/'+changed+'-browser';
 const baseline=process.env.SURFACE_BASELINE_DIR??process.env.KNEE_BASELINE_DIR;
-const cases=forearm?[['Forearm','AP',[0,15,-15]],['Forearm','Lateral',[0,15,-15]],['Hand','PA',[0]],['Wrist','PA',[0]],['Wrist','Lateral',[0]]]:wrist?[['Wrist','PA',[0,20,-20]],['Wrist','Lateral',[0,20,-20]],['Hand','PA',[0]],['Forearm','AP',[0]]]:hand?[['Hand','PA',[0,20]],['Hand','Oblique',[0,20]],['Wrist','PA',[0]],['Wrist','Lateral',[0]],['Forearm','AP',[0]]]:foot?[['Foot','DP',[0]],['Foot','Oblique',[0]],['Foot','Lateral',[0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]:lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
+const cases=optical?[['Chest','PA erect',[0]],['Abdomen','AP supine',[0]],['Facial bones','Occipito-mental',[0]],['Forearm','AP',[0]],['Femur','AP',[0]],['Foot','DP',[0]]]:forearm?[['Forearm','AP',[0,15,-15]],['Forearm','Lateral',[0,15,-15]],['Hand','PA',[0]],['Wrist','PA',[0]],['Wrist','Lateral',[0]]]:wrist?[['Wrist','PA',[0,20,-20]],['Wrist','Lateral',[0,20,-20]],['Hand','PA',[0]],['Forearm','AP',[0]]]:hand?[['Hand','PA',[0,20]],['Hand','Oblique',[0,20]],['Wrist','PA',[0]],['Wrist','Lateral',[0]],['Forearm','AP',[0]]]:foot?[['Foot','DP',[0]],['Foot','Oblique',[0]],['Foot','Lateral',[0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]:lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
  [['Knee','AP',[0]],['Knee','Lateral',[25,0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]];
 const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
 await mkdir(output,{recursive:true});
@@ -73,7 +74,8 @@ try{
   const control=JSON.parse(await readFile(baseline+'/manifest.json','utf8'));
   assert.deepEqual(Object.keys(captures),Object.keys(control));
   for(const [id,hash] of Object.entries(captures)){
-   if(id.includes('-'+changed+'-'))assert.notEqual(hash,control[id],id+' must reflect the actual changed patient mesh');
+   if(optical)assert[id.endsWith('-xray')?'equal':'notEqual'](hash,control[id],id+' must preserve exposure and change only optical render');
+   else if(id.includes('-'+changed+'-'))assert.notEqual(hash,control[id],id+' must reflect the actual changed patient mesh');
    else assert.equal(hash,control[id],id+' must remain byte-exact');
   }
  }
