@@ -5,7 +5,7 @@ import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;footAnkleZ?:number;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
 export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
@@ -108,9 +108,9 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered upper-arm connective geometry');
  const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
- // Knee and long lower-leg views use interpolated skin seeded from
+ // Knee, long lower-leg and foot views use interpolated skin seeded from
  // their own registered geometry. The skin also contributes to attenuation.
- const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'?{interpolatedLimbBoneLayers:mesh.boneCount}:undefined;
+ const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'?{interpolatedLimbBoneLayers:mesh.boneCount,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,['Hand','Wrist','Foot'].includes(reg.region)?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);

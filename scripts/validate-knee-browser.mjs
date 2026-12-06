@@ -6,10 +6,11 @@ import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs
 
 const url=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
 const lowerLeg=process.argv.includes('--lower-leg');
-const changed=lowerLeg?'tibia-fibula':'knee';
+const foot=process.argv.includes('--foot');
+const changed=foot?'foot':lowerLeg?'tibia-fibula':'knee';
 const output=process.env.SURFACE_EVIDENCE_DIR??process.env.KNEE_EVIDENCE_DIR??'/tmp/'+changed+'-browser';
 const baseline=process.env.SURFACE_BASELINE_DIR??process.env.KNEE_BASELINE_DIR;
-const cases=lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
+const cases=foot?[['Foot','DP',[0]],['Foot','Oblique',[0]],['Foot','Lateral',[0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]]:lowerLeg?[['Tibia/fibula','AP',[0]],['Tibia/fibula','Lateral',[0]],['Knee','Lateral',[25]],['Ankle','Lateral',[0]]]:
  [['Knee','AP',[0]],['Knee','Lateral',[25,0]],['Ankle','Lateral',[0]],['Tibia/fibula','Lateral',[0]]];
 const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
 await mkdir(output,{recursive:true});

@@ -67,6 +67,33 @@ function lowPass(field:Float32Array,[nx,ny,nz]:Vec3){
  return field;
 }
 
+/** Close narrow gaps between calf muscle groups in the packed foot frame.
+ * Native superior is +Z here (unlike the separate ankle mesh). The source
+ * fork in the proximal calf is not a toe opening: leave the entire
+ * hindfoot/forefoot and distal ankle outside this optional operation. */
+export function fillProximalFootCalf(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:number[],step:number,ankleZ:number){
+ const supported=solid.slice(),plane=nx*ny,extent=Math.ceil(12/step),dilated=new Uint8Array(plane);
+ for(let z=1;z<nz-1;z++){
+  const height=origin[2]+z*step-ankleZ;
+  const radius=12*ramp((height-85)/30);
+  if(radius<step)continue;
+  const offsets:number[]=[];
+  for(let y=-extent;y<=extent;y++)for(let x=-extent;x<=extent;x++)
+   if(Math.hypot(x*step,y*step)<=radius)offsets.push(y*nx+x);
+  const base=z*plane;
+  dilated.fill(0);
+  for(let y=extent;y<ny-extent;y++)for(let x=extent;x<nx-extent;x++){
+   const i=y*nx+x;
+   if(solid[base+i])for(const d of offsets)dilated[i+d]=1;
+  }
+  for(let y=extent;y<ny-extent;y++)for(let x=extent;x<nx-extent;x++){
+   const i=y*nx+x;
+   if(!solid[base+i]&&offsets.every(d=>dilated[i+d]))supported[base+i]=1;
+  }
+ }
+ return supported;
+}
+
 const iso=.465731;
 
 /** Reconstruct the envelope from the registered muscle/bone mask. Eliminate
