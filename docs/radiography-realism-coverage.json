@@ -185,13 +185,13 @@
       "id": "tibfib-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check tibial/fibular alignment and coverage of knee and ankle."
+      "nextGate": "Draft shared skin and checked whole tibial/fibular bounds preserve joint-end coverage. Compare AP alignment and cortical detail against the acquired reference."
     },
     {
       "id": "tibfib-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Confirm the expected shaft overlap and identify both joint ends."
+      "nextGate": "Draft shared support keeps the full limb before the detector with both joint ends in the nominal field. Qualify lateral shaft overlap and cortical detail against the acquired reference."
     },
     {
       "id": "ankle-ap",

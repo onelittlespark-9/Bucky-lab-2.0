@@ -61,6 +61,8 @@ from this reconstruction. In held commit [900f6f8](https://github.com/onelittles
 
 [AP and lateral knee surface evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/81f7af8fd1c6d2a68447d6b9a6b59ba5be7f2353/docs/knee-shared-surface-review.md): the draft replaces visible grid steps in the shared patient surface, not its colour alone. The same envelope changes attenuation in the actual X-ray. Neutral AP and 0°/25° lateral browser views were compared; ankle and tibia/fibula controls stayed unchanged. The synthetic skin, extreme-angle fit, kinematics, contact and clinical-style cortical/trabecular review remain open. The knee entries are still functional baselines only.
 
+[AP and lateral tibia/fibula evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/265cacc7296d1080c9402c98f05fd4094a2a468a/docs/lower-leg-shared-surface-review.md): the same synthetic shared skin now produces smoother contours before and after exposure. The long lower leg remains in front of the receptor in all four checked poses, with both tibial/fibular ends on the unchanged detector. Neighbouring knee and ankle views are unchanged in the comparison. Do not confuse source landmark coverage with clinical comparative realism or integrated knee/ankle articulation.
+
 ## Source-checked implementation notes
 
 ### T1: cross-table lateral hip
