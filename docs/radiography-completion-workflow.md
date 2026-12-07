@@ -91,6 +91,10 @@ adjustable trolley deck, or withholds the check if the beam misses the panel.
 This is a centre-ray check, not full-field clearance. The native lower-leg
 review rejects a fixed knee hinge because of bone overlap, so exposure and
 assessment remain disabled. See [implementation notes](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/017ae08972fa89544aefe6971e19f894b65db782/docs/adapted-horizontal-beam-hip.md).
+The model's optical detector preview now also uses smooth connected normals
+and finer display sampling. It retains the same source geometry and
+obstruction feedback; matched standard AP hip exposures are unchanged.
+See [the optical comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c104e7a674ed2063c6707b8681fbe999ae1d6064/docs/adapted-hip-skin-optics.md).
 [University of Missouri clinical preceptor guide](https://umsystem.pressbooks.pub/proceduresrev/chapter/hip/).
 
 ### T2: true axial, upright Garth and seated options
