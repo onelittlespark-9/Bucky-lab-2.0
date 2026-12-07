@@ -1,3 +1,4 @@
+import {parseAbdomenLandmarks,type AbdomenLandmark} from './abdomen-field-guide';
 import type {RegionalMesh} from './regional-mesh';
 import {densityRegionSlug,type RegisteredDensityRegion} from './registered-density-regions';
 import type {ElbowSettings} from './mesh-elbow';
@@ -6,7 +7,7 @@ import {simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
 import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
 type V=[number,number,number];
-export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V};
+export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V;abdomenLandmarks?:readonly AbdomenLandmark[]};
 export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
 export const ABDOMEN_SOURCE='TotalSegmentator v2.0.1 s1397 / PyVista, CC BY 4.0';
 const index=(x:number,y:number,z:number,nx:number,ny:number)=>(z*ny+y)*nx+x;
@@ -64,14 +65,15 @@ export async function loadAbdomenDensity(region:RegisteredDensityRegion='Abdomen
  const root='/anatomy/registered-'+densityRegionSlug(region)+'/';
  const [meta,asset]=await Promise.all([fetch(root+'source.json'),fetch(root+'density.bin')]);
  if(!meta.ok||!asset.ok)throw Error('Registered abdominal density source unavailable');
- const m=await meta.json() as {dimensions:V;spacingMm:V;centre:V;sha256:string;source:string};
+ const m=await meta.json() as {dimensions:V;spacingMm:V;centre:V;sha256:string;source:string;landmarks?:unknown;sourceBounds?:{z0?:number}};
  if(m.source!==ABDOMEN_SOURCE||!m.dimensions.every(v=>Number.isInteger(v)&&v>0)||!m.spacingMm.every(v=>v>0&&Number.isFinite(v)))throw Error('Invalid abdomen source metadata');
  const bytes=await asset.arrayBuffer();
  if(bytes.byteLength!==m.dimensions.reduce((a,b)=>a*b,1)*2)throw Error('Abdominal density size mismatch');
  const hash=await sha256(bytes);
  if(hash!==m.sha256)throw Error('Abdominal density integrity mismatch');
  const hu=new Int16Array(bytes.byteLength/2),view=new DataView(bytes);for(let i=0;i<hu.length;i++)hu[i]=view.getInt16(i*2,true);
- const model=densityMesh({region,hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre});
+ const abdomenLandmarks=region==='Abdomen'?parseAbdomenLandmarks(m.landmarks,m.dimensions,m.sourceBounds?.z0):undefined;
+ const model=densityMesh({region,hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre,abdomenLandmarks});
  model.densityRoomContext=await contextForRegion(region,hash,m.spacingMm).catch(()=>undefined);
  return model;
 }

@@ -8,3 +8,8 @@
 .recommended-centring::before,.recommended-centring::after{content:'';position:absolute;inset:50% auto auto 50%;background:#a2fbff;transform:translate(-50%,-50%)}
 .recommended-centring::before{width:22px;height:2px}.recommended-centring::after{width:2px;height:22px}
 .aoi-position-warning{position:absolute;inset:auto 6px 6px;z-index:4;margin:0;padding:6px;background:#102c35;color:#ecffff;font-size:12px;pointer-events:none}
+
+.abdomen-landmark-outline{position:absolute;box-sizing:border-box;border:1px solid #a7f5dd;background:#0b4b4b24;pointer-events:none;color:#e6fffb}
+.abdomen-landmark-outline span{position:absolute;left:2px;top:2px;font-size:.68rem;line-height:1.1;background:#143936;padding:2px 3px;border-radius:3px;white-space:nowrap}
+.abdomen-landmark-coverage{margin:.65rem 0;padding:.65rem .8rem;border:1px solid #5d7f8e;border-radius:8px;background:#172e3a}
+.abdomen-landmark-coverage ul{margin:.35rem 0 .55rem;padding-left:1.25rem}

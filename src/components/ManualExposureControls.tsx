@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 import type {ElbowSettings} from '../core/mesh-elbow';
-import {changeField,fieldCentre,critiqueExposure,type ExposureMode,type Field,type FieldPoint} from '../core/manual-exposure';
+import {changeField,fieldCentre,critiqueExposure,intersection,type ExposureMode,type Field,type FieldPoint} from '../core/manual-exposure';
 import {facialContactText,type FacialContact} from '../core/facial-contact';
 import {exposureReference} from '../core/exposure-reference-library';
+import {ABDOMEN_SOURCE_COVERAGE_LIMIT,type AbdomenFieldLandmark} from '../core/abdomen-field-guide';
 import './ManualExposureControls.css';
 export function AcquisitionMode({mode,showAOI,onMode,onAOI,assisted,onFresh,positioningOnly=false}:{assisted:boolean;positioningOnly?:boolean;onFresh:()=>void;mode:ExposureMode;showAOI:boolean;onMode:(m:ExposureMode)=>void;onAOI:(v:boolean)=>void}){
  return <section className="manual-acquisition" aria-label="Acquisition mode"><div className="sim-console-title">ACQUISITION MODE</div><div className="acquisition-mode-buttons"><button aria-pressed={mode==='preset'} onClick={()=>onMode('preset')}>Preset exposure</button><button aria-pressed={mode==='manual'} onClick={()=>onMode('manual')}>Manual exposure</button></div><label className="aoi-switch"><input type="checkbox" role="switch" checked={showAOI} onChange={e=>onAOI(e.target.checked)}/>Show recommended area of interest</label><small>{positioningOnly?'Practise setup and collimation. This preview cannot assess the anatomy or count as image practice.':mode==='preset'?'Projection exposure preset. Automated critique is disabled.':'Set all factors, centre and collimate yourself. Record your own judgement after an independent exposure.'}</small>{assisted&&<p>Assistance used for this attempt. <button type="button" onClick={onFresh}>Start fresh manual attempt</button></p>}</section>
@@ -13,17 +14,39 @@ export function ManualFieldControls({field,w,h,onChange}:{field:Field;w:number;h
  const values=[{name:'Horizontal centring (mm)',key:'cx',value:c.x-w/2,min:-w/2,max:w/2,offset:w/2},{name:'Vertical centring (mm)',key:'cy',value:c.y-h/2,min:-h/2,max:h/2,offset:h/2},{name:'Collimation width (mm)',key:'width',value:field.width,min:0,max:w,offset:0},{name:'Collimation height (mm)',key:'height',value:field.height,min:0,max:h,offset:0}] as const;
  return <section className="manual-acquisition" aria-label="Precise centring and collimation"><div className="sim-console-title">PRECISE CENTRING &amp; COLLIMATION</div><small>Use the tube’s-eye arrows to open the jaws, or enter exact values here. Positive centring is right and down.</small><div className="precise-field-grid">{values.map(v=><label key={v.key}>{v.name}<input type="number" inputMode="numeric" min={v.min} max={v.max} step="1" value={Math.round(v.value)} aria-label={v.name} onChange={e=>{if(e.target.value!==''&&Number.isFinite(e.target.valueAsNumber))onChange(changeField(field,w,h,v.key,e.target.valueAsNumber+v.offset))}}/></label>)}</div></section>
 }
-export function RecommendedAOI({field,w,h,transform,basis,position,centering}:{field:Field;w:number;h:number;transform?:(f:Field)=>Field;basis:string;position:RadiographicPosition;centering?:FieldPoint}){
+export function RecommendedAOI({field,w,h,transform,basis,position,centering,abdomenLandmarks}:{field:Field;w:number;h:number;transform?:(f:Field)=>Field;basis:string;position:RadiographicPosition;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[]}){
  const x=Math.max(0,field.x),y=Math.max(0,field.y),width=Math.max(0,Math.min(w,field.x+field.width)-x),height=Math.max(0,Math.min(h,field.y+field.height)-y);
  const fit=field.x>=0&&field.y>=0&&field.x+field.width<=w&&field.y+field.height<=h;
  const project=({x,y,width,height}:Field)=>{const f={x:x/w*100,y:y/h*100,width:width/w*100,height:height/h*100};return transform?transform(f):f;};
- const d=project(centering?{x,y,width,height}:field);
+ const d=project(centering||abdomenLandmarks?{x,y,width,height}:field);
  const mark=centering&&centering.x>=0&&centering.x<=w&&centering.y>=0&&centering.y<=h?project({...centering,width:0,height:0}):null;
- return <>{d.width>0&&d.height>0&&<div className="recommended-aoi" data-testid="recommended-aoi" title={basis+' '+exposureReference(position.id).areaOfInterest} style={{left:d.x+'%',top:d.y+'%',width:d.width+'%',height:d.height+'%'}}><span>{centering&&!fit?'AOI EXTENDS OFF RECEPTOR':'RECOMMENDED AOI · GUIDE'}</span></div>}
+ return <>{d.width>0&&d.height>0&&<div className="recommended-aoi" data-testid="recommended-aoi" title={basis+' '+exposureReference(position.id).areaOfInterest} style={{left:d.x+'%',top:d.y+'%',width:d.width+'%',height:d.height+'%'}}>{!abdomenLandmarks&&<span>{centering&&!fit?'AOI EXTENDS OFF RECEPTOR':'RECOMMENDED AOI · GUIDE'}</span>}</div>}
+ {abdomenLandmarks?.map(({id,name,field:f})=>{
+  const left=Math.max(0,f.x),top=Math.max(0,f.y),right=Math.min(w,f.x+f.width),bottom=Math.min(h,f.y+f.height);
+  if(right<=left||bottom<=top)return null;
+  const b=project({x:left,y:top,width:right-left,height:bottom-top});
+  return <div key={id} className="abdomen-landmark-outline" data-testid={'abdomen-outline-'+id} title={name+' source bounds'} style={{left:b.x+'%',top:b.y+'%',width:b.width+'%',height:b.height+'%'}}><span>{name}</span></div>;
+ })}
  {mark&&<div className="recommended-centring" data-testid="facial-centring-guide" role="img" aria-label="Approximate lower orbital rim centring guide" title="Approximate lower orbital rim midpoint. The dashed box is the coverage guide." style={{left:mark.x+'%',top:mark.y+'%'}}/>}
  {centering&&(!fit||!mark)&&<p className="aoi-position-warning" role="status">Part of the facial guide is outside the receptor. Reposition the head to bring it into view.</p>}</>;
 }
-export function ExposureCritique({position,settings,target,centering,faceContact,w,h,result,basis,reviewed,onReview}:{position:RadiographicPosition;settings:ElbowSettings;target:Field;centering?:FieldPoint;faceContact?:FacialContact;w:number;h:number;result:Parameters<typeof critiqueExposure>[5];basis:string;reviewed:boolean;onReview:()=>void}){
+export function AbdomenLandmarkCoverage({landmarks,field,w,h}:{landmarks:readonly AbdomenFieldLandmark[];field:Field;w:number;h:number}){
+ const panel={x:0,y:0,width:w,height:h};
+ const x=Math.max(0,field.x),y=Math.max(0,field.y),right=Math.min(w,field.x+field.width),bottom=Math.min(h,field.y+field.height);
+ const captured={x,y,width:Math.max(0,right-x),height:Math.max(0,bottom-y)};
+ const open=field.width>0&&field.height>0;
+ return <div className="abdomen-landmark-coverage" data-testid="abdomen-landmark-coverage">
+  <strong>Abdominal landmark coverage</strong>
+  <ul>{landmarks.map(({id,name,field:f})=>{
+   const area=f.width*f.height,inside=intersection(panel,f)/area,hit=intersection(captured,f)/area;
+   const state=inside<.999?'extends off the receptor':!open?'collimators closed':hit<.001?'outside the field':hit<.999?'partly outside the field':'within the field';
+   return <li key={id} data-testid={'abdomen-coverage-'+id}>{name}: {state}{open&&inside<.999&&hit<.999?' ('+(hit*100).toFixed(0)+'% of bounds in the field)':''}.</li>;
+  })}</ul>
+  <small>These are projected source bounds, not a check of organ visibility or complete abdominal coverage. {ABDOMEN_SOURCE_COVERAGE_LIMIT}</small>
+ </div>;
+}
+
+export function ExposureCritique({position,settings,target,centering,faceContact,w,h,result,basis,abdomenLandmarks,reviewed,onReview}:{position:RadiographicPosition;settings:ElbowSettings;target:Field;centering?:FieldPoint;faceContact?:FacialContact;w:number;h:number;result:Parameters<typeof critiqueExposure>[5];basis:string;abdomenLandmarks?:readonly AbdomenFieldLandmark[];reviewed:boolean;onReview:()=>void}){
  const [observation,setObservation]=useState('');
  const [decision,setDecision]=useState('');
  if(!reviewed)return <section className="manual-acquisition" aria-label="Independent PLATECAANN review">
@@ -39,7 +62,7 @@ export function ExposureCritique({position,settings,target,centering,faceContact
  return <section className="manual-acquisition exposure-critique" data-testid="manual-exposure-critique" aria-label="Manual radiograph critical analysis">
  <div className="sim-console-title">CRITICAL IMAGE ANALYSIS</div><p>Manual exposure · independent practice. Educational technical assessment, not a clinical report or automated pass.</p>
  <p><strong>Your decision:</strong> {decision}. {observation}</p>
- <h3>Area of interest &amp; collimation</h3><p>Required anatomy: {q.guide.areaOfInterest}</p><p>Field {fmt(q.fieldWidth/10)} × {fmt(q.fieldHeight/10)} cm; {fmt(q.coverage)}% of the teaching target rectangle captured; {fmt(q.outside)}% of field outside receptor; {fmt(q.excess)}% of the captured field outside the target rectangle.</p><p>{q.coverage<100?'Potential cut-off: check the missing anatomy; adjust centring and field before considering a justified repeat.':'Teaching target is largely covered. Confirm all required anatomy is demonstrated before acceptance.'} {q.excess>0?'Field extends beyond the teaching target; consider tighter restriction without excluding required anatomy.':''} {q.outside>0?'Part of the irradiated field misses the receptor. Review beam alignment and field size.':''}</p><small>{basis} Rectangular overlap is a geometry proxy, not the percentage of diagnostic anatomy visible.</small>
+ <h3>Area of interest &amp; collimation</h3>{abdomenLandmarks&&<AbdomenLandmarkCoverage landmarks={abdomenLandmarks} field={settings.field} w={w} h={h}/>}<p>Required anatomy: {q.guide.areaOfInterest}</p><p>Field {fmt(q.fieldWidth/10)} × {fmt(q.fieldHeight/10)} cm; {fmt(q.coverage)}% of the teaching target rectangle captured; {fmt(q.outside)}% of field outside receptor; {fmt(q.excess)}% of the captured field outside the target rectangle.</p><p>{q.coverage<100?'Potential cut-off: check the missing anatomy; adjust centring and field before considering a justified repeat.':abdomenLandmarks?'The landmark bounds fit; this does not establish complete abdomen coverage.':'Teaching target is largely covered. Confirm all required anatomy is demonstrated before acceptance.'} {q.excess>0?'Field extends beyond the teaching target; consider tighter restriction without excluding required anatomy.':''} {q.outside>0?'Part of the irradiated field misses the receptor. Review beam alignment and field size.':''}</p><small>{basis} Rectangular overlap is a geometry proxy, not the percentage of diagnostic anatomy visible.</small>
  <h3>Centring &amp; positioning</h3><p>Field centre relative to {centering?'the model’s lower orbital rim midpoint':'the target centre'}: {fmt(q.dx)} mm horizontal, {fmt(q.dy)} mm vertical. {Math.round(q.dx)!==0||Math.round(q.dy)!==0?'Centre is displaced from the teaching target; check the palpable landmark and anatomy-to-receptor alignment.':'Centre is near the teaching target; verify the anatomical landmark.'}</p><p>Expected centring: {q.guide.centringPoint} Axial rotation adjustment {q.rotation}°; tube angle differs from the preset by {fmt(q.angleDifference)}°.</p><ul>{q.guide.rotationChecks.map(v=><li key={v}>{v}</li>)}</ul>{faceContact&&<p data-testid="facial-contact-review">{facialContactText(faceContact)} A close chin alone does not show that the nose and chin both touch.</p>}
  <h3>Exposure factors &amp; image formation</h3><p>Acquired: {q.kVp} kVp · {q.mAs} mAs · {q.sid} cm SID · {q.grid?'grid in':'no grid'}. Teaching reference: {ref.kVp} kVp · {ref.mAs} mAs · {ref.sidCm} cm.</p><p>Approximate incident fluence relative to reference: {q.fluenceRatio.toFixed(2)}×. {q.fluenceRatio<1?'Lower modelled output may increase quantum noise, particularly through thick anatomy.':q.fluenceRatio>1?'Higher modelled output warrants scrutiny for unnecessary exposure; do not judge dose from digital brightness.':'Output is broadly comparable to the simulator reference, but adequacy depends on attenuation and the clinical question.'} {q.kVp<ref.kVp?'Lower kVp changes penetration and subject contrast.':q.kVp>ref.kVp?'Higher kVp changes penetration, scatter and subject contrast.':''} {q.sid!==ref.sidCm?'SID changes fluence and magnification; consider inverse-square compensation and geometry.':''}</p>
  <p>Grid {q.grid?'reduces modelled scatter and primary transmission':'is absent; scatter may reduce contrast in thicker anatomy'}. {q.meanPrimary!==null&&<>Mean primary signal within attenuating pixels: {q.meanPrimary.toFixed(1)} arbitrary counts. </>}{q.scatterFraction!==null&&<>Modelled scatter fraction: {fmt(q.scatterFraction)}%.</>}</p><small>These are uncalibrated model quantities, not EI, KAP or patient dose. Relative fluence ignores patient thickness and AEC; no clinical exposure limits are inferred.</small>
