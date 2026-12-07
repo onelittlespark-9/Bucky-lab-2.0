@@ -23,7 +23,13 @@
       "id": "abdomen-ap-supine",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Check coverage and distinguish gas, abdominal soft tissue, psoas outlines and bony landmarks."
+      "nextGate": "Compare bowel gas, psoas outlines and bony landmarks against an independent same-projection reference. Neither contrast recovery nor the named kidney/bladder coverage guide qualifies the inferior pubic boundary.",
+      "evidence": {
+        "revision": "9655b78f4192510407632703d6882eea107f08b7",
+        "pose": "Registered s1397 neutral AP supine, 73 kVp, 25 mAs, 110 cm, 280 × 430 mm, grid on",
+        "images": "Matched 390 and 1280 px production screenshots in the AP abdomen detector review",
+        "checks": "Exact shared patient and primary rays; sampled grey-level separation 12 to 74; adjacent pelvis and lumbar AP unchanged; lower source coverage remains unqualified."
+      }
     },
     {
       "id": "pelvis-ap",

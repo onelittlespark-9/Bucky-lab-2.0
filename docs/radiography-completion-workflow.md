@@ -95,6 +95,13 @@ with the guide enabled or after independent manual review. Matched
 abdomen and pelvis normal acquisitions are unchanged. See
 [the registered field review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f8c265d4d3bcbd2b01e13358c1c4b3074370634e/docs/abdomen-registered-landmark-guide.md).
 
+The registered AP supine abdomen also retains much more detector contrast
+between the central bony column and the lateral soft-tissue/gas window.
+An improved scatter approximation removes the bright field-edge bands;
+the primary rays and both positioning views are unchanged. The sampled
+grey-level separation increased from 12 to 74/255. Clinical visibility
+and source completeness remain open. See [the matched detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/9655b78f4192510407632703d6882eea107f08b7/docs/abdomen-detector-review.md).
+
 ### T1: cross-table lateral hip
 
 Use the simulated Danelius–Miller scenario as the first adapted view.
