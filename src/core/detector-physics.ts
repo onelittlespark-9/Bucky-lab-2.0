@@ -4,7 +4,8 @@ export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scat
  * The legacy broad source is otherwise retained for unrelated projections. */
 export function regionalScatterModel(region:string,projection='',sourceKind?:string):DetectorOptions['scatterModel']{
  const registeredFrontal=region==='Chest'&&sourceKind==='radregistry-credited-candidate'&&/^(AP|PA)\b/i.test(projection);
- return region==='Facial bones'||registeredFrontal?'transmitted-single-scatter':undefined;
+ const registeredSupineAbdomen=region==='Abdomen'&&projection==='AP supine'&&sourceKind==='registered-regional-density';
+ return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen?'transmitted-single-scatter':undefined;
 }
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function rng(seed:number){let x=(seed|0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)+.5)/4294967296;};}
