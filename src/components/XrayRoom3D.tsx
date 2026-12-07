@@ -5,7 +5,7 @@ import {patientSurfaceTone} from '../core/patient-surface-tone';
 import {roomSurfaceNormals} from '../core/room-surface-normals';
 
 type V=[number,number,number];
-type Camera={azimuth:number;elevation:number;zoom:number;focus:boolean};
+type Camera={azimuth:number;elevation:number;zoom:number;focus:boolean;fullSurface?:boolean};
 // Keep the CSS camera and pointer coordinates unchanged. A bounded 2×
 // backing canvas gives four depth-tested samples per logical pixel even
 // when devicePixelRatio is 1, instead of magnifying jagged skin edges.
@@ -90,9 +90,11 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
   });
   canvas.dataset.fittedFramePaddingPx=(Math.min(...padding)/roomSamples).toFixed(2);
   canvas.dataset.fittedAnatomyTopMm=bounds.hi[1].toFixed(2);
+  canvas.dataset.fittedAnatomyBottomMm=bounds.lo[1].toFixed(2);
  }else{
   delete canvas.dataset.fittedFramePaddingPx;
   delete canvas.dataset.fittedAnatomyTopMm;
+  delete canvas.dataset.fittedAnatomyBottomMm;
  }
  const beam=fieldGeometry(g);
  const skinDepth=new Float32Array(n).fill(-Infinity),skinPixels=new Uint8ClampedArray(n*3);
@@ -185,13 +187,14 @@ function render(canvas:HTMLCanvasElement,g:RoomGeometry,anatomy:RoomAnatomy|null
  let count=0;for(const t of tags)count+=t;
  canvas.dataset.anatomyPixels=String(Math.round(count/roomSamples**2));canvas.dataset.rendered='true';canvas.dataset.renderer='software-3d';
 }
-export function XrayRoom3D({geometry:g,anatomy,light,tube,fitAnatomy=false,context=false}:{geometry:RoomGeometry;anatomy:RoomAnatomy|null;light:boolean;tube:boolean;fitAnatomy?:boolean;context?:boolean}){
+export function XrayRoom3D({geometry:g,anatomy,light,tube,fitAnatomy=false,context=false,fullPatientSurface=false}:{geometry:RoomGeometry;anatomy:RoomAnatomy|null;light:boolean;tube:boolean;fitAnatomy?:boolean;context?:boolean;fullPatientSurface?:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null),host=useRef<HTMLDivElement>(null);
  const [cam,setCam]=useState<Camera>(initialCamera),[size,setSize]=useState({width:460,height:320});
  const contextualCamera:Camera=context&&g.beam==='vertical'?{...initialCamera,azimuth:127,elevation:47}:initialCamera;
  const initialized=useRef(false);
  useEffect(()=>{if(context&&!initialized.current){initialized.current=true;setCam(contextualCamera);}},[context,g.beam]);
- const bounds=useMemo(()=>fitAnatomy?anatomyBounds(anatomy):null,[fitAnatomy,anatomy]);
+ const fit=fitAnatomy||(fullPatientSurface&&!!cam.fullSurface);
+ const bounds=useMemo(()=>fit?anatomyBounds(anatomy):null,[fit,anatomy]);
  const skin=anatomy?.skin?.positions;
  const opticalNormals=anatomy?.skin?.opticalNormals;
  const skinNormals=useMemo(()=>skin?(opticalNormals?.length===skin.length?opticalNormals:roomSurfaceNormals(skin)):null,[skin,opticalNormals]);
@@ -204,5 +207,5 @@ export function XrayRoom3D({geometry:g,anatomy,light,tube,fitAnatomy=false,conte
  function move(e:PointerEvent<HTMLCanvasElement>){const d=drag.current;if(d)setCam(s=>({...s,azimuth:d.az+(e.clientX-d.x)*.45,elevation:clamp(d.el-(e.clientY-d.y)*.45,-75,80)}));}
  return <div data-testid="room-3d" className="room-3d"><div ref={host} style={{width:'100%',touchAction:'none'}}>
  <canvas ref={canvas} width={size.width*roomSamples} height={size.height*roomSamples} data-testid="room-3d-canvas" aria-label="Interactive three-dimensional regional X-ray room" style={{display:'block',width:'100%',height:'auto',touchAction:'none',borderRadius:8}} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}/>
- </div><div className="room-toolbar room-view-controls"><button type="button" aria-pressed={!cam.focus} onClick={()=>setCam({...initialCamera,focus:false})}>Room overview</button><button type="button" aria-pressed={cam.focus} onClick={()=>setCam({...contextualCamera,focus:true,elevation:context?contextualCamera.elevation:34})}>Focus anatomy</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom*1.2,.5,3)}))}>Zoom in</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom/1.2,.5,3)}))}>Zoom out</button></div><small>Drag to orbit · zoom or focus without changing acquisition geometry.{context?' The preview includes surrounding anatomy from the same scan. Only the selected region is exposed.':''}</small></div>;
+ </div><div className="room-toolbar room-view-controls"><button type="button" aria-pressed={!cam.focus} onClick={()=>setCam({...initialCamera,focus:false})}>Room overview</button><button type="button" aria-pressed={cam.focus&&!(fullPatientSurface&&cam.fullSurface)} onClick={()=>setCam({...contextualCamera,focus:true,elevation:context?contextualCamera.elevation:34})}>Focus anatomy</button>{fullPatientSurface&&<button type="button" aria-pressed={!!cam.fullSurface} onClick={()=>setCam({...cam,focus:true,fullSurface:true,zoom:1})}>Full patient surface</button>}<button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom*1.2,.5,3)}))}>Zoom in</button><button type="button" onClick={()=>setCam(s=>({...s,zoom:clamp(s.zoom/1.2,.5,3)}))}>Zoom out</button></div><small>Drag to orbit · zoom or focus without changing acquisition geometry.{context?' The preview includes surrounding anatomy from the same scan. Only the selected region is exposed.':''}{fullPatientSurface?' Full patient surface fits the same rigid skin already used in the simulation. The opening of the beam and acquired image are unchanged.':''}</small></div>;
 }

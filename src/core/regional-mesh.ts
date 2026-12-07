@@ -90,6 +90,16 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
  const selected=Uint8Array.from(pose.layers,l=>l<(pose.boneCount??3)?1:0);
  return {...displaySubset(pose,selected,1),kind:'triangles' as const};
 }
+/** The default frontal chest pack already has the full registered exterior.
+ * Select those exact posed triangles for the room, including outside the ROI. */
+export function fullFrontalChestExterior(pose:PosedElbow,registration:RegionalRegistration,projection:string,opacity:number){
+ if(registration.region!=='Chest'||registration.sourceKind!=='radregistry-credited-candidate'||opacity!==1||!/^(AP|PA)\b/i.test(projection))return null;
+ const layer=registration.materials?.indexOf('envelope')??-1;
+ if(layer<0)return null;
+ return {positions:new Float32Array(0),colours:new Float32Array(0),kind:'triangles' as const,
+  skin:{...displaySubset(pose,Uint8Array.from(pose.layers,l=>l===layer?1:0),1),opacity}};
+}
+
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
 export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
  // The density shell is already a full regional crop. Do not reclip it
