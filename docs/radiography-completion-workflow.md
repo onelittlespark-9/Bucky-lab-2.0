@@ -79,6 +79,12 @@ lateral-room control are byte-identical. This restores visible context;
 skin realism, articulation and comparative radiograph validation remain
 open. See [the exterior review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/258bdb53c2ea0b98ee22130ad1cd002fb90c1a97/docs/frontal-chest-full-exterior.md).
 
+A detector-only update also restores separation of existing lung markings,
+central soft tissue and diaphragms in the registered PA/AP exposures.
+Geometry, primary attenuation and field masks remain exact. Lateral and
+unrelated controls remain unchanged. This is not comparative clinical
+qualification. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/d0aac059d62f3114f637dfe027e9be8dc082defc/docs/frontal-chest-detector-review.md).
+
 ### T1: cross-table lateral hip
 
 Use the simulated Danelius–Miller scenario as the first adapted view.
