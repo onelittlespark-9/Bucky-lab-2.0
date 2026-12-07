@@ -3,3 +3,8 @@
 .precise-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
 .manual-acquisition .precise-field-grid label{display:flex;flex-direction:column;margin:0;justify-content:space-between}
 .precise-field-grid input{width:100%;min-height:44px;padding:6px 8px;font-size:16px;color:#e8f0f7;background:#13283a;border:1px solid #47647d;border-radius:7px}
+
+.recommended-centring{position:absolute;pointer-events:none;z-index:10;width:16px;height:16px;transform:translate(-50%,-50%);border:2px solid #74f5ff;border-radius:50%;box-shadow:0 0 0 2px #122c3b}
+.recommended-centring::before,.recommended-centring::after{content:'';position:absolute;inset:50% auto auto 50%;background:#a2fbff;transform:translate(-50%,-50%)}
+.recommended-centring::before{width:22px;height:2px}.recommended-centring::after{width:2px;height:22px}
+.aoi-position-warning{position:absolute;inset:auto 6px 6px;z-index:4;margin:0;padding:6px;background:#102c35;color:#ecffff;font-size:12px;pointer-events:none}

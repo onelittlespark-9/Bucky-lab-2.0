@@ -1,8 +1,11 @@
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import type {RadiographicPosition} from './radiographic-positions';
 import {receptorPoint} from './room-surface-projection';
+import {facialTeachingTarget} from './facial-guidance';
 import {exposureReference} from './exposure-reference-library';
-export type Field={x:number;y:number;width:number;height:number};
+export type FieldPoint={x:number;y:number};
+export type Field=FieldPoint&{width:number;height:number};
+export type TeachingTarget={field:Field;centering?:FieldPoint;basis:string};
 export type ExposureMode='preset'|'manual';
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export const closedField=(w:number,h:number):Field=>({x:w/2,y:h/2,width:0,height:0});
@@ -43,7 +46,10 @@ export function forearmTarget(position:RadiographicPosition,pose:PosedElbow,w:nu
  }
  return x1>x0&&y1>y0?{x:x0-8,y:y0-8,width:x1-x0+16,height:y1-y0+16}:null;
 }
-export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):{field:Field;basis:string}{
+export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):TeachingTarget{
+ if(position.region==='Facial bones'&&pose.facialGuide){
+  const target=facialTeachingTarget(pose.facialGuide,w,h,s);if(target)return target;
+ }
  if(position.region==='Forearm'){
   const field=forearmTarget(position,pose,w,h,s);
   if(field)return {field,basis:'Projected radius, ulna, proximal carpals and distal humerus plus an 8 mm teaching margin. This measures coverage, not elbow flexion or joint alignment.'};
@@ -64,12 +70,12 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
  return {field:{x:(1-fraction)*w/2+s.patientX,y:(1-fraction)*h/2+(elbow?s.patientY:-s.patientY),width:w*fraction,height:h*fraction},basis:'Approximate regional teaching window translated with the patient; not a segmented anatomical boundary or verified centring landmark.'};
 }
 type DetectorData={fieldMask:Uint8Array;lineIntegral:Float32Array;detectorResponse?:{primary:Float32Array;scatter:Float32Array}|null};
-export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,target:Field,w:number,h:number,data:DetectorData){
+export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,target:Field,w:number,h:number,data:DetectorData,centering?:FieldPoint){
  const f=s.field,receptor={x:0,y:0,width:w,height:h};
  const inside={x:Math.max(0,f.x),y:Math.max(0,f.y),width:Math.max(0,Math.min(w,f.x+f.width)-Math.max(0,f.x)),height:Math.max(0,Math.min(h,f.y+f.height)-Math.max(0,f.y))};
  const coverage=100*intersection(inside,target)/Math.max(1,target.width*target.height);
  const outside=100*(1-intersection(f,receptor)/Math.max(1,f.width*f.height));
- const c=fieldCentre(f),t=fieldCentre(target),dx=c.x-t.x,dy=c.y-t.y;
+ const c=fieldCentre(f),t=centering??fieldCentre(target),dx=c.x-t.x,dy=c.y-t.y;
  const excess=100*(1-intersection(inside,target)/Math.max(1,inside.width*inside.height));
  const ref=position.exposure,dist=s.sidCm??ref.sidCm;
  const fluenceRatio=s.mAs/ref.mAs*(ref.sidCm/dist)**2*(s.kVp/ref.kVp)**1.5;
