@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {chromium,webkit} from 'playwright';
+import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+
+const base=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
+const original=process.env.FEMUR_BASELINE_URL,output=process.env.FEMUR_EVIDENCE_DIR??'/tmp/femur-browser';
+const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-gpu']});
+try{
+ await mkdir(output,{recursive:true});
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:850},isMobile:width===390,hasTouch:width===390,deviceScaleFactor:1,reducedMotion:'reduce'});
+  page.setDefaultTimeout(60000);
+  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const inspect=page.getByTestId('tube-eye-viewport').locator('canvas');
+  const room=page.getByTestId('room-3d-canvas');
+  const capture=async(canvas,name)=>{const data=await canvas.evaluate(c=>c.toDataURL());if(name)await writeFile(output+'/'+width+'-'+name+'.png',Buffer.from(data.split(',')[1],'base64'));return data;};
+  async function setup(url,region,projection){
+   await page.goto(url);
+   await page.getByRole('button',{name:'Radiography',exact:true}).click();
+   await page.locator('.exam-selection .area-card').filter({has:page.getByText(region,{exact:true})}).click();
+   await page.locator('.exam-selection .area-card').filter({has:page.getByText(projection,{exact:true})}).click();
+   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
+   await expectClosedCollimation(page);
+  }
+  async function eye(){
+   await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
+  }
+  async function expose(w,h){
+   await openCollimation(page,w,h);
+   await page.getByTestId('sim-expose').click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+   assert.ok(Number(await inspect.getAttribute('data-attenuating-pixels'))>1000);
+  }
+  for(const projection of ['AP','Lateral']){
+   const key=projection.toLowerCase();
+   if(original){
+    await setup(original,'Femur',projection);
+    await capture(room,key+'-old-room');await eye();await capture(inspect,key+'-old-eye');await expose();await capture(inspect,key+'-old-ray');
+   }
+   await setup(base,'Femur',projection);
+   const selector=page.getByRole('region',{name:'Femur exposure fields'});
+   const proximal=selector.getByRole('button',{name:'Proximal (hip end)'});
+   const distal=selector.getByRole('button',{name:'Distal (knee end)'});
+   assert.equal(await proximal.getAttribute('aria-pressed'),'true');
+   assert.equal(await page.getByLabel('Collimation height (mm)',{exact:true}).getAttribute('max'),'430');
+   await capture(room,key+'-proximal-room');await eye();await capture(inspect,key+'-proximal-eye');
+   const save=page.getByRole('button',{name:'Save this field'});
+   assert.equal(await page.getByRole('slider',{name:'Vertical position (mm)'}).inputValue(),'-105');
+   await expose(140,85);
+   assert.ok(await save.isDisabled());
+   assert.match(await page.getByTestId('femur-field-coverage').innerText(),/cut off/);
+   assert.equal(await page.getByTestId('femur-saved-fields').count(),0);
+   assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),0);
+   await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+   await expose();
+   assert.ok(await save.isEnabled());
+   const first=await capture(inspect,key+'-proximal-ray');
+   await save.click();
+   const saved=page.getByTestId('femur-saved-fields');
+   const proximalImage=saved.getByLabel('Saved Proximal (hip end) radiograph',{exact:true});
+   assert.match(await saved.innerText(),/single view does not cover/);
+   assert.equal(await capture(proximalImage),first);
+   await distal.click();
+   assert.equal(await distal.getAttribute('aria-pressed'),'true');
+   assert.equal(await page.getByRole('slider',{name:'Vertical position (mm)'}).inputValue(),'105');
+   await expectClosedCollimation(page);
+   await capture(inspect,key+'-distal-eye');await expose();
+   assert.ok(await save.isEnabled());
+   const second=await capture(inspect,key+'-distal-ray');
+   assert.notEqual(first,second,'Changing patient position must change the acquired image');
+   await save.click();
+   assert.match(await saved.innerText(),/Both fields saved/);
+   assert.equal(await capture(proximalImage),first);
+   assert.equal(await capture(saved.getByLabel('Saved Distal (knee end) radiograph',{exact:true})),second);
+   await page.getByRole('slider',{name:'Rotation (°)'}).fill('10');
+   assert.equal(await saved.count(),0,'Do not compare saved images made with another axial rotation');
+   assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),0);
+   console.log('PASS',width,projection,'cutoff rejected, distinct images saved, closed reset, rotation invalidation');
+  }
+  if(original)for(const [region,projection] of [['Hip','AP'],['Knee','Lateral']]){
+   async function all(url){
+    await setup(url,region,projection);
+    const a=await capture(room);await eye();const b=await capture(inspect);
+    await expose();return [a,b,await capture(inspect)];
+   }
+   assert.deepEqual(await all(base),await all(original),region+' must remain byte-exact');
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+}finally{await browser.close();}

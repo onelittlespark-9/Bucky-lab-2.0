@@ -36,9 +36,9 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // For lateral chest, support must be measured in the detector plane, not
  // along the neutral model's left/right axis, which excluded both flanks.
  const localSupport=8-(Number.isFinite(contactZ)?contactZ:minZ);
- // The long lower leg includes an ankle/foot outside the central contact
- // band. Keep the whole shared limb in front of the detector, even lateral.
- const depthOffset=region==='Tibia/fibula'?Math.max(localSupport,.25-minZ):localSupport;
+ // The long lower leg and thigh extend past the central contact band.
+ // Keep their whole shared surfaces in front of the detector, even lateral.
+ const depthOffset=(region==='Tibia/fibula'||region==='Femur')?Math.max(localSupport,.25-minZ):localSupport;
  for(let i=2;i<positions.length;i+=3)positions[i]+=depthOffset;
  // This display shell is in the original source frame; apply the same rigid
  // transform including contact derived from the unmodified footprint above.
@@ -90,10 +90,10 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
   return {...detail,kind:'triangles' as const,skin:{positions:skin,colours,opacity}};
  }
  const limit=registration.displayY??[-Infinity,Infinity],upper=showSuperiorContext?Infinity:limit[1],names=[...registration.bones,...registration.muscles];
- // Only the exterior is visible in opaque mode. In the hand frame, some native
- // connective tips sit outside the inferred skin; keep their actual
+ // Only the exterior is visible in opaque mode. Some native connective tips
+ // sit outside the inferred regional skin; keep their actual
  // attenuation and make them visible only in the internal anatomy view.
- const opaqueExterior=opacity===1&&['Shoulder','Humerus','Hand','Wrist'].includes(registration.region);
+ const opaqueExterior=opacity===1&&['Shoulder','Humerus','Hand','Wrist','Femur'].includes(registration.region);
  const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:opaqueExterior?0:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
  for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
@@ -104,18 +104,19 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const reg=mesh.registration;if(!reg||reg.materials?.includes('envelope'))return mesh;
  const upperArm=reg.region==='Humerus'||reg.region==='Shoulder';
  // Connective structures still contribute to attenuation. In the upper
- // arm and hand, they can seed unfounded skin patches or join several
+ // arm, hand and femur, they can seed unfounded skin patches or join several
  // digits when a grouped capsule spans a grid scanline.
  // Packed ligaments are trailing layers; enforce this contract.
  const firstConnective=reg.connective?.length?reg.muscles.length-reg.connective.length+mesh.boneCount:mesh.structures;
  const fineHandFrame=reg.region==='Hand'||reg.region==='Wrist';
- const firstLigamentTriangle=(upperArm||fineHandFrame)&&firstConnective<mesh.structures?mesh.layers.findIndex(l=>l>=firstConnective):-1;
+ const femur=reg.region==='Femur';
+ const firstLigamentTriangle=(upperArm||fineHandFrame||femur)&&firstConnective<mesh.structures?mesh.layers.findIndex(l=>l>=firstConnective):-1;
  if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered regional connective geometry');
  const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
- // Knee, long lower-leg, foot, hand, wrist and forearm use interpolated skin seeded from
+ // Knee, long lower-leg, foot, hand, wrist, forearm and femur use interpolated skin seeded from
  // their own registered geometry. The skin also contributes to attenuation.
- const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
+ const options=reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame||femur?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,fineHandFrame?1.5:reg.region==='Foot'?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);

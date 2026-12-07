@@ -69,6 +69,10 @@ try{
     await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
     assert.equal(await page.getByText('CRITICAL IMAGE ANALYSIS',{exact:true}).count(),0);
     assert.equal(await dock.getByRole('button',{name:'Accept image'}).count(),0);
+   }else if(p.region==='Femur'){
+    assert.match(await page.getByTestId('exposure-dock').getByRole('status').innerText(),/no whole-exam credit/);
+    assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Save this field'}).isEnabled(),true);
    }else{
     assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),1);
    }
