@@ -29,7 +29,13 @@
       "id": "pelvis-ap",
       "milestone": "R2",
       "status": "positioning only",
-      "nextGate": "Qualify the shared source and actual detector image against a projection reference. Local contour and scatter trials improve foramina and outlines; symphyseal separation, cortical and cancellous detail, contact and rotation response still need validation before restoring assessment."
+      "nextGate": "Qualify the shared source and actual detector image against a projection reference. Local contour and scatter trials improve foramina and outlines; symphyseal separation, cortical and cancellous detail, contact and rotation response still need validation before restoring assessment. A separate offline same-version native pelvic window passes containment and shared-ray tests but is not routed; validate material contrast, pose and mobile geometry before considering it.",
+      "evidence": {
+        "revision": "23ba60ca3f0c6c686b6f659782641769fa355d02",
+        "pose": "Offline native pelvis review at 0° and ±18°",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/23ba60ca3f0c6c686b6f659782641769fa355d02/docs/native-skin-connectivity-review.md",
+        "checks": "Optical and exposure mesh aligned, all 11,445 in-window bone records inside, bone-only images identical across controls. Not a replacement for the AP pelvis workspace."
+      }
     },
     {
       "id": "cspine-ap",
