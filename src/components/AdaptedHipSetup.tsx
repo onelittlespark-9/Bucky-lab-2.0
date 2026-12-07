@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadRegionalMesh,type RegionalMesh} from '../core/regional-mesh';
 import {renderRoomSurface} from '../core/room-surface-projection';
-import {ADAPTED_HIP_TITLE,DETECTOR,detectorLocal,hipLandmarks,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,
+import {hipOpticalFrame,renderHipDetector,type HipOpticalBuffers} from '../core/adapted-hip-optics';
+import {ADAPTED_HIP_TITLE,DETECTOR,detectorLocal,hipLandmarks,initialHipSetup,referenceHipSetup,setupGeometry,
  hipBeamPath,oppositeHipFemur,TROLLEY_DECK,type HipBeamPath,type HipGeometry,type HipLandmarks,type HipSetup,type Side,type V} from '../core/adapted-hip';
 import './AdaptedHipSetup.css';
 
-const frame={sidMm:1300,sourceDistanceMm:1300,tubeAngleDeg:0,beam:'horizontal' as const,field:{x:0,y:0,width:0,height:0}};
 const point=(p:V)=>p[0]+','+-p[2];
 const metric=(n:number,unit:string)=>Number.isFinite(n)?n.toFixed(1)+' '+unit:'No hit';
 const groups=[
@@ -45,7 +45,7 @@ function Plan({g,setup,image,path}:{g:HipGeometry;setup:HipSetup;image:string;pa
 export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
  const [mesh,setMesh]=useState<RegionalMesh|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [side,setSide]=useState<Side>('Left'),[value,setValue]=useState<HipSetup|null>(null),[group,setGroup]=useState(0);
- const canvas=useRef<HTMLCanvasElement>(null),title=useRef<HTMLHeadingElement>(null);
+ const canvas=useRef<HTMLCanvasElement>(null),title=useRef<HTMLHeadingElement>(null),opticalBuffers=useRef<HipOpticalBuffers|null>(null);
  useEffect(()=>{title.current?.focus();window.scrollTo(0,0);},[]);
  useEffect(()=>{
   let active=true;setError('');
@@ -72,7 +72,7 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
  const plan=useMemo(()=>{
   if(!skin||!mesh)return '';
   const midline=mesh.registration!.hipMidlineX!;
-  const image=renderRoomSurface(skin,{...frame,detectorWidthMm:500,detectorHeightMm:1220},1,0,true,p=>[p[0]-midline,p[1]]);
+  const image=renderRoomSurface(skin,{...hipOpticalFrame,detectorWidthMm:500,detectorHeightMm:1220},1,0,true,p=>[p[0]-midline,p[1]]);
   const layer=document.createElement('canvas');layer.width=image.width;layer.height=image.height;
   const ctx=layer.getContext('2d');if(!ctx)return '';
   const rgba=ctx.createImageData(image.width,image.height);rgba.data.set(image.data);ctx.putImageData(rgba,0,0);
@@ -84,9 +84,10 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
   const c=canvas.current,ctx=c?.getContext('2d');if(!c||!ctx)return;
   const job=requestAnimationFrame(()=>{
    if(!g.impact){ctx.clearRect(0,0,c.width,c.height);c.dataset.anatomyPixels='0';return;}
-   const p=new Float32Array(skin.positions.length);
-   for(let i=0;i<p.length;i+=3)p.set(detectorLocal(hipPatientPoint([skin.positions[i],skin.positions[i+1],skin.positions[i+2]],setup,landmarks),g),i);
-   const view=renderRoomSurface({...skin,positions:p},{...frame,detectorWidthMm:DETECTOR.width,detectorHeightMm:DETECTOR.height},1,0,false,q=>projectHipDetector(q,g));
+   if(opticalBuffers.current?.positions.length!==skin.positions.length){
+    opticalBuffers.current={positions:new Float32Array(skin.positions.length),normals:new Float32Array(skin.positions.length)};
+   }
+   const view=renderHipDetector(skin,setup,landmarks,g,opticalBuffers.current);
    c.width=view.width;c.height=view.height;
    const rgba=ctx.createImageData(c.width,c.height);rgba.data.set(view.data);ctx.putImageData(rgba,0,0);
    c.dataset.anatomyPixels=String(view.visible);

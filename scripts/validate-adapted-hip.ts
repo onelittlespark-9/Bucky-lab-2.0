@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import {Ray,Vector3} from 'three';
 import {readFile} from 'node:fs/promises';
 import {decodeRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
-import {detectorLocal,hipBeamPath,hipLandmarks,oppositeHipFemur,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,trolleyPoint,TROLLEY_DECK,turn,type V} from '../src/core/adapted-hip';
+import {DETECTOR,detectorLocal,hipBeamPath,hipLandmarks,oppositeHipFemur,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,trolleyPoint,TROLLEY_DECK,turn,type V} from '../src/core/adapted-hip';
+import {hipDetectorSurface,hipOpticalFrame,renderHipDetector} from "../src/core/adapted-hip-optics";
+import {renderRoomSurface} from "../src/core/room-surface-projection";
+import {roomSurfaceNormals} from "../src/core/room-surface-normals";
 const dir='public/anatomy/regional/hip';
 const bin=await readFile(dir+'.bin'),registration=JSON.parse(await readFile(dir+'.json','utf8')) as RegionalRegistration;
 const mesh=withRegionalEnvelope({...decodeRegionalMesh(bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength) as ArrayBuffer),registration});
@@ -72,3 +75,62 @@ for(const side of ['Left','Right'] as const){
  assert.equal(hipBeamPath(ref,a,m,fake)?.oppositeFemur,null);
  console.log(side,'aligned ray crosses opposite femur before hip at',alignedPath.oppositeFemur.map(v=>v.toFixed(2)).join(', '),'; raised deck and off-panel cases verified');
 }
+
+// Isolate shading from the display-grid change: the control has one constant
+// matte normal per triangle but otherwise uses the same 300 × 240 optical grid.
+const layer=mesh.registration!.materials!.indexOf('envelope');
+const skinPositions=mesh.positions.subarray(mesh.layers.findIndex(l=>l===layer)*9);
+const skin={positions:skinPositions,colours:new Float32Array(skinPositions.length).fill(.85),kind:'triangles' as const};
+const skinBefore=skinPositions.slice();
+const normals=roomSurfaceNormals(skinPositions);
+const buffers={positions:new Float32Array(skinPositions.length),normals:new Float32Array(skinPositions.length)};
+const frame={...hipOpticalFrame,detectorWidthMm:DETECTOR.width,detectorHeightMm:DETECTOR.height};
+function edgeGrain(image:ReturnType<typeof renderRoomSurface>){
+ const {width,height,data}=image,values:number[]=[];
+ for(let y=2;y<height-2;y++)for(let x=2;x<width-2;x++){
+  const i=y*width+x;
+  for(const step of [1,width]){
+   if(![-2,-1,0,1,2].every(k=>data[4*(i+k*step)+3]===255))continue;
+   values.push(Math.abs(2*data[4*i]-data[4*(i-step)]-data[4*(i+step)]));
+  }
+ }
+ values.sort((a,b)=>a-b);
+ return values[Math.floor(values.length*.95)];
+}
+let flatGrain=0,smoothGrain=0;
+for(const side of ['Left','Right'] as const){
+ const m=hipLandmarks(mesh,side),ref=referenceHipSetup(side,m);
+ for(const setup of [ref,{...ref,x:18,z:-22,yaw:15,receiverYaw:ref.receiverYaw+12,receiverY:ref.receiverY+37}]){
+  const g=setupGeometry(setup,side,m);
+  const posed=hipDetectorSurface(skin,setup,m,g,buffers);
+  assert.equal(posed.positions,buffers.positions);assert.equal(posed.normals,buffers.normals);
+  const flatNormals=new Float32Array(posed.positions.length),expected=new Float32Array(posed.positions.length);
+  for(let i=0;i<posed.positions.length;i+=9){
+   const ps=[0,3,6].map(k=>{
+    const j=i+k;
+    const native:V=[skinPositions[j],skinPositions[j+1],skinPositions[j+2]];
+    const project=(p:V)=>detectorLocal(hipPatientPoint(p,setup,m),g);
+    const pos=project(native);
+    expected.set(pos,j);
+    const shifted=project(native.map((v,k)=>v+normals[j+k]) as V);
+    for(let k=0;k<3;k++)assert.ok(Math.abs(shifted[k]-pos[k]-posed.normals[j+k])<1e-6);
+    return new Vector3(expected[j],expected[j+1],expected[j+2]);
+   });
+   const n=ps[1].sub(ps[0]).cross(ps[2].sub(ps[0])).normalize().toArray();
+   for(const k of [0,3,6])flatNormals.set(n,i+k);
+  }
+  assert.deepEqual(posed.positions,expected);
+  const project=(p:V)=>projectHipDetector(p,g);
+  const flat=renderRoomSurface({...skin,positions:expected},frame,1,0,true,project,flatNormals);
+  const smooth=renderHipDetector(skin,setup,m,g,buffers);
+  assert.deepEqual([smooth.width,smooth.height],[300,240]);
+  assert.equal(smooth.visible,flat.visible);
+  assert.deepEqual(smooth.depth,flat.depth,'Optical shading must not change the patient footprint or depth');
+  const f=edgeGrain(flat),s=edgeGrain(smooth);
+  console.log(side,'trolley yaw',setup.yaw,'skin edge grain p95',f,'→',s);
+  assert.ok(s<f,'Optical skin must show less high-frequency faceting in each tested view');
+  flatGrain+=f;smoothGrain+=s;
+ }
+}
+assert.ok(smoothGrain<=.75*flatGrain,'Optical skin should reduce average test-view roughness by at least 25%');
+assert.deepEqual(skinPositions,skinBefore,'Source skin geometry must not change');
