@@ -197,13 +197,25 @@
       "id": "femur-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Neutral femur alone spans ~494 mm on the 430 mm detector at 110 cm. Validate overlapping proximal and distal fields plus skin/receptor clearance; no single-field coverage claim."
+      "nextGate": "Compare hip-end and knee-end joint profiles, rotation and fine bone detail against source-appropriate references. The two-field draft is not clinical qualification.",
+      "evidence": {
+        "revision": "4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f",
+        "pose": "Proximal and distal fields at 0° and ±15°",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md",
+        "checks": "109 mm shaft band appears in both physical fields, all native femur vertices appear across the pair, no receptor penetration or credit for one cut-off field."
+      }
     },
     {
       "id": "femur-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Neutral femur alone spans ~501 mm on the 430 mm detector at 110 cm. Validate hip and knee profiles in separate overlapping fields; do not route the offline native slab."
+      "nextGate": "Compare hip-end and knee-end joint profiles, rotation and fine bone detail against source-appropriate references. The two-field draft is not clinical qualification.",
+      "evidence": {
+        "revision": "4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f",
+        "pose": "Proximal and distal fields at 0° and ±15°",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md",
+        "checks": "109 mm shaft band appears in both physical fields, all native femur vertices appear across the pair, no receptor penetration or credit for one cut-off field."
+      }
     },
     {
       "id": "knee-ap",
