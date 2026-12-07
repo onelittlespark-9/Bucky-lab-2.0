@@ -4,14 +4,14 @@ import {fillProximalFootCalf,manifoldRegionalEnvelope,manifoldJointEnvelope} fro
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean}){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;facialBoneLayers?:number}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
- const hip=options?.hipMidlineX,boneLayers=options?.upperArmBoneLayers??options?.interpolatedLimbBoneLayers;
+ const hip=options?.hipMidlineX,boneLayers=options?.upperArmBoneLayers??options?.interpolatedLimbBoneLayers??options?.facialBoneLayers;
  // A finer hand-frame grid with one lattice step of padding limits artificial
  // closure of digit gaps. The longest-axis bound controls mobile memory.
- const minStep=options?.fineHandFrame?1.5:3;
+ const minStep=options?.facialBoneLayers?2.5:options?.fineHandFrame?1.5:3;
  const maxCells=options?.fineHandFrame?240:hip!==undefined?144:options?.footAnkleZ!==undefined?176:options?.upperArmBoneLayers?128:112;
  const step=Math.max(minStep,Math.max(...max.map((v,i)=>v-min[i]))/maxCells);
  const margin=Math.max(1,Math.min(3,Math.round(paddingMm/step)));
