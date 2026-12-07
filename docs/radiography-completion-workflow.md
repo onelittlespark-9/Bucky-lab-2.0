@@ -85,6 +85,16 @@ Geometry, primary attenuation and field masks remain exact. Lateral and
 unrelated controls remain unchanged. This is not comparative clinical
 qualification. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/d0aac059d62f3114f637dfe027e9be8dc082defc/docs/frontal-chest-detector-review.md).
 
+### R2: AP abdomen field fidelity
+
+The supine AP guide uses the acquisition pose and the source bounds of both
+kidneys and the bladder to distinguish collimator cut-off from a landmark
+outside the receptor. It also identifies the inferior source limitation:
+the pubic symphysis is not verified. The learner receives these checks only
+with the guide enabled or after independent manual review. Matched
+abdomen and pelvis normal acquisitions are unchanged. See
+[the registered field review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f8c265d4d3bcbd2b01e13358c1c4b3074370634e/docs/abdomen-registered-landmark-guide.md).
+
 ### T1: cross-table lateral hip
 
 Use the simulated Danelius–Miller scenario as the first adapted view.
