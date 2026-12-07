@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadRegionalMesh,type RegionalMesh} from '../core/regional-mesh';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {ADAPTED_HIP_TITLE,DETECTOR,detectorLocal,hipLandmarks,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,
- type HipGeometry,type HipLandmarks,type HipSetup,type Side,type V} from '../core/adapted-hip';
+ hipBeamPath,oppositeHipFemur,TROLLEY_DECK,type HipBeamPath,type HipGeometry,type HipLandmarks,type HipSetup,type Side,type V} from '../core/adapted-hip';
 import './AdaptedHipSetup.css';
 
 const frame={sidMm:1300,sourceDistanceMm:1300,tubeAngleDeg:0,beam:'horizontal' as const,field:{x:0,y:0,width:0,height:0}};
@@ -20,7 +20,7 @@ const groups=[
   ['receiverZ','Detector head-to-foot position','mm',-950,950],['receiverYaw','Detector angle in plan','°',-65,65]]},
 ] as const;
 
-function Plan({g,setup,image}:{g:HipGeometry;setup:HipSetup;image:string}){
+function Plan({g,setup,image,path}:{g:HipGeometry;setup:HipSetup;image:string;path:HipBeamPath}){
  const edge=(sign:number):V=>g.centre.map((v,i)=>v+g.horizontal[i]*sign*DETECTOR.width/2) as V;
  const end:V=g.impact??g.source.map((v,i)=>v+g.ray[i]*1350) as V;
  return <svg viewBox="-900 -1100 1800 2200" role="img" aria-label="Overhead positioning diagram with live trolley, patient, horizontal beam and upright detector" data-testid="cross-table-plan">
@@ -28,7 +28,7 @@ function Plan({g,setup,image}:{g:HipGeometry;setup:HipSetup;image:string}){
   <rect x="-900" y="-1100" width="1800" height="2200" fill="#132232"/>
   <rect x="-900" y="-1100" width="1800" height="2200" fill="url(#hip-room-grid)"/>
   <g transform={`translate(${setup.x},${-setup.z}) rotate(${setup.yaw})`} data-testid="hip-trolley-plan">
-   <rect x="-275" y="-547" width="550" height="1290" rx="60" fill="#445977" stroke="#879db7" strokeWidth="10"/>
+   <rect x={TROLLEY_DECK.min[0]} y={-TROLLEY_DECK.max[2]} width={TROLLEY_DECK.max[0]-TROLLEY_DECK.min[0]} height={TROLLEY_DECK.max[2]-TROLLEY_DECK.min[2]} fill="#445977" stroke="#879db7" strokeWidth="10"/>
    <path d="M 0 -528 V 725" stroke="#9fb0c8" strokeWidth="8" strokeDasharray="20 18"/>
    <image href={image} x="-250" y="-610" width="500" height="1220"/>
   </g>
@@ -36,6 +36,8 @@ function Plan({g,setup,image}:{g:HipGeometry;setup:HipSetup;image:string}){
   <line x1={g.source[0]} y1={-g.source[2]} x2={end[0]} y2={-end[2]} stroke="#a7f5dd" strokeWidth="10" strokeDasharray="30 16" data-testid="hip-beam-plan"/>
   <circle cx={g.source[0]} cy={-g.source[2]} r="34" fill="#9ad5c4" stroke="#132232" strokeWidth="9"/>
   <circle cx={g.target[0]} cy={-g.target[2]} r="22" fill="none" stroke="#ffcaa0" strokeWidth="10" data-testid="hip-target-plan"/>
+  {path?.deck&&<rect x={path.deck[0]-16} y={-path.deck[2]-16} width="32" height="32" fill="#ffd184" stroke="#132232" strokeWidth="6" data-testid="hip-deck-path-hit"/>}
+  {path?.oppositeFemur&&<path d={'M '+(path.oppositeFemur[0]-19)+' '+(-path.oppositeFemur[2]-19)+' l 38 38 m 0 -38 l -38 38'} fill="none" stroke="#ff9fa3" strokeWidth="10" data-testid="hip-femur-path-hit"/>}
   {g.impact&&<circle cx={g.impact[0]} cy={-g.impact[2]} r="13" fill="#a7f5dd"/>}
  </svg>;
 }
@@ -48,14 +50,16 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
  useEffect(()=>{
   let active=true;setError('');
   loadRegionalMesh('Hip').then(m=>{
-   for(const side of ['Left','Right'] as const)referenceHipSetup(side,hipLandmarks(m,side));
+   for(const side of ['Left','Right'] as const){referenceHipSetup(side,hipLandmarks(m,side));oppositeHipFemur(m,side);}
    if(active)setMesh(m);
   }).catch(()=>{if(active)setError('The bilateral hip model could not load.');});
   return()=>{active=false};
  },[retry]);
  const landmarks=useMemo(()=>mesh?hipLandmarks(mesh,side):null,[mesh,side]);
  const setup=value??(landmarks?initialHipSetup(side,landmarks):null);
- const g=setup&&landmarks?setupGeometry(setup,side,landmarks):null;
+ const g=useMemo(()=>setup&&landmarks?setupGeometry(setup,side,landmarks):null,[setup,side,landmarks]);
+ const opposite=useMemo(()=>mesh?oppositeHipFemur(mesh,side):null,[mesh,side]);
+ const path=useMemo(()=>g&&setup&&landmarks&&opposite?hipBeamPath(setup,g,landmarks,opposite):null,[g,setup,landmarks,opposite]);
  const hit=g?.impact?detectorLocal(g.impact,g):null;
  const onDetector=hit&&Math.abs(hit[0])<=DETECTOR.width/2&&Math.abs(hit[1])<=DETECTOR.height/2;
  const skin=useMemo(()=>{
@@ -98,9 +102,9 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
   <p data-testid="adapted-hip-limit" className="adapted-hip-note"><strong>Positioning only.</strong> This partial atlas cannot yet raise the opposite leg. The detector preview shows the skin surface, not a radiograph. Exposure and image credit are unavailable.</p>
   {error?<p role="alert">{error} <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></p>:!setup||!g||!landmarks?<p role="status">Loading the hip anatomy…</p>:<>
    <div className="adapted-hip-bar"><div role="group" aria-label="Hip side">{(['Left','Right'] as const).map(v=><button key={v} type="button" aria-pressed={side===v} onClick={()=>chooseSide(v)}>{v} hip</button>)}</div>
-    <button type="button" onClick={()=>setValue(referenceHipSetup(side,landmarks))}>Show aligned geometry</button><button type="button" onClick={()=>{setValue(null);setGroup(0)}}>Reset exercise</button></div>
+    <button type="button" onClick={()=>setValue(referenceHipSetup(side,landmarks))}>Show centred example</button><button type="button" onClick={()=>{setValue(null);setGroup(0)}}>Reset exercise</button></div>
    <div className="adapted-hip-grid">
-    <figure className="adapted-hip-plan"><figcaption>Overhead view</figcaption><Plan g={g} setup={setup} image={plan}/><small>Green: tube and horizontal central ray. Blue: upright detector. Orange: estimated femoral head.</small></figure>
+    <figure className="adapted-hip-plan"><figcaption>Overhead view</figcaption><Plan g={g} setup={setup} image={plan} path={path}/><small>Green: tube and horizontal central ray. Blue: upright detector. Orange ring: estimated femoral head. Amber square: deck crossing. Pink cross: opposite femur crossing.</small></figure>
     <div>
      <figure><figcaption>Detector surface preview</figcaption>
       <div className="adapted-hip-detector-frame">
@@ -117,6 +121,17 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
       <div><dt>Beam off perpendicular to detector</dt><dd>{metric(g.incidence,'°')}</dd></div>
       <div><dt>Neck off detector plane (estimated)</dt><dd>{metric(g.neckError,'°')}</dd></div>
      </dl>
+     <div className="adapted-hip-note" data-testid="hip-central-ray-path">
+      <strong>Central-ray path</strong>
+      <p>A centred ray can still be obstructed.</p>
+      {!path?<p>Not checked: aim the central ray onto the detector.</p>:<>
+       <ul>
+        <li data-testid="hip-deck-path">{path.deck?'Crosses the modelled trolley deck.':'Does not cross the modelled trolley deck.'}</li>
+        <li data-testid="hip-femur-path">{path.oppositeFemur?'Crosses the opposite femur.':'Does not cross the modelled opposite femur.'}</li>
+       </ul>
+       <p>One ray only. The rest of the beam, opposite lower leg and soft-tissue clearance are not checked.</p>
+      </>}
+     </div>
     </div>
    </div>
    <div className="adapted-hip-controls">

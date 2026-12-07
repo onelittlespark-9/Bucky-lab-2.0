@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import {Ray,Vector3} from 'three';
 import {readFile} from 'node:fs/promises';
 import {decodeRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
-import {detectorLocal,hipLandmarks,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,trolleyPoint,type V} from '../src/core/adapted-hip';
+import {detectorLocal,hipBeamPath,hipLandmarks,oppositeHipFemur,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,trolleyPoint,TROLLEY_DECK,turn,type V} from '../src/core/adapted-hip';
 const dir='public/anatomy/regional/hip';
 const bin=await readFile(dir+'.bin'),registration=JSON.parse(await readFile(dir+'.json','utf8')) as RegionalRegistration;
 const mesh=withRegionalEnvelope({...decodeRegionalMesh(bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength) as ArrayBuffer),registration});
@@ -36,5 +37,38 @@ for(const side of ['Left','Right'] as const){
  const tubeOnly=setupGeometry({...ref,tubeYaw:ref.tubeYaw+10,tubeY:ref.tubeY+25},side,m);
  assert.deepEqual(tubeOnly.target,a.target);assert.deepEqual(tubeOnly.centre,a.centre);
  assert.ok(tubeOnly.targetError>25&&tubeOnly.detectorError>30);
- console.log(side,'hip centred on its native mesh; trolley, detector and tube are independent');
+ const opposite=oppositeHipFemur(mesh,side);
+ const alignedPath=hipBeamPath(ref,a,m,opposite);
+ assert.ok(alignedPath?.oppositeFemur,'Geometrically centred pose still projects through the opposite femur');
+ assert.equal(alignedPath.deck,null);
+ const origin=new Vector3(...a.source),ray=new Ray(origin,new Vector3(...a.ray)),limit=origin.distanceTo(new Vector3(...a.impact!));
+ let independentlyMeasured=Infinity;
+ const testPoint=new Vector3();
+ for(let i=0;i<opposite.length;i+=9){
+  const triangle=[0,3,6].map(k=>new Vector3(...hipPatientPoint([opposite[i+k],opposite[i+k+1],opposite[i+k+2]],ref,m)));
+  const entry=ray.intersectTriangle(triangle[0],triangle[1],triangle[2],false,testPoint);
+  if(entry&&entry.distanceTo(origin)<=limit)independentlyMeasured=Math.min(independentlyMeasured,entry.distanceTo(origin));
+ }
+ near(origin.distanceTo(new Vector3(...alignedPath.oppositeFemur)),independentlyMeasured);
+ const raised={...ref,height:Math.ceil(ref.tubeY+23),yaw:15,x:18,z:-22};
+ const raisedGeometry=setupGeometry(raised,side,m);
+ const deck=hipBeamPath(raised,raisedGeometry,m,opposite);
+ assert.ok(deck?.deck,'Raising the deck into the fixed horizontal ray is detected');
+ assert.equal(deck.oppositeFemur,null);
+ const local=turn([deck.deck[0]-raised.x,deck.deck[1]-raised.height,deck.deck[2]-raised.z],-raised.yaw);
+ assert.ok(local.every((v,i)=>v>=TROLLEY_DECK.min[i]-1e-6&&v<=TROLLEY_DECK.max[i]+1e-6));
+ near(Math.min(...local.flatMap((v,i)=>[Math.abs(v-TROLLEY_DECK.min[i]),Math.abs(v-TROLLEY_DECK.max[i])])),0);
+ assert.deepEqual(raisedGeometry.source,a.source);
+ assert.deepEqual(raisedGeometry.impact,a.impact);
+ const higher={...raised,height:raised.height+65};
+ assert.deepEqual(hipBeamPath(higher,setupGeometry(higher,side,m),m,opposite),{deck:null,oppositeFemur:null});
+ const miss={...ref,receiverY:ref.receiverY+130};
+ assert.equal(hipBeamPath(miss,setupGeometry(miss,side,m),m,opposite),null,'An infinite plane hit outside the panel is not checked');
+ assert.equal(hipBeamPath(ref,{...a,impact:null},m,opposite),null);
+ const sign=side==='Left'?1:-1;
+ // With mock triangles beyond the panel, the finite segment never reports a hit.
+ const surfaceX=a.impact![0]+sign*50+m.midline;
+ const fake=new Float32Array([surfaceX,a.impact![2]-200,m.posterior+30,surfaceX,a.impact![2]+300,m.posterior+30,surfaceX,a.impact![2]+50,m.posterior+240]);
+ assert.equal(hipBeamPath(ref,a,m,fake)?.oppositeFemur,null);
+ console.log(side,'aligned ray crosses opposite femur before hip at',alignedPath.oppositeFemur.map(v=>v.toFixed(2)).join(', '),'; raised deck and off-panel cases verified');
 }

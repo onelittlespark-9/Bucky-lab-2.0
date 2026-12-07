@@ -87,3 +87,71 @@ export function initialHipSetup(side:Side,m:HipLandmarks):HipSetup{
  const g=referenceHipSetup(side,m);
  return {...g,x:44,z:46,yaw:12,receiverY:g.receiverY+24,receiverYaw:g.receiverYaw+15,tubeYaw:g.tubeYaw-8};
 }
+
+/** Simplified, solid teaching deck, also drawn to this footprint in plan.
+ * No support frame or unmodelled leg is implicitly considered clear. */
+export const TROLLEY_DECK={min:[-275,-50,-743] as V,max:[275,0,547] as V};
+
+export function oppositeHipFemur(mesh:RegionalMesh,side:Side){
+ const index=mesh.registration?.bones.indexOf('ta2-1360.'+(side==='Left'?'r':'l'))??-1;
+ if(index<0)throw Error('Opposite femur is missing from the registered hip atlas');
+ let count=0;
+ for(const layer of mesh.layers)if(layer===index)count++;
+ if(!count)throw Error('Opposite femur has no triangles');
+ const positions=new Float32Array(count*9);
+ let offset=0;
+ for(let i=0;i<mesh.layers.length;i++)if(mesh.layers[i]===index){
+  positions.set(mesh.positions.subarray(i*9,i*9+9),offset);offset+=9;
+ }
+ return positions;
+}
+
+function firstBoxHit(origin:V,direction:V,limit:number,min:V,max:V){
+ let lo=0,hi=limit;
+ for(let k=0;k<3;k++){
+  if(Math.abs(direction[k])<1e-10){if(origin[k]<min[k]||origin[k]>max[k])return null;continue;}
+  const a=(min[k]-origin[k])/direction[k],b=(max[k]-origin[k])/direction[k];
+  lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+  if(lo>hi)return null;
+ }
+ return lo;
+}
+
+// Exact two-sided intersection with the native triangles; measure the first
+// crossing, not path length (which would require a watertight source).
+function firstTriangleHit(p:Float32Array,o:V,d:V,limit:number){
+ let first:number|null=null;
+ for(let i=0;i<p.length;i+=9){
+  const ax=p[i],ay=p[i+1],az=p[i+2];
+  const ux=p[i+3]-ax,uy=p[i+4]-ay,uz=p[i+5]-az;
+  const vx=p[i+6]-ax,vy=p[i+7]-ay,vz=p[i+8]-az;
+  const px=d[1]*vz-d[2]*vy,py=d[2]*vx-d[0]*vz,pz=d[0]*vy-d[1]*vx;
+  const det=ux*px+uy*py+uz*pz;
+  if(Math.abs(det)<1e-10)continue;
+  const tx=o[0]-ax,ty=o[1]-ay,tz=o[2]-az;
+  const u=(tx*px+ty*py+tz*pz)/det;
+  if(u < -1e-8||u>1+1e-8)continue;
+  const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux;
+  const v=(d[0]*qx+d[1]*qy+d[2]*qz)/det;
+  if(v < -1e-8||u+v>1+1e-8)continue;
+  const t=(vx*qx+vy*qy+vz*qz)/det;
+  if(t>=0&&t<=limit&&(first===null||t<first))first=t;
+ }
+ return first;
+}
+
+export function hipBeamPath(setup:HipSetup,g:HipGeometry,m:HipLandmarks,opposite:Float32Array){
+ if(!g.impact)return null;
+ const hit=detectorLocal(g.impact,g);
+ if(Math.abs(hit[0])>DETECTOR.width/2||Math.abs(hit[1])>DETECTOR.height/2)return null;
+ const limit=dot(sub(g.impact,g.source),g.ray);
+ if(limit<=0)return null;
+ // Invert precisely the transforms used by the visible patient and deck.
+ const o=turn(sub(g.source,[setup.x,setup.height,setup.z]),-setup.yaw);
+ const d=turn(g.ray,-setup.yaw);
+ const deck=firstBoxHit(o,d,limit,TROLLEY_DECK.min,TROLLEY_DECK.max);
+ const oppositeFemur=firstTriangleHit(opposite,[o[0]+m.midline,o[2],o[1]+m.posterior],[d[0],d[2],d[1]],limit);
+ const point=(t:number|null)=>t===null?null:add(g.source,mul(g.ray,t));
+ return {deck:point(deck),oppositeFemur:point(oppositeFemur)};
+}
+export type HipBeamPath=ReturnType<typeof hipBeamPath>;

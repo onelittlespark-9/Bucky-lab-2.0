@@ -19,5 +19,5 @@
 
 .adapted-hip-detector-frame{position:relative;max-width:350px;margin:auto;aspect-ratio:5/4;overflow:hidden}
 .adapted-hip-detector-frame canvas,.adapted-hip-detector-frame svg{position:absolute;inset:0;width:100%;height:100%;max-height:none}
-.adapted-hip-detector-frame svg{background:transparent;pointer-events:none}
+.adapted-hip figure .adapted-hip-detector-frame svg{background:transparent;pointer-events:none}
 .adapted-hip a{color:#b9dfff}
