@@ -59,24 +59,24 @@
       "id": "facial-om",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Contrast loss from detector scatter corrected in both draft views. Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge; use anatomical aperture and centring targets.",
+      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Verify anatomy, head contact and teaching landmarks against a projection-specific reference.",
       "evidence": {
-        "revision": "6babdb4a8fc80afce14a50835ba4593ad486ff7b",
+        "revision": "1974585801333d3e80afa74e2d74fd6435982be4",
         "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
-        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/6babdb4a8fc80afce14a50835ba4593ad486ff7b/docs/facial-detector-contrast-review.md",
-        "checks": "Transmitted scatter preserves simulated periorbital and maxillary contrast. Primary attenuation, field and positioning remain exact. Not clinical comparison qualification."
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1974585801333d3e80afa74e2d74fd6435982be4/docs/facial-centring-guide-review.md",
+        "checks": "Projected lower orbital rim marker is separate from source-derived coverage; warns on off-receptor anatomy and reviews independent exposures. Unassisted positioning and exposure unchanged."
       }
     },
     {
       "id": "facial-om30",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Contrast loss from detector scatter corrected in both draft views. Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge; use anatomical aperture and centring targets.",
+      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Verify anatomy, head contact and teaching landmarks against a projection-specific reference.",
       "evidence": {
-        "revision": "6babdb4a8fc80afce14a50835ba4593ad486ff7b",
+        "revision": "1974585801333d3e80afa74e2d74fd6435982be4",
         "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
-        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/6babdb4a8fc80afce14a50835ba4593ad486ff7b/docs/facial-detector-contrast-review.md",
-        "checks": "Transmitted scatter preserves simulated periorbital and maxillary contrast. Primary attenuation, field and positioning remain exact. Not clinical comparison qualification."
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1974585801333d3e80afa74e2d74fd6435982be4/docs/facial-centring-guide-review.md",
+        "checks": "Projected lower orbital rim marker is separate from source-derived coverage; warns on off-receptor anatomy and reviews independent exposures. Unassisted positioning and exposure unchanged."
       }
     },
     {
