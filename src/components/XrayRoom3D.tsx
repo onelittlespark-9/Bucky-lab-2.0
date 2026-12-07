@@ -193,7 +193,8 @@ export function XrayRoom3D({geometry:g,anatomy,light,tube,fitAnatomy=false,conte
  useEffect(()=>{if(context&&!initialized.current){initialized.current=true;setCam(contextualCamera);}},[context,g.beam]);
  const bounds=useMemo(()=>fitAnatomy?anatomyBounds(anatomy):null,[fitAnatomy,anatomy]);
  const skin=anatomy?.skin?.positions;
- const skinNormals=useMemo(()=>skin?roomSurfaceNormals(skin):null,[skin]);
+ const opticalNormals=anatomy?.skin?.opticalNormals;
+ const skinNormals=useMemo(()=>skin?(opticalNormals?.length===skin.length?opticalNormals:roomSurfaceNormals(skin)):null,[skin,opticalNormals]);
  const drag=useRef<{x:number;y:number;az:number;el:number}|null>(null);
  const [orbiting,setOrbiting]=useState(false),roomSamples=orbiting?1:stillSamples;
  useEffect(()=>{const el=host.current;if(!el)return;const resize=()=>{const width=Math.max(1,Math.min(720,Math.round(el.clientWidth)));setSize(s=>s.width===width?s:{width,height:Math.round(clamp(width*.79,280,420))})};const observer=new ResizeObserver(resize);observer.observe(el);resize();return()=>observer.disconnect()},[]);

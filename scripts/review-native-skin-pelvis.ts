@@ -1,12 +1,13 @@
 /** Offline research only. The mask caps and incomplete tissues must not be loaded in the app. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {manifoldRegionalEnvelope} from '../src/core/manifold-envelope';
 import {projectElbow,type ElbowModel,type ElbowSettings,type PosedElbow} from '../src/core/mesh-elbow';
 import {receptorPoint,renderRoomSurface} from '../src/core/room-surface-projection';
 import {compareNativePelvisRays,nativeTransverseOpenings} from './native-pelvis-ray-comparison';
+import {transferSourceNormals,compareOptical} from './native-pelvis-optical-review';
 import {examiner} from './limb-surface-checks';
 import {simplifyReviewSurface,surfaceTopology} from './pelvis-shared-candidate';
 
@@ -35,9 +36,9 @@ function mask(base:string){
  return {origin,shape,step,interiorLitres,solid,index};
 }
 const [root,maskName,out,mode]=process.argv.slice(2);
-const compress=mode==='--compact';
+const shade=mode==='--shading',compress=mode==='--compact'||shade;
 assert.ok(!mode||compress);
-assert.ok(root&&maskName&&out,'Usage: review-native-skin-pelvis.ts OBJ_DIRECTORY BOUNDED_MASK_BASE EVIDENCE_PREFIX [--compact]');
+assert.ok(root&&maskName&&out,'Usage: review-native-skin-pelvis.ts OBJ_DIRECTORY BOUNDED_MASK_BASE EVIDENCE_PREFIX [--compact|--shading]');
 const raw=obj(join(root,'FJ2810.obj'),'21406d8210a3e1e6127f1bcfb97d6ebdfa16cb831c1e04de1b04e0aa7efa1148');
 const bones=[
  ['right hip bone','FJ3152','00d8a475c88eb095eae690abaf09afada3b40c2350e20596b7b9ed438df12fcb'],
@@ -80,6 +81,7 @@ if(shrink){
  console.log(JSON.stringify({compact,errorMm:shrink.errorMm,compactCoverage,openings:nativeTransverseOpenings(skin,shrink.positions)}));
 }
 
+const sourceNormals=shade&&shrink?transferSourceNormals(skin,shrink.positions):null;
 const dummy:ElbowModel={triangles:[],medial:[0,0,0],lateral:[1,0,0]};
 const w=350,h=430,sidCm=110;
 const full={x:0,y:0,width:w,height:h};
@@ -111,6 +113,37 @@ for(const angle of compress?[0,18,-18,35,-35]:[0,18,-18]){
   return {positions,layers,colours:new Float32Array(0),boneCount:internal.length,materialWeights:weights};
  }
  const small=shrink?transform(shrink.positions):null;
+ if(small&&sourceNormals){
+  const normals=new Float32Array(sourceNormals.length);
+  // Apply just the rigid normal rotation; no patient translation.
+  for(let i=0;i<sourceNormals.length;i+=3){
+   const [x,y,z]=sourceNormals.subarray(i,i+3);
+   normals.set([x*c+y*s,z,x*s-y*c],i);
+  }
+  const acquire=(anatomy:{positions:Float32Array;opticalNormals?:Float32Array})=>
+   projectElbow(dummy,settings,pose(anatomy.positions,'both'),{width:w,height:h});
+  const ordinary={positions:small},transferred={positions:small,opticalNormals:normals};
+  const a=acquire(ordinary),b=acquire(transferred);
+  assert.deepEqual(a.lineIntegral,b.lineIntegral);
+  assert.deepEqual(a.radiograph,b.radiograph);
+  assert.deepEqual(a.fieldMask,b.fieldMask);
+  const colors=skinColors(small);
+  const base=optical(small,colors),lit=optical(small,colors,normals),reference=optical(candidate,skinColors(candidate));
+  assert.deepEqual(base.depth,lit.depth,'Display normals must not move the skin');
+  for(let i=3;i<base.data.length;i+=4)assert.equal(base.data[i],lit.data[i],'Display normals must not change silhouettes');
+  const metrics=compareOptical(base,lit,reference);
+  evidence.push({angle,...metrics,acquisitionBitExact:true});console.log(evidence.at(-1));
+  for(const [name,output] of [['baseline',base],['transfer',lit],['reference',reference]] as const)
+   writePosition(out+'-'+angle+'-'+name+'.ppm',output);
+  // Private fixture consumed by a dev-only page, never a production asset.
+  const fixtures=process.env.NATIVE_REVIEW_FIXTURES;
+  if(fixtures){
+   mkdirSync(fixtures,{recursive:true});
+   for(const [name,buffer] of [['positions',small],['normals',normals]] as const)
+    writeFileSync(join(fixtures,angle+'-'+name+'.f32'),new Uint8Array(buffer.buffer));
+  }
+  continue;
+ }
  if(small){
   for(let i=2;i<small.length;i+=3)assert.ok(small[i]>=7.9,'Compact mesh moved through the support plane');
   const rays=compareNativePelvisRays(candidate,small,geo,w,h);
@@ -148,12 +181,19 @@ for(const angle of compress?[0,18,-18,35,-35]:[0,18,-18]){
 }
 
 if(compress)writeFileSync(out+'-comparison.json',JSON.stringify(evidence,null,2)+'\n');
-function position(candidate:Float32Array,file:string){
-  const colours=new Float32Array(candidate.length);
-  for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
-  const eye=renderRoomSurface({positions:candidate,colours,kind:'triangles'},geo,1,0,true);
-  assert.deepEqual([eye.width,eye.height],[w,h]);assert.ok(eye.visible>w*h*.55);
-  const l=Buffer.alloc(w*h*3);
-  for(let i=0;i<w*h;i++)for(let j=0;j<3;j++)l[3*i+j]=eye.data[4*i+3]?eye.data[4*i+j]:28;
-  writeFileSync(file,Buffer.concat([Buffer.from('P6\n'+w+' '+h+'\n255\n'),l]));
- }
+function skinColors(candidate:Float32Array){
+ const colours=new Float32Array(candidate.length);
+ for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
+ return colours;
+}
+function optical(candidate:Float32Array,colours:Float32Array,normals?:Float32Array){
+ const eye=renderRoomSurface({positions:candidate,colours,kind:'triangles'},geo,1,0,true,undefined,normals);
+ assert.deepEqual([eye.width,eye.height],[w,h]);assert.ok(eye.visible>w*h*.55);
+ return eye;
+}
+function writePosition(file:string,eye:ReturnType<typeof optical>){
+ const rgb=Buffer.alloc(w*h*3);
+ for(let i=0;i<w*h;i++)for(let j=0;j<3;j++)rgb[3*i+j]=eye.data[4*i+3]?eye.data[4*i+j]:28;
+ writeFileSync(file,Buffer.concat([Buffer.from('P6\n'+w+' '+h+'\n255\n'),rgb]));
+}
+function position(candidate:Float32Array,file:string){writePosition(file,optical(candidate,skinColors(candidate)));}

@@ -20,3 +20,4 @@ public/cases/**/*.bin
 
 # Local-only generated research preview, never a deployable asset.
 scripts/pelvis-review/data/
+scripts/native-skin-review/data/
