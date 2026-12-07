@@ -59,13 +59,25 @@
       "id": "facial-om",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Compare facial structures and sinus boundaries in the recommended orbitomeatal projection."
+      "nextGate": "Use the finer shared head surface while testing clinically realistic maxillary sinus, orbital floor, zygoma, and petrous ridge relationships. Validate centring and detector coverage against a projection-matched reference.",
+      "evidence": {
+        "revision": "6b30666e3f00c83ef8ec4f7356b164a85d9b80f7",
+        "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/6b30666e3f00c83ef8ec4f7356b164a85d9b80f7/docs/facial-shared-surface-review.md",
+        "checks": "About 84% lower contour ripple, 17,637 native bone samples contained, actual exposures respond to the same head pitch. No clinical qualification."
+      }
     },
     {
       "id": "facial-om30",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify orbitomeatal tilt produces the intended separation of overlapping facial structures."
+      "nextGate": "Use the finer shared head surface while testing clinically realistic maxillary sinus, orbital floor, zygoma, and petrous ridge relationships. Validate centring and detector coverage against a projection-matched reference.",
+      "evidence": {
+        "revision": "6b30666e3f00c83ef8ec4f7356b164a85d9b80f7",
+        "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/6b30666e3f00c83ef8ec4f7356b164a85d9b80f7/docs/facial-shared-surface-review.md",
+        "checks": "About 84% lower contour ripple, 17,637 native bone samples contained, actual exposures respond to the same head pitch. No clinical qualification."
+      }
     },
     {
       "id": "lspine-ap",
