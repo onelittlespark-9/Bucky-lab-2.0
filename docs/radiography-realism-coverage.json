@@ -59,24 +59,24 @@
       "id": "facial-om",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Verify anatomy, head contact and teaching landmarks against a projection-specific reference.",
+      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Need a credible nose/chin exterior and measured anatomical baseline before contact can be qualified.",
       "evidence": {
-        "revision": "1974585801333d3e80afa74e2d74fd6435982be4",
+        "revision": "b956456d7d763e05052d41edd3f209a149a4fc4b",
         "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
-        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1974585801333d3e80afa74e2d74fd6435982be4/docs/facial-centring-guide-review.md",
-        "checks": "Projected lower orbital rim marker is separate from source-derived coverage; warns on off-receptor anatomy and reviews independent exposures. Unassisted positioning and exposure unchanged."
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b956456d7d763e05052d41edd3f209a149a4fc4b/docs/facial-receptor-clearance-review.md",
+        "checks": "Independent head clearance uses a shared rigid pose; safe approach and measurable gaps verified. Nose remains 44.7 mm away at default tilt. No clinical contact claimed."
       }
     },
     {
       "id": "facial-om30",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Verify anatomy, head contact and teaching landmarks against a projection-specific reference.",
+      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Need a credible nose/chin exterior and measured anatomical baseline before contact can be qualified.",
       "evidence": {
-        "revision": "1974585801333d3e80afa74e2d74fd6435982be4",
+        "revision": "b956456d7d763e05052d41edd3f209a149a4fc4b",
         "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
-        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1974585801333d3e80afa74e2d74fd6435982be4/docs/facial-centring-guide-review.md",
-        "checks": "Projected lower orbital rim marker is separate from source-derived coverage; warns on off-receptor anatomy and reviews independent exposures. Unassisted positioning and exposure unchanged."
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b956456d7d763e05052d41edd3f209a149a4fc4b/docs/facial-receptor-clearance-review.md",
+        "checks": "Independent head clearance uses a shared rigid pose; safe approach and measurable gaps verified. Nose remains 44.7 mm away at default tilt. No clinical contact claimed."
       }
     },
     {
