@@ -6,8 +6,9 @@ import {join} from 'node:path';
 import {manifoldRegionalEnvelope} from '../src/core/manifold-envelope';
 import {projectElbow,type ElbowModel,type ElbowSettings,type PosedElbow} from '../src/core/mesh-elbow';
 import {receptorPoint,renderRoomSurface} from '../src/core/room-surface-projection';
+import {compareNativePelvisRays,nativeTransverseOpenings} from './native-pelvis-ray-comparison';
 import {examiner} from './limb-surface-checks';
-import {surfaceTopology} from './pelvis-shared-candidate';
+import {simplifyReviewSurface,surfaceTopology} from './pelvis-shared-candidate';
 
 type Vec=[number,number,number];
 function obj(file:string,sha:string){
@@ -33,8 +34,10 @@ function mask(base:string){
  const index=(p:Vec)=>p.map((value,i)=>Math.round((value-origin[i])/step)) as Vec;
  return {origin,shape,step,interiorLitres,solid,index};
 }
-const [root,maskName,out]=process.argv.slice(2);
-assert.ok(root&&maskName&&out,'Usage: review-native-skin-pelvis.ts OBJ_DIRECTORY BOUNDED_MASK_BASE EVIDENCE_PREFIX');
+const [root,maskName,out,mode]=process.argv.slice(2);
+const compress=mode==='--compact';
+assert.ok(!mode||compress);
+assert.ok(root&&maskName&&out,'Usage: review-native-skin-pelvis.ts OBJ_DIRECTORY BOUNDED_MASK_BASE EVIDENCE_PREFIX [--compact]');
 const raw=obj(join(root,'FJ2810.obj'),'21406d8210a3e1e6127f1bcfb97d6ebdfa16cb831c1e04de1b04e0aa7efa1148');
 const bones=[
  ['right hip bone','FJ3152','00d8a475c88eb095eae690abaf09afada3b40c2350e20596b7b9ed438df12fcb'],
@@ -55,13 +58,27 @@ const field=new Uint8Array(dims[0]*dims[1]*dims[2]),plane=dims[0]*dims[1];
 for(let z=indexLow;z<=indexHigh;z++)for(let y=0;y<dims[1];y++)for(let x=0;x<dims[0];x++)
  field[(z-indexLow+2)*plane+y*dims[0]+x]=Number(source.solid(x,y,z));
 const skin=manifoldRegionalEnvelope(field,field,dims,crop,step,{});
-const topology=surfaceTopology(skin),inside=examiner(skin);
-const coverage=bones.map(b=>{
+const topology=surfaceTopology(skin);
+const boneCoverage=(surface:Float32Array)=>{
+ const inside=examiner(surface);
+ return bones.map(b=>{
  const samples=b.vertices.filter(p=>p[2]>low+step&&p[2]<high-step);
  return {name:b.name,total:samples.length,escaped:samples.filter(([x,y,z])=>!inside(x,y+.0001871,z+.0002789)).length};
-});
+ });
+};
+const coverage=boneCoverage(skin);
 assert.ok(coverage.every(b=>b.escaped<=2));
 console.log({topology,coverage});
+const shrink=compress?await simplifyReviewSurface(skin,180000,.2,true,{fair:false,localTopologyLocks:true}):null;
+if(shrink){
+ const compact=surfaceTopology(shrink.positions), compactCoverage=boneCoverage(shrink.positions);
+ assert.equal(compact.components,topology.components);
+ assert.equal(compact.vertices-compact.edges+compact.triangles,topology.vertices-topology.edges+topology.triangles);
+ assert.ok(compact.triangles<=310000);
+ assert.ok(Math.abs(compact.volumeMm3/topology.volumeMm3-1)<.001);
+ assert.deepEqual(compactCoverage,coverage);
+ console.log(JSON.stringify({compact,errorMm:shrink.errorMm,compactCoverage,openings:nativeTransverseOpenings(skin,shrink.positions)}));
+}
 
 const dummy:ElbowModel={triangles:[],medial:[0,0,0],lateral:[1,0,0]};
 const w=350,h=430,sidCm=110;
@@ -72,7 +89,8 @@ const pgm=(path:string,rgba:Uint8ClampedArray)=>{
  const l=Buffer.alloc(w*h);for(let i=0;i<l.length;i++)l[i]=rgba[4*i];
  writeFileSync(path,Buffer.concat([Buffer.from('P5\n'+w+' '+h+'\n255\n'),l]));
 };
-for(const angle of [0,18,-18]){
+const evidence=[];
+for(const angle of compress?[0,18,-18,35,-35]:[0,18,-18]){
  const s=Math.sin(angle*Math.PI/180),c=Math.cos(angle*Math.PI/180);
  const t=(x:number,y:number,z:number,depth:number):Vec=>[x*c+y*s,z-centre,x*s-y*c+depth];
  let floor=Infinity;
@@ -92,6 +110,28 @@ for(const angle of [0,18,-18]){
   const weights=[...internal.map(()=>kind==='skin'?0:.78),kind==='bone'?0:.22];
   return {positions,layers,colours:new Float32Array(0),boneCount:internal.length,materialWeights:weights};
  }
+ const small=shrink?transform(shrink.positions):null;
+ if(small){
+  for(let i=2;i<small.length;i+=3)assert.ok(small[i]>=7.9,'Compact mesh moved through the support plane');
+  const rays=compareNativePelvisRays(candidate,small,geo,w,h);
+  const a=projectElbow(dummy,settings,pose(candidate,'both'),{width:w,height:h});
+  const b=projectElbow(dummy,settings,pose(small,'both'),{width:w,height:h});
+  assert.deepEqual(a.fieldMask,b.fieldMask);
+  const delta=a.lineIntegral.map((value,i)=>Math.abs(value-b.lineIntegral[i]));
+  const max=delta.reduce((m,v)=>Math.max(m,v),0),mean=delta.reduce((m,v)=>m+v,0)/delta.length;
+  assert.ok(max<.35&&mean<.004,'Projector deviation: '+JSON.stringify({max,mean}));
+  const boneOnly=[candidate,small].map(p=>projectElbow(dummy,settings,pose(p,'bone'),{width:w,height:h}));
+  assert.deepEqual(boneOnly[0].lineIntegral,boneOnly[1].lineIntegral);
+  evidence.push({angle,...rays,maxAcquisitionLineDelta:max,meanAcquisitionLineDelta:mean,unchangedBoneOnly:true});
+  console.log(evidence.at(-1));
+  if(angle===0||angle===35){
+   for(const [name,mesh,image] of [['dense',candidate,a],['compact',small,b]] as const){
+    pgm(out+'-'+angle+'-'+name+'.pgm',image.radiograph);
+    position(mesh,out+'-'+angle+'-'+name+'.ppm');
+   }
+  }
+  continue;
+ }
  const result=[thin,candidate].map(p=>projectElbow(dummy,settings,pose(p,'both'),{width:w,height:h}));
  const boneOnly=[thin,candidate].map(p=>projectElbow(dummy,settings,pose(p,'bone'),{width:w,height:h}));
  assert.deepEqual(result[0].fieldMask,result[1].fieldMask);
@@ -102,15 +142,18 @@ for(const angle of [0,18,-18]){
  gains.sort((a,b)=>a-b);
  const gained=gains[gains.length/2];
  assert.ok(gained>.8,'Central soft tissue must increase attenuation at all poses: '+gained);
- if(angle===0){
+ if(angle===0)position(candidate,out+'-position.ppm');
+ for(let j=0;j<2;j++)pgm(out+'-'+angle+'-'+j+'.pgm',result[j].radiograph);
+ console.log({angle,medianTissueLineIntegralGain:gained,unchangedBoneOnly:true});
+}
+
+if(compress)writeFileSync(out+'-comparison.json',JSON.stringify(evidence,null,2)+'\n');
+function position(candidate:Float32Array,file:string){
   const colours=new Float32Array(candidate.length);
   for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
   const eye=renderRoomSurface({positions:candidate,colours,kind:'triangles'},geo,1,0,true);
   assert.deepEqual([eye.width,eye.height],[w,h]);assert.ok(eye.visible>w*h*.55);
   const l=Buffer.alloc(w*h*3);
   for(let i=0;i<w*h;i++)for(let j=0;j<3;j++)l[3*i+j]=eye.data[4*i+3]?eye.data[4*i+j]:28;
-  writeFileSync(out+'-position.ppm',Buffer.concat([Buffer.from('P6\n'+w+' '+h+'\n255\n'),l]));
+  writeFileSync(file,Buffer.concat([Buffer.from('P6\n'+w+' '+h+'\n255\n'),l]));
  }
- for(let j=0;j<2;j++)pgm(out+'-'+angle+'-'+j+'.pgm',result[j].radiograph);
- console.log({angle,medianTissueLineIntegralGain:gained,unchangedBoneOnly:true});
-}

@@ -39,7 +39,10 @@ export function surfaceTopology(surface:Float32Array){
  return {triangles:surface.length/9,vertices:id.size,edges:edges.size,components:new Set(parent.map((_,i)=>root(i))).size,volumeMm3:volume};
 }
 
-export async function simplifyReviewSurface(surface:Float32Array,targetTriangles=240000,toleranceMm=.35,protectTopology=false){
+type SimplifyReviewOptions={fair?:boolean;localTopologyLocks?:boolean};
+export async function simplifyReviewSurface(surface:Float32Array,targetTriangles=240000,toleranceMm=.35,protectTopology=false,
+ {fair=true,localTopologyLocks=false}:SimplifyReviewOptions={}){
+
  const tool='three/addons/libs/meshopt_simplifier.module.js';
  const {MeshoptSimplifier}=await import(tool) as {MeshoptSimplifier:{
   ready:Promise<void>;generatePositionRemap(p:Float32Array,stride:number):Uint32Array;
@@ -58,27 +61,36 @@ export async function simplifyReviewSurface(surface:Float32Array,targetTriangles
   index[i]=compactIndex[v];
  }
  const vertices=packed.subarray(0,count*3);
- const flags=['ErrorAbsolute','LockBorder'];
+ const flags=['ErrorAbsolute','LockBorder',...(localTopologyLocks?['RegularizeLight']:[])];
  let [small,errorMm]=MeshoptSimplifier.simplify(index,vertices,3,targetTriangles*3,toleranceMm,flags);
  if(protectTopology){
   let locked=new Uint8Array(count);
-  for(let iteration=0;iteration<6;iteration++){
+  for(let iteration=0;iteration<(localTopologyLocks?28:6);iteration++){
    const bad=problemEdges(small,count);
    if(!bad.length)break;
-   for(const j of bad)locked[j]=1;
-   // Keep two native vertex rings around a pinch. This constrains
-   // simplification, rather than deleting or painting over bad triangles.
-   for(let ring=0;ring<2;ring++){
-    const next=locked.slice();
+   let protection=localTopologyLocks?new Uint8Array(count):locked;
+   for(const j of bad)protection[j]=1;
+   // Constrain native edges around a pinch instead of removing triangles.
+   // For the dense mesh, expand only the neighbourhood just found. Growing
+   // earlier locks at each retry eventually freezes almost the entire mesh.
+   for(let ring=0;ring<(localTopologyLocks?6:2);ring++){
+    const next=protection.slice();
     for(let i=0;i<index.length;i+=3)
-     if(locked[index[i]]||locked[index[i+1]]||locked[index[i+2]])next[index[i]]=next[index[i+1]]=next[index[i+2]]=1;
-    locked=next;
+     if(protection[index[i]]||protection[index[i+1]]||protection[index[i+2]])next[index[i]]=next[index[i+1]]=next[index[i+2]]=1;
+    protection=next;
    }
+   if(localTopologyLocks)for(let j=0;j<count;j++)locked[j]|=protection[j];
+   else locked=protection;
    [small,errorMm]=MeshoptSimplifier.simplifyWithAttributes(index,vertices,3,new Float32Array(0),0,[],locked,targetTriangles*3,toleranceMm,flags);
   }
   assert.equal(problemEdges(small,count).length,0,'Topology-preserving simplification did not converge');
  }
  assert.ok(small.length<=1230000&&errorMm<=toleranceMm,'Browser budget and error: '+small.length/3+' triangles, '+errorMm+' mm');
+ if(!fair){
+  const positions=new Float32Array(small.length*3);
+  for(let i=0;i<small.length;i++)positions.set(vertices.subarray(small[i]*3,small[i]*3+3),i*3);
+  return {positions,errorMm,maxFairingMm:0};
+ }
  const {surface:positions,maxFairingMm}=fairMesh(vertices,small);
  return {positions,errorMm,maxFairingMm};
 }
