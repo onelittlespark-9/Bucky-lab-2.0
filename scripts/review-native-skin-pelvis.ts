@@ -1,0 +1,116 @@
+/** Offline research only. The mask caps and incomplete tissues must not be loaded in the app. */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {manifoldRegionalEnvelope} from '../src/core/manifold-envelope';
+import {projectElbow,type ElbowModel,type ElbowSettings,type PosedElbow} from '../src/core/mesh-elbow';
+import {receptorPoint,renderRoomSurface} from '../src/core/room-surface-projection';
+import {examiner} from './limb-surface-checks';
+import {surfaceTopology} from './pelvis-shared-candidate';
+
+type Vec=[number,number,number];
+function obj(file:string,sha:string){
+ const bytes=readFileSync(file);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),sha,'Review source SHA-256 mismatch');
+ const vertices:Vec[]=[],values:number[]=[];
+ for(const line of bytes.toString('utf8').split('\n')){
+  if(line.startsWith('v ')){const v=line.trim().split(/\s+/).slice(1).map(Number);assert.ok(v.length===3&&v.every(Number.isFinite));vertices.push(v as Vec);}
+  if(line.startsWith('f ')){
+   const ids=line.trim().split(/\s+/).slice(1).map(t=>Number(t.split('/')[0])-1);
+   assert.ok(ids.length===3&&ids.every(id=>Number.isInteger(id)&&vertices[id]));
+   ids.forEach(i=>values.push(...vertices[i]));
+  }
+ }
+ assert.ok(vertices.length&&values.length);
+ return {vertices,triangles:Float32Array.from(values)};
+}
+function mask(base:string){
+ const {origin,shape,step,interiorLitres}=JSON.parse(readFileSync(base+'.json','utf8')) as {origin:Vec;shape:Vec;step:number;interiorLitres:number};
+ const bytes=readFileSync(base+'.bin'),[nx,ny,nz]=shape;
+ assert.equal(bytes.length,nx*ny*nz);
+ const solid=(x:number,y:number,z:number)=>!(bytes[(z*ny+y)*nx+x]&8);
+ const index=(p:Vec)=>p.map((value,i)=>Math.round((value-origin[i])/step)) as Vec;
+ return {origin,shape,step,interiorLitres,solid,index};
+}
+const [root,maskName,out]=process.argv.slice(2);
+assert.ok(root&&maskName&&out,'Usage: review-native-skin-pelvis.ts OBJ_DIRECTORY BOUNDED_MASK_BASE EVIDENCE_PREFIX');
+const raw=obj(join(root,'FJ2810.obj'),'21406d8210a3e1e6127f1bcfb97d6ebdfa16cb831c1e04de1b04e0aa7efa1148');
+const bones=[
+ ['right hip bone','FJ3152','00d8a475c88eb095eae690abaf09afada3b40c2350e20596b7b9ed438df12fcb'],
+ ['left hip bone','FJ3288','27a4c06745034cacda0118bbec67506d41849282c6bee7d103a69c723ddcecc8'],
+ ['sacrum','FJ3393','5390914955b434b01c0328929479926c45ef65b7cf251ba71b200d7c3322a47d'],
+ ['left femur','FJ3259','103d637aa4c949b20dc9306b1cc0da64625cfddcf8df82719eda73d35ad00183'],
+ ['right femur','FJ3365','fdb4ca8433fbc2c528e2b5e6ed68d659f787febd46401a564920f947f9f76356'],
+ ['L3','FJ3162','b7c4cd93b0b6a17d941df8500cc600182a27f50042adf73c769d8347e1258943'],
+].map(([name,file,sha])=>({name,...obj(join(root,file+'.obj'),sha)}));
+// This is a fixed anatomical crop of the proven lower mask, not a registration
+// driven by the selected detector. The artificial caps are outside every ray.
+const source=mask(maskName),{origin,shape,step}=source,centre=845,low=580,high=1110;
+assert.ok(step<=2&&source.interiorLitres>67&&source.interiorLitres<67.2);
+const indexLow=Math.ceil((low-origin[2])/step),indexHigh=Math.floor((high-origin[2])/step);
+const dims:Vec=[shape[0],shape[1],indexHigh-indexLow+5];
+const crop:Vec=[origin[0],origin[1],origin[2]+(indexLow-2)*step];
+const field=new Uint8Array(dims[0]*dims[1]*dims[2]),plane=dims[0]*dims[1];
+for(let z=indexLow;z<=indexHigh;z++)for(let y=0;y<dims[1];y++)for(let x=0;x<dims[0];x++)
+ field[(z-indexLow+2)*plane+y*dims[0]+x]=Number(source.solid(x,y,z));
+const skin=manifoldRegionalEnvelope(field,field,dims,crop,step,{});
+const topology=surfaceTopology(skin),inside=examiner(skin);
+const coverage=bones.map(b=>{
+ const samples=b.vertices.filter(p=>p[2]>low+step&&p[2]<high-step);
+ return {name:b.name,total:samples.length,escaped:samples.filter(([x,y,z])=>!inside(x,y+.0001871,z+.0002789)).length};
+});
+assert.ok(coverage.every(b=>b.escaped<=2));
+console.log({topology,coverage});
+
+const dummy:ElbowModel={triangles:[],medial:[0,0,0],lateral:[1,0,0]};
+const w=350,h=430,sidCm=110;
+const full={x:0,y:0,width:w,height:h};
+const settings:ElbowSettings={view:'AP',sidCm,kVp:73,mAs:25,field:full,rotation:0,flexion:0,patientX:0,patientY:0};
+const geo={sidMm:sidCm*10,sourceDistanceMm:sidCm*10,tubeAngleDeg:0,detectorWidthMm:w,detectorHeightMm:h,beam:'vertical' as const,field:{x:0,y:0,width:100,height:100}};
+const pgm=(path:string,rgba:Uint8ClampedArray)=>{
+ const l=Buffer.alloc(w*h);for(let i=0;i<l.length;i++)l[i]=rgba[4*i];
+ writeFileSync(path,Buffer.concat([Buffer.from('P5\n'+w+' '+h+'\n255\n'),l]));
+};
+for(const angle of [0,18,-18]){
+ const s=Math.sin(angle*Math.PI/180),c=Math.cos(angle*Math.PI/180);
+ const t=(x:number,y:number,z:number,depth:number):Vec=>[x*c+y*s,z-centre,x*s-y*c+depth];
+ let floor=Infinity;
+ for(let i=0;i<skin.length;i+=3)floor=Math.min(floor,t(skin[i],skin[i+1],skin[i+2],0)[2]);
+ const transform=(m:Float32Array)=>{
+  const p=new Float32Array(m.length);
+  for(let i=0;i<p.length;i+=3)p.set(t(m[i],m[i+1],m[i+2],8-floor),i);
+  return p;
+ };
+ const candidate=transform(skin),thin=transform(raw.triangles),internal=bones.map(b=>transform(b.triangles));
+ for(let i=0;i<candidate.length;i+=3)if(Math.abs(candidate[i+1])>h/2+2)
+  assert.ok(Math.abs(receptorPoint([candidate[i],candidate[i+1],candidate[i+2]],geo)[1])>h/2);
+ function pose(envelope:Float32Array,kind:'both'|'skin'|'bone'):PosedElbow{
+  const buffers=[...internal,envelope],positions=new Float32Array(buffers.reduce((sum,p)=>sum+p.length,0)),layers=new Uint16Array(positions.length/9);
+  let offset=0;
+  for(let k=0;k<buffers.length;k++){positions.set(buffers[k],offset);layers.fill(k,offset/9,(offset+buffers[k].length)/9);offset+=buffers[k].length;}
+  const weights=[...internal.map(()=>kind==='skin'?0:.78),kind==='bone'?0:.22];
+  return {positions,layers,colours:new Float32Array(0),boneCount:internal.length,materialWeights:weights};
+ }
+ const result=[thin,candidate].map(p=>projectElbow(dummy,settings,pose(p,'both'),{width:w,height:h}));
+ const boneOnly=[thin,candidate].map(p=>projectElbow(dummy,settings,pose(p,'bone'),{width:w,height:h}));
+ assert.deepEqual(result[0].fieldMask,result[1].fieldMask);
+ assert.deepEqual(boneOnly[0].lineIntegral,boneOnly[1].lineIntegral,'Match the bones exactly');
+ const gains:number[]=[];
+ // Central patch, away from the artificial ends and outline, same detector pixels.
+ for(let y=195;y<245;y++)for(let x=150;x<200;x++)gains.push(result[1].lineIntegral[y*w+x]-result[0].lineIntegral[y*w+x]);
+ gains.sort((a,b)=>a-b);
+ const gained=gains[gains.length/2];
+ assert.ok(gained>.8,'Central soft tissue must increase attenuation at all poses: '+gained);
+ if(angle===0){
+  const colours=new Float32Array(candidate.length);
+  for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
+  const eye=renderRoomSurface({positions:candidate,colours,kind:'triangles'},geo,1,0,true);
+  assert.deepEqual([eye.width,eye.height],[w,h]);assert.ok(eye.visible>w*h*.55);
+  const l=Buffer.alloc(w*h*3);
+  for(let i=0;i<w*h;i++)for(let j=0;j<3;j++)l[3*i+j]=eye.data[4*i+3]?eye.data[4*i+j]:28;
+  writeFileSync(out+'-position.ppm',Buffer.concat([Buffer.from('P6\n'+w+' '+h+'\n255\n'),l]));
+ }
+ for(let j=0;j<2;j++)pgm(out+'-'+angle+'-'+j+'.pgm',result[j].radiograph);
+ console.log({angle,medianTissueLineIntegralGain:gained,unchangedBoneOnly:true});
+}
