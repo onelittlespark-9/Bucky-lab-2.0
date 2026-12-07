@@ -1,5 +1,10 @@
 // Educational detector model, not calibrated dosimetry. Counts are arbitrary.
 export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scatterStrength?:number;readNoise?:number;quantumNoise?:boolean;fullWellCounts?:number;scatterModel?:'transmitted-single-scatter'};
+/** Do not let the broad scatter estimate overwhelm transmitted photons
+ * in the thick, overlapping skull. No geometry or processing change. */
+export function regionalScatterModel(region:string):DetectorOptions['scatterModel']{
+ return region==='Facial bones'?'transmitted-single-scatter':undefined;
+}
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function rng(seed:number){let x=(seed|0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)+.5)/4294967296;};}
 function normal(r:()=>number){return Math.sqrt(-2*Math.log(r()))*Math.cos(2*Math.PI*r());}

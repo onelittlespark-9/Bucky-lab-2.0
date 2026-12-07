@@ -5,6 +5,7 @@ import {chromium} from 'playwright';
 import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
 
 const reference=process.env.FACE_BASELINE_DIST;
+const detectorOnly=process.env.FACE_DETECTOR_ONLY==='1';
 assert.ok(reference,'Set FACE_BASELINE_DIST to a built comparison revision');
 const output=process.env.FACE_BROWSER_OUTPUT??'/tmp/face-browser';
 const outDirs=[reference,process.env.FACE_CANDIDATE_DIST??'dist'];
@@ -65,8 +66,11 @@ try{
     }
     results.push([beforeRoom,beforeEye,radiograph]);
    }
-   if(region==='Facial bones')for(let i=0;i<3;i++)assert.notEqual(results[0][i],results[1][i]);
-   else assert.deepEqual(results[0],results[1],id+' control changed');
+   if(region==='Facial bones'){
+    assert.notEqual(results[0][2],results[1][2],id+' exposure must change');
+    if(detectorOnly)assert.deepEqual(results[0].slice(0,2),results[1].slice(0,2),id+' physical views changed');
+    else for(let i=0;i<2;i++)assert.notEqual(results[0][i],results[1][i]);
+   }else assert.deepEqual(results[0],results[1],id+' control changed');
    assert.deepEqual(errors,[]);
    console.log('PASS',width,id);
   }

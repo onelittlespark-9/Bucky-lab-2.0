@@ -11,6 +11,7 @@ import {renderRoomSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,regionalStartingPatientY,positioningViewport} from '../core/detector-workspace';
 import {chestDisplayOrientation,frontalChest,orientRadiograph} from '../core/radiograph-orientation';
 import {correctLateralReviewContact} from '../core/lateral-detector-contact';
+import {regionalScatterModel} from '../core/detector-physics';
 import {processChestImage} from '../core/chest-image';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
 import {femurFieldLabel,femurFieldTarget,femurStartingY,type FemurField} from '../core/femur-fields';
@@ -64,7 +65,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   :anatomy,[raisedRoom,sourceContext,posed,model,showMuscles,skinOpacity,anatomy]);
  const viewport=positioningViewport(position,h),displayField=torso?viewport.toViewport(field):field;
  const geometry={sidMm:sid*10,sourceDistanceMm:sid*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:angle,beam:position.beam,field};
- const scatterModel=reviewPose?.angleDegrees===165?'transmitted-single-scatter' as const:undefined;
+ const scatterModel=reviewPose?.angleDegrees===165?'transmitted-single-scatter' as const:regionalScatterModel(region);
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,detector:{grid,seed,scatterStrength:.08,scatterModel},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  
  const target=useMemo(()=>!posed?null:isFemur?femurFieldTarget(posed,model?.registration?.bones??[],femurPart,w,h,sid,angle):teachingTarget(position,posed,w,h,settings),[position,posed,model,isFemur,femurPart,w,h,sid,angle,x,y]);
