@@ -133,3 +133,5 @@ matched lateral-image gates. Do not copy the separately licensed toolbox,
 republish source data, or replace the X-ray patient with a reference volume.
 
 [Whole-body source audit](whole-body-source-review.md): the original atlas skin has recoverable continuity but fails a direct registration and attenuation check. Keep original skin and internal anatomy together in a local candidate before any routing.
+
+[Native femur research checkpoint](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ec5ee0899ed6a3c4039d94dd1535ea729460d196/docs/native-skin-femur-proof.md): a bounded same-version skin/skeleton prototype contains both femora, retains the gap between legs and drives the optical and radiograph generators with the same smoothed surface. Artificial caps, very high triangle count, incomplete adjacent tissue and no articulation keep it out of the app. Independent runtime geometry confirms both current standard femur views extend beyond the 430 mm detector as a single field. Plan separate overlapping hip-end and knee-end fields before claiming complete coverage. No readiness tier changed.

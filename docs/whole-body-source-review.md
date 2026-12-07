@@ -58,3 +58,5 @@ on every test view. Keep this candidate out of default routing until
 the skin and internals share joint deformation and detector contact.
 Render a continuous body only from registered context; do not use
 an independent skin overlay or resurrect an unrelated CT patient.
+
+[Offline follow-up](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ec5ee0899ed6a3c4039d94dd1535ea729460d196/docs/native-skin-femur-proof.md): direct triangle-aware flood at two grid spacings leaves the whole internal space exterior-connected. A bounded femur slab recovers bulk tissue with no invented bone-fit transform, but carries artificial caps and is not a whole-body solution. Locate the full-body access path, preserve real openings, and qualify surface reduction and articulation before selecting a runtime source.

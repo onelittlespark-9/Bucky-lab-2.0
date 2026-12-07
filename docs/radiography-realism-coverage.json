@@ -197,13 +197,13 @@
       "id": "femur-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check shaft outline and both joint ends across the intended field."
+      "nextGate": "Neutral femur alone spans ~494 mm on the 430 mm detector at 110 cm. Validate overlapping proximal and distal fields plus skin/receptor clearance; no single-field coverage claim."
     },
     {
       "id": "femur-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify lateral end-joint overlap and coverage across the shaft."
+      "nextGate": "Neutral femur alone spans ~501 mm on the 430 mm detector at 110 cm. Validate hip and knee profiles in separate overlapping fields; do not route the offline native slab."
     },
     {
       "id": "knee-ap",
