@@ -1,0 +1,365 @@
+{
+  "baseline": "ca2212a9b5b7cbe5189188eec98cac06174ad5bb",
+  "views": [
+    {
+      "id": "chest-pa-erect",
+      "milestone": "R1",
+      "status": "functional baseline",
+      "nextGate": "Verify laterality, full lung coverage, peripheral vascular markings and a distinct cardiac silhouette against a PA example."
+    },
+    {
+      "id": "chest-ap",
+      "milestone": "R1",
+      "status": "functional baseline",
+      "nextGate": "Verify the expected projection change in the cardiac silhouette without flipping laterality or obscuring peripheral lung markings."
+    },
+    {
+      "id": "chest-lateral-erect",
+      "milestone": "R1",
+      "status": "positioning only",
+      "nextGate": "Verify shared arms-up pose, spine and retrocardiac detail, diaphragm and posterior costophrenic visibility."
+    },
+    {
+      "id": "abdomen-ap-supine",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Compare bowel gas, psoas outlines and bony landmarks against an independent same-projection reference. Neither contrast recovery nor the named kidney/bladder coverage guide qualifies the inferior pubic boundary.",
+      "evidence": {
+        "revision": "9655b78f4192510407632703d6882eea107f08b7",
+        "pose": "Registered s1397 neutral AP supine, 73 kVp, 25 mAs, 110 cm, 280 × 430 mm, grid on",
+        "images": "Matched 390 and 1280 px production screenshots in the AP abdomen detector review",
+        "checks": "Exact shared patient and primary rays; sampled grey-level separation 12 to 74; adjacent pelvis and lumbar AP unchanged; lower source coverage remains unqualified."
+      },
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
+    },
+    {
+      "id": "pelvis-ap",
+      "milestone": "R2",
+      "status": "positioning only",
+      "nextGate": "Qualify the shared source and actual detector image against a projection reference. Local contour and scatter trials improve foramina and outlines; symphyseal separation, cortical and cancellous detail, contact and rotation response still need validation before restoring assessment. A separate offline compact native window preserves shape and registered bone coverage. A private matched optical test reduces speckle without changing depth or acquisitions. Verify real phone performance, material contrast and articulated poses before considering it.",
+      "evidence": {
+        "revision": "b83452973a2f1f0951a2271ce107e8a6d8f04e65",
+        "pose": "Offline native pelvis review at 0°, ±18°, ±35°",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b83452973a2f1f0951a2271ce107e8a6d8f04e65/docs/native-skin-pelvis-shading.md",
+        "checks": "Five private optical comparisons reduce measured local speckle by 16–34%; depth, outline and simulated exposures match exactly. Three poses verified in each of two Chromium viewport sizes. No assessment or routing change."
+      },
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
+    },
+    {
+      "id": "cspine-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Confirm cervical level coverage, alignment and distinct bony landmarks.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
+    },
+    {
+      "id": "cspine-lateral",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Confirm cervical body alignment and evaluate coverage through the cervicothoracic junction. Rigid support clearance and projection-specific articulation still require validation.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
+    },
+    {
+      "id": "cspine-odontoid",
+      "milestone": "R2",
+      "status": "positioning only",
+      "nextGate": "Require shared movable mandible, open-mouth pose and a visibly unobscured dens and lateral masses."
+    },
+    {
+      "id": "facial-om",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Need a credible nose/chin exterior and measured anatomical baseline before contact can be qualified.",
+      "evidence": {
+        "revision": "b956456d7d763e05052d41edd3f209a149a4fc4b",
+        "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b956456d7d763e05052d41edd3f209a149a4fc4b/docs/facial-receptor-clearance-review.md",
+        "checks": "Independent head clearance uses a shared rigid pose; safe approach and measurable gaps verified. Nose remains 44.7 mm away at default tilt. No clinical contact claimed."
+      }
+    },
+    {
+      "id": "facial-om30",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Confirm source material and image relationships at the orbital floor, maxillary sinuses and petrous ridge. Need a credible nose/chin exterior and measured anatomical baseline before contact can be qualified.",
+      "evidence": {
+        "revision": "b956456d7d763e05052d41edd3f209a149a4fc4b",
+        "pose": "Matched OM and OM30 at 25° and 45° extension, plus ±12° yaw stress",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b956456d7d763e05052d41edd3f209a149a4fc4b/docs/facial-receptor-clearance-review.md",
+        "checks": "Independent head clearance uses a shared rigid pose; safe approach and measurable gaps verified. Nose remains 44.7 mm away at default tilt. No clinical contact claimed."
+      }
+    },
+    {
+      "id": "lspine-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Confirm lumbar alignment, bony landmarks and exposure-dependent soft-tissue background.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
+    },
+    {
+      "id": "lspine-lateral",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture. The scan arm position is not a guide; require separately validated linked shoulder and elbow articulation before teaching that posture.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      },
+      "evidence": {
+        "revision": "baff0b065235f31509de30bbeedd9946bdf72f93",
+        "pose": "Registered rigid s1397 lateral; created space on the actual table and detector using the same correction in room and rays",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/baff0b065235f31509de30bbeedd9946bdf72f93/docs/lateral-spine-detector-review.md",
+        "checks": "Matched support evidence: https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md; detector contrast improved around source-named vertebral windows; same pose, primary rays, field, unchanged AP/upright cervical controls; no promotion."
+      }
+    },
+    {
+      "id": "tspine-ap",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Verify thoracic vertebral alignment and visibility through the chest structures.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
+    },
+    {
+      "id": "tspine-lateral",
+      "milestone": "R2",
+      "status": "functional baseline",
+      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture. The scan arm position is not a guide; require separately validated linked shoulder and elbow articulation before teaching that posture.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      },
+      "evidence": {
+        "revision": "baff0b065235f31509de30bbeedd9946bdf72f93",
+        "pose": "Registered rigid s1397 lateral; created space on the actual table and detector using the same correction in room and rays",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/baff0b065235f31509de30bbeedd9946bdf72f93/docs/lateral-spine-detector-review.md",
+        "checks": "Matched support evidence: https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md; detector contrast improved around source-named vertebral windows; same pose, primary rays, field, unchanged AP/upright cervical controls; no promotion."
+      }
+    },
+    {
+      "id": "shoulder-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Confirm humeral head, glenoid and overlap appropriate to the specified AP rotation."
+    },
+    {
+      "id": "humerus-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check full shaft coverage, cortical edge and shoulder/elbow inclusion."
+    },
+    {
+      "id": "humerus-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check shaft and end-joint coverage with a demonstrably distinct lateral pose."
+    },
+    {
+      "id": "elbow-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify extended shared pose, joint space and epicondylar alignment."
+    },
+    {
+      "id": "elbow-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify the shared 90-degree elbow pose, epicondylar superimposition, joint profile and no bone crossings."
+    },
+    {
+      "id": "forearm-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check radius and ulna separation and wrist/elbow inclusion.",
+      "evidence": {
+        "revision": "611c3d83b8a22949a2b688a42c8bbfa761fd5d8e",
+        "pose": "Neutral and ±15° rotation",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md",
+        "checks": "Smooth shared skin, both joints retained on 30 × 40 cm, matched browser exposures. Comparative qualification remains open."
+      }
+    },
+    {
+      "id": "forearm-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify projected overlap and both joint ends follow the shared limb pose.",
+      "evidence": {
+        "revision": "611c3d83b8a22949a2b688a42c8bbfa761fd5d8e",
+        "pose": "Neutral and ±15° rotation",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md",
+        "checks": "Smooth shared skin, both joints retained on 30 × 40 cm, matched browser exposures. Comparative qualification remains open."
+      }
+    },
+    {
+      "id": "wrist-pa",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify carpal and distal forearm detail, and rotation-dependent joint relationships.",
+      "evidence": {
+        "revision": "e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2",
+        "pose": "Neutral and ±20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md",
+        "checks": "Shared closed skin, full wrist target and detector clearance; paired mobile/desktop exposures. Comparative qualification remains open."
+      }
+    },
+    {
+      "id": "wrist-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check distal radius/ulna and carpal alignment against a lateral reference. The worked centring guide measures a model carpal midpoint offset, not true-lateral alignment or clinical qualification.",
+      "evidence": {
+        "revision": "e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2",
+        "pose": "Neutral and ±20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md",
+        "checks": "Shared closed skin, full wrist target and detector clearance; paired mobile/desktop exposures. Comparative qualification remains open."
+      }
+    },
+    {
+      "id": "hand-pa",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify all digits, visible phalangeal joint spaces and plausible soft tissue.",
+      "evidence": {
+        "revision": "f3bc304a7403f8c6bc18995193b1dc9dabe95d61",
+        "pose": "Neutral and 20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md",
+        "checks": "Shared closed skin; digit-pair air paths and paired mobile/desktop exposures. Comparative qualification remains open."
+      }
+    },
+    {
+      "id": "hand-oblique",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Compare joint and metacarpal overlap with PA and verify a genuinely distinct oblique pose.",
+      "evidence": {
+        "revision": "f3bc304a7403f8c6bc18995193b1dc9dabe95d61",
+        "pose": "Neutral and 20° wrist flexion",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md",
+        "checks": "Shared closed skin; digit-pair air paths and paired mobile/desktop exposures. Comparative qualification remains open."
+      }
+    },
+    {
+      "id": "hip-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check hip joint space and neck/greater trochanter profile with the prescribed AP pose."
+    },
+    {
+      "id": "femur-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Compare hip-end and knee-end joint profiles, rotation and fine bone detail against source-appropriate references. The two-field draft is not clinical qualification.",
+      "evidence": {
+        "revision": "4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f",
+        "pose": "Proximal and distal fields at 0° and ±15°",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md",
+        "checks": "109 mm shaft band appears in both physical fields, all native femur vertices appear across the pair, no receptor penetration or credit for one cut-off field."
+      }
+    },
+    {
+      "id": "femur-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Compare hip-end and knee-end joint profiles, rotation and fine bone detail against source-appropriate references. The two-field draft is not clinical qualification.",
+      "evidence": {
+        "revision": "4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f",
+        "pose": "Proximal and distal fields at 0° and ±15°",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md",
+        "checks": "109 mm shaft band appears in both physical fields, all native femur vertices appear across the pair, no receptor penetration or credit for one cut-off field."
+      }
+    },
+    {
+      "id": "knee-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Draft shared skin reduces grid artefacts. Verify source joint alignment, tibiofemoral spacing and cortical/trabecular contrast against the AP reference."
+    },
+    {
+      "id": "knee-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Draft shared skin keeps the posterior indentation at 25 degrees. Verify coupled flexion clearance, condylar overlap and patellofemoral profile against the lateral reference."
+    },
+    {
+      "id": "tibfib-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Draft shared skin and checked whole tibial/fibular bounds preserve joint-end coverage. Compare AP alignment and cortical detail against the acquired reference."
+    },
+    {
+      "id": "tibfib-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Draft shared support keeps the full limb before the detector with both joint ends in the nominal field. Qualify lateral shaft overlap and cortical detail against the acquired reference."
+    },
+    {
+      "id": "ankle-ap",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check distal tibia/fibula, talar relationship and AP joint-space visibility."
+    },
+    {
+      "id": "ankle-mortise",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify rotation opens the mortise appropriately and differs from AP."
+    },
+    {
+      "id": "ankle-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check talar dome overlap, hindfoot and distal-joint inclusion."
+    },
+    {
+      "id": "foot-dp",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check toe/forefoot coverage and tarsometatarsal relationships."
+    },
+    {
+      "id": "foot-oblique",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Verify distinct tarsal/metatarsal separation compared with DP."
+    },
+    {
+      "id": "foot-lateral",
+      "milestone": "R3",
+      "status": "functional baseline",
+      "nextGate": "Check expected lateral superimposition, calcaneus and forefoot coverage."
+    }
+  ]
+}

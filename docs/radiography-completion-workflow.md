@@ -1,0 +1,293 @@
+# Bucky Lab 2.0 completion workflow
+
+The baseline is the published Radiography app at `ca2212a9b5`, with the
+[repository roadmap (issue #1)](https://github.com/onelittlespark-9/Bucky-lab-2.0/issues/1) as the historical backlog.
+This plan implements the latest X-ray and Learning scope without reviving CT in
+the X-ray room. CT teaching, CT data work and other modalities are separate
+tracks. No clinical-use or dosimetry claim is implied.
+
+## How a batch moves
+
+1. Pick one measurable acceptance criterion below. Reproduce it in the released
+   baseline, identify the limiting anatomy or renderer, and save the view, pose,
+   detector, field, kVp, mAs, SID, grid and seed for any comparison.
+2. Implement the smallest fix in the right draft branch. Use licensed, versioned
+   sources; validate attribution and no patient identifiers. Do not replace the
+   positioned anatomy with an unrelated CT image, volume or reference picture.
+3. Validate geometry and exposures; run the offline/build gates and applicable
+   mobile Chromium/WebKit checks. Review matched images, not only an image
+   histogram or a nonblank test. Keep failures and known limits visible.
+4. Record the exact commit, tests, remaining risks and evidence. Keep draft,
+   validated, approved-to-ship and live outcomes distinct. Do not merge or deploy
+   without explicit approval for that release.
+5. Once a substantive milestone passes, send one concise update with evidence
+   and the next batch. Continue with the next independent batch when blocked;
+   report a material blocker rather than repeatedly retuning it.
+
+## Ordered backlog and definitions of done
+
+| ID | Scope and status | Acceptance for completion |
+| --- | --- | --- |
+| R0 | Release baseline and per-projection ledger. Existing functional coverage is not realism approval. | Every selectable projection is in the ledger; independent positioning-only cases cannot be promoted on nonblank output. Artifacts identify the app/review revision. The actual main-branch production workflow and live release agree. |
+| A1 | Skin and visible patient surface. Display lighting is live; finer stationary 3D edge sampling is verified in draft #38. Source shape, skin-to-bone fit and cross-region smoothness remain open. | No distracting facets, texture blocks, seams or skin/mesh clipping on supported AP, oblique and lateral positions at phone and desktop zooms; natural contours and anatomical landmarks still visible. A shading-only edit leaves exposures identical; a geometry edit uses the same registered posed mesh in both display and projection and passes containment/clearance and matched X-ray checks. |
+| A2 | One shared articulated patient. Raised-arm lateral chest and linked elbow articulation remain research in PR #32. | Source and licence pinning, bone-count and laterality inventory toward the 206-bone adult target, no duplicated or unmapped joints, and common position/pose transforms in room, tube’s-eye and detector. Use contact, collision and containment tests at neutral, intermediate and final angles plus real projection positioning poses. Qualify male and female source coverage where supported; do not substitute one for the other. |
+| R1 | Chest: PA erect, AP, lateral erect. PA/AP have a registered baseline and show the complete shared exterior in the 3D room; lateral is positioning-only. | Correct displayed laterality; lung markings extend plausibly, both apices/costophrenic regions stay visible when appropriately centred, mediastinal and cardiac boundaries are distinct, and diaphragm, retrocardiac and posterior detail are visible in the appropriate views. Raised arms and patient motion affect the actual lateral exposure. Compare against permitted projection-specific references and document mismatches. |
+| R2 | Abdomen, pelvis and spine. Registered region sources are a baseline; odontoid and AP pelvis are positioning-only in draft #38. AP pelvis has an inferior source coverage gap. | Appropriate abdominal soft-tissue/gas and psoas visibility, pelvis symmetry, sacral and hip joint visibility, spine coverage and projection-specific bony landmarks. An open-mouth view requires jaw alignment and an unobscured odontoid rather than a generic neck image. |
+| R3 | Upper limb, lower limb and facial bones. Existing views render; individual clinical-style fidelity remains open. | Per view verify joint profile, overlap, cortical/trabecular detail, soft-tissue outline, positioning, rotation response, centring, markers and plausible collimation. Include hand/wrist, forearm/elbow, shoulder/humerus, hip/femur, knee/tibia-fibula, ankle/foot and facial views. Check only clinically meaningful visible landmarks for each projection. |
+| R4 | Room/physics/technique. Closed defaults are live; drag + brighter lamp is separate draft PR #35. Hidden preset mA and remaining physics/usability work are open. | Runtime controls move the actual ray/detector, light and acquisition together; lamp is visual only. Both jaws close at new exam. kVp and mAs are visible and editable, altering exposure in the expected directions; preset mA only appears under Advanced. Verify mAs/quantum noise, kVp/contrast, SID, grid and DAP units and plausible educational ranges. Check keyboard, touch, responsiveness, memory/performance, recovery and safe exposure gating. |
+| T1 | Adapted hip: independent trolley geometry and central-ray obstruction feedback tested in draft #38; no adapted exposure. | Supine patient on a movable and angle-adjustable trolley; horizontal-beam lateral hip with separate receptor placement/orientation. Table and patient moves update the same pose and registration used in the resulting exposure. Confirm adapted positioning and limitations against permitted guidance and validate appropriate lateral hip landmarks/contact. |
+| T2 | Standing and seated upright-Bucky Garth geometry tested in draft #38; a true axial remains separate and open. | Keep the requested true axial shoulder distinct from apical oblique Garth. The 45° caudal vertical-Bucky adaptation is a seated or standing Garth setup, subject to the geometry and image checks below; a tabletop Wallace setup is separate. Further adapted views enter the ledger only once defined. |
+| L1 | Learner workflow and exam links. Four image-review cases in draft #38, including a matched AP abdomen field correction with first-attempt scoring; further coverage is open. | Separate Anatomy, Pathology, Positioning, Exposure/Physics and Room Setup. For each worked item provide teaching explanation, projection-specific examples, and an independent test with feedback; avoid curriculum-facing copy. For PLATECAANN require a judgement before reveal; rotate scenarios, show evidence/corrections and compare to a worked answer. |
+| L2 | Detailed practice imagery and reviews. | Original/licensed positioning and collimation examples, simulated and acquired images clearly labelled, normal-versus-pathology comparisons (including bullous change), a visual MSP example and why it matters. Overlays only after acquisition/review and registered to the actual image, not general anatomy stickers. Layer physics from fundamentals through modality introductions without joining CT to X-ray acquisition. |
+| S1 | Provenance, safety and release readiness. | Review attribution for all newly shipped assets, no protected data in public static paths, validate access boundary and privacy/security claims, pass required hosted workflows, then verify live revision and representative mobile exposures after approved release. Keep the separate Cloudflare automatic check distinguishable from the authoritative production deploy. |
+
+The release ledger is `radiography-realism-coverage.json`.
+Run `node --import tsx scripts/validate-radiography-realism-coverage.ts`
+to check coverage against the application catalogue and print the current
+qualification summary. An optional `--require-reviewed` run is the explicit
+all-projection realism gate, not the normal functional build check.
+
+## Learner evidence and unresolved anatomy
+
+The [AP abdomen field-review notes](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/d928a8c7a63a6cafcab3a91bd776c49dbdd62185/docs/abdomen-learning-field-review.md)
+document a prompt-first image assessment with matched simulated acquisitions
+and a detector-space evidence overlay revealed after submission. AP pelvis
+was not used for a rotation lesson: the current inferior source boundary
+intersects the pelvic and femoral anatomy. A complete pelvis and proximal
+femoral source is required before teaching comparative foraminal coverage
+from this reconstruction. In held commit [900f6f8](https://github.com/onelittlespark-9/Bucky-lab-2.0/commit/900f6f8b05e2aa452e53c5efbf57bf393e130868), AP pelvis is explicitly positioning-only. The same commit documents two offline source comparisons and smoother 3D display sampling across regional rooms without changing X-ray acquisition. Neither implements a complete articulated patient; production was not changed.
+
+[Local AP pelvis comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/205411001f1e9eb7070cd4729f57d50f2df5a761/docs/pelvis-shared-preview.md) now traces a smoother, closed envelope from the native body surface and tests a transmitted scatter estimate against the baseline. In matched mobile exposures the sacral openings, obturator foramina and femoral outlines are clearer without changing primary attenuation or pose. The pubic joint and fine cortical-to-medullary structure still differ from the acquired comparison. This is local review evidence only: do not enable the candidate in the catalogue or alter its positioning-only classification.
+
+[AP and lateral knee surface evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/81f7af8fd1c6d2a68447d6b9a6b59ba5be7f2353/docs/knee-shared-surface-review.md): the draft replaces visible grid steps in the shared patient surface, not its colour alone. The same envelope changes attenuation in the actual X-ray. Neutral AP and 0°/25° lateral browser views were compared; ankle and tibia/fibula controls stayed unchanged. The synthetic skin, extreme-angle fit, kinematics, contact and clinical-style cortical/trabecular review remain open. The knee entries are still functional baselines only.
+
+[AP and lateral tibia/fibula evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/265cacc7296d1080c9402c98f05fd4094a2a468a/docs/lower-leg-shared-surface-review.md): the same synthetic shared skin now produces smoother contours before and after exposure. The long lower leg remains in front of the receptor in all four checked poses, with both tibial/fibular ends on the unchanged detector. Neighbouring knee and ankle views are unchanged in the comparison. Do not confuse source landmark coverage with clinical comparative realism or integrated knee/ankle articulation.
+
+[Foot DP, oblique and lateral surface evidence](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/94c0266cb9dde4e296378cf41fb7bcbf4d3a4d73/docs/foot-shared-surface-review.md): the draft replaces the visibly stepped foot outline with an interpolated shared skin. Its calf support is limited to the source's superior axis, away from the heel and digits. Tested bone coverage and open sampled toe gaps are retained; the larger proximal source fork, visual texture, clinical positioning and fine bone detail remain unresolved. No change in qualification.
+
+Draft surface comparisons now cover [Hand PA and oblique](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md), [Wrist PA and lateral](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md), and [Forearm AP and lateral](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md). These advances retain the same anatomy in positioning and exposure. They do not qualify full-body proportions, joint kinematics, or comparative radiograph realism. Treat the RadRegistry [positioning simulator](https://www.radregistryprep.com/simulator) as a visual benchmark for the entire patient. Review the shared room and tube's-eye renderer across torso, limbs and head; do not confuse better lighting with fixing source silhouettes or use a preview-only substitute model.
+
+## Source-checked implementation notes
+
+### R1: PA/AP chest exterior
+
+The pinned PA/AP chest pack already had a closed native exterior; the 3D
+room drew only a central slice. Draft #38 uses that complete posed source
+in 3D and adds a full-patient camera fit while keeping chest focus and
+the same acquisition. Both frontal tube-eye and exposure canvases and the
+lateral-room control are byte-identical. This restores visible context;
+skin realism, articulation and comparative radiograph validation remain
+open. See [the exterior review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/258bdb53c2ea0b98ee22130ad1cd002fb90c1a97/docs/frontal-chest-full-exterior.md).
+
+A detector-only update also restores separation of existing lung markings,
+central soft tissue and diaphragms in the registered PA/AP exposures.
+Geometry, primary attenuation and field masks remain exact. Lateral and
+unrelated controls remain unchanged. This is not comparative clinical
+qualification. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/d0aac059d62f3114f637dfe027e9be8dc082defc/docs/frontal-chest-detector-review.md).
+
+### A1: correct the shared skin lighting
+
+The optical normal pass had indexed neighbouring XYZ triples incorrectly,
+causing false bumpy patches. The fix reduces visible grain while holding
+the skin silhouette, source position, rays and radiographs fixed. Matched
+mobile and desktop comparisons include both lateral spines, abdomen AP,
+chest PA and hip AP. The rigid lateral-spine arm pose remains unqualified;
+the workspace no longer presents the visible scan pose as an arm setup
+to copy. See [the skin and arm review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1e88dcfd617b2159c8954a30ca0b61024c3c4d51/docs/connected-skin-lighting-review.md).
+
+### A1/R2: registered 3D skin depth
+
+The contextual 3D skin for eight abdomen, pelvis and spine views now
+uses the same anterior/posterior axis as the existing tube's-eye and
+acquisition anatomy. This corrects the full exterior that appeared
+partly through or behind the table. Across five registered windows the
+median optical depth discrepancy fell from 37–156 mm to 0.92–1.68 mm.
+Tube-eye, internal anatomy and permitted exposures stay unchanged.
+Lateral support clearance, articulation and clinical comparison remain
+open. See [the signed-depth review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md).
+
+### R2: shared support for the rigid lateral spine
+
+The lumbar and thoracic lateral patient now clears the finite tabletop
+and detector. The same correction reaches the skin, bones and density
+rays; the prior exposure dropped tissue behind the detector. Mobile and
+desktop room/exposure comparisons and unchanged neighbouring views are
+recorded in [the lateral support review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md).
+The images still need vertebral contrast and comparative positioning
+review. No projection status was promoted.
+
+The paired detector check now improves contrast in the existing supported
+lumbar and thoracic lateral views, with shared patient and primary rays
+unchanged. The source-anchored L2–L4 and T5–T7 sample windows retain more
+signal variation. The clinical posture and disc visibility remain
+unqualified. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/baff0b065235f31509de30bbeedd9946bdf72f93/docs/lateral-spine-detector-review.md).
+
+### R2: AP abdomen field fidelity
+
+The supine AP guide uses the acquisition pose and the source bounds of both
+kidneys and the bladder to distinguish collimator cut-off from a landmark
+outside the receptor. It also identifies the inferior source limitation:
+the pubic symphysis is not verified. The learner receives these checks only
+with the guide enabled or after independent manual review. Matched
+abdomen and pelvis normal acquisitions are unchanged. See
+[the registered field review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f8c265d4d3bcbd2b01e13358c1c4b3074370634e/docs/abdomen-registered-landmark-guide.md).
+
+The registered AP supine abdomen also retains much more detector contrast
+between the central bony column and the lateral soft-tissue/gas window.
+An improved scatter approximation removes the bright field-edge bands;
+the primary rays and both positioning views are unchanged. The sampled
+grey-level separation increased from 12 to 74/255. Clinical visibility
+and source completeness remain open. See [the matched detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/9655b78f4192510407632703d6882eea107f08b7/docs/abdomen-detector-review.md).
+
+### T1: cross-table lateral hip
+
+Use the simulated Danelius–Miller scenario as the first adapted view.
+The patient remains supine on the adjustable trolley; the unaffected leg
+can be supported out of the intended ray path. Model the source and receptor
+as independent equipment. Use a horizontal central ray and a vertical
+receptor oriented along the femoral neck. Moving or tilting the trolley must
+carry the same patient geometry into the exposure calculation without
+implicitly moving the tube or receptor. Do not make rotation of the injured
+leg an acceptance condition for the trauma scenario.
+
+Test both sides, correct and intentionally misaligned equipment, and touch
+controls. In the aligned result check the acetabulum, femoral head and neck
+with appropriate separation; the unaligned result should show the expected
+coverage or overlap change. The held exercise has independent equipment
+and a visible registered optical preview. Its centred example is not clear:
+the central ray crosses the opposite registered femur on both sides despite
+four zero alignment errors. The app separately detects a crossing of the
+adjustable trolley deck, or withholds the check if the beam misses the panel.
+This is a centre-ray check, not full-field clearance. The native lower-leg
+review rejects a fixed knee hinge because of bone overlap, so exposure and
+assessment remain disabled. See [implementation notes](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/017ae08972fa89544aefe6971e19f894b65db782/docs/adapted-horizontal-beam-hip.md).
+The model's optical detector preview now also uses smooth connected normals
+and finer display sampling. It retains the same source geometry and
+obstruction feedback; matched standard AP hip exposures are unchanged.
+See [the optical comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c104e7a674ed2063c6707b8681fbe999ae1d6064/docs/adapted-hip-skin-optics.md).
+[University of Missouri clinical preceptor guide](https://umsystem.pressbooks.pub/proceduresrev/chapter/hip/).
+
+### T2: true axial, upright Garth and seated options
+
+Clark’s *Positioning in Radiography*, 13th ed., chapter 3, figures 3.8–3.9,
+distinguishes the apical oblique Garth view from the true axial and from
+Wallace. In the **vertical-Bucky Garth** variant the detector stays upright.
+The tube is angled 45° caudally and the patient is positioned with about
+45° posterior obliquity toward the examined side. This supports both standing
+and backless-chair seated versions. The glenohumeral joint belongs at the
+receptor centre. Do not copy the tube angle onto the Bucky or label the
+result as a true axial.
+
+If implementing **seated Wallace**, use the separate flat tabletop receptor
+behind the shoulder and the 30° ray from vertical described for that
+projection. A flat detector alone does not identify Wallace: Clark’s also
+mentions a tabletop Garth variant. Keep the selected protocol, posture,
+detector plane and ray orientation explicit. Verify both sides, glenohumeral
+coverage and relative overlap; require the visible positioning and actual
+acquisition geometry to agree. Draft #38 now provides the standing and
+backless-chair Garth exercise with independent patient, tube and receptor
+controls and measured beam intersection. It is a positioning schematic,
+not a qualified anatomical exposure. See [implementation notes](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/952bf7d149dbe53c410aadab783590bbc3412969/docs/adapted-garth-shoulder.md).
+The local [NNUH seated modified axial](https://www.nnuh.nhs.uk/publication/download/justification-criteria-technique-guide-for-plain-radiological-examinations-version-8/#page=53)
+uses a separate elbow-contact cassette and compound tube angle; do not
+blend it with seated upright-Bucky Garth. Neither a true axial nor an
+adapted shoulder exposure has been released.
+[Clark’s chapter text](https://studylib.net/doc/27805795/clarks-positioning-in-radiography-13e).
+
+### A2 / R1: independent shoulder-motion cross-check
+
+The [Utah active-elevation dataset](https://doi.org/10.5281/zenodo.7542069)
+remains the primary measured benchmark. For the unmeasured clavicle,
+[Geneva Roboshoulder v4](https://doi.org/10.5281/zenodo.21102041), CC BY 4.0,
+provides synchronized thorax, clavicle, scapula and humerus tracking during
+robot-driven elevation. It is a secondary cadaveric mechanics check, not
+active elevation or a clinical chest pose.
+
+Inspect the [native flexion CSV and landmark archive listing](https://zenodo.org/records/21102041/preview/RS001_L.zip?include_deleted=0);
+check units, angle order, anatomical bases, side and coverage before
+comparison. Use measured humeral elevation and the same 45° baseline where
+bracketed. Retain bone clearance, skin containment, detector contact and
+matched lateral-image gates. Do not copy the separately licensed toolbox,
+republish source data, or replace the X-ray patient with a reference volume.
+
+[Whole-body source audit](whole-body-source-review.md): the original atlas skin has recoverable continuity but fails a direct registration and attenuation check. Keep original skin and internal anatomy together in a local candidate before any routing.
+
+[Native femur research checkpoint](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ec5ee0899ed6a3c4039d94dd1535ea729460d196/docs/native-skin-femur-proof.md): a bounded same-version skin/skeleton prototype contains both femora, retains the gap between legs and drives the optical and radiograph generators with the same smoothed surface. Artificial caps, very high triangle count, incomplete adjacent tissue and no articulation keep it out of the app. Independent runtime geometry confirms both current standard femur views extend beyond the 430 mm detector as a single field. Plan separate overlapping hip-end and knee-end fields before claiming complete coverage. No readiness tier changed.
+
+[Two-field femur draft](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md): AP and lateral now keep the 35 × 43 cm detector and acquire the hip and knee ends separately. The smoothed shared regional surface remains in front of the receptor, and both images carry the same central 109 mm shaft band. Each can be saved only after its geometry target is covered; there is no exam credit or clinical image sign-off. The offline whole-body source remains a separate research path.
+
+[Native skin connectivity and pelvis](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/23ba60ca3f0c6c686b6f659782641769fa355d02/docs/native-skin-connectivity-review.md): extending the earlier bounded femur test to the trunk localises the failure to a lower-face exterior connection. An offline shared pelvis window fits native hips, sacrum and L3; the draft AP pelvis remains positioning-only and unchanged. Anatomical air spaces, mesh size, support, coupled motion and clinical image comparison remain open.
+
+[Compact native skin pelvic window](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/cc11255dd72cc88de5f98658d6204787838c06f1/docs/native-skin-pelvis-compaction.md): 302,326 triangles preserve same-source coverage, the two measured arm gaps, the measured thigh gap and the shared optical/acquisition contour across five rigid poses. The reduced surface still shows optical speckle. Keep this offline until display polish, actual mobile timing, pose and material checks are addressed; no readiness tier changed.
+
+[Private compact skin lighting comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b83452973a2f1f0951a2271ce107e8a6d8f04e65/docs/native-skin-pelvis-shading.md): transferring the normal direction from the exact retained same-source mesh points reduces the speckle left by decimation. Matched depth buffers and actual X-rays are byte-identical, and the same normals shade the browser room and tube eye. The result does not add the pelvis mesh to the app or restore assessment. Real-phone performance, material contrast and articulation remain open.
+
+[OM and OM30 shared facial skin](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/6b30666e3f00c83ef8ec4f7356b164a85d9b80f7/docs/facial-shared-surface-review.md): the original rough raster envelope is replaced by a finer closed facial surface. Both standard views use it in positioning and acquisition. The sample nasal entrances retain local clearance, but full nasal, oral, orbital and sinus material segmentation and reference image validation remain open. No readiness tier changed.
+
+[OM and OM30 detector contrast](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/6babdb4a8fc80afce14a50835ba4593ad486ff7b/docs/facial-detector-contrast-review.md): only the two facial views use transmitted scatter. The same primary detector data now gives clearer midface contrast, and its shared anatomy and positioning render remain unchanged. A real OM reference still distinguishes the orbital floors and individual maxillary air spaces more clearly. No readiness tier changed.
+
+[OM and OM30 centring and coverage](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1974585801333d3e80afa74e2d74fd6435982be4/docs/facial-centring-guide-review.md): the model-derived lower orbital centring point is separate from the projected coverage box. It follows the positioned head, warns about off-receptor anatomy and is checked in an unassisted manual critique independently of rectangular coverage. No acquisition defaults or readiness tier changed.
+
+[OM and OM30 head clearance](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b956456d7d763e05052d41edd3f209a149a4fc4b/docs/facial-receptor-clearance-review.md): independent safe movement toward/away from the Bucky changes the same posed model and actual exposure. The draft shows separate nose and chin gaps. The current synthetic geometry still leaves the nose 44.7 mm away at the closest safe default tilt; no artificial fit or anatomical-baseline qualification. No readiness change.
+
+### L1: Position Fix practice
+
+Position Fix is a separate learning area that renders actual simulated
+comparisons for lateral knee rotation and tube angle, lateral wrist
+rotation and centring, and ankle mortise rotation and centring. It keeps
+assisted learning separate from manual acquisition and its practice credit.
+The examples and teaching/geometry limitations are recorded in
+[the Position Fix review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/654a029e1130fce46b030dcd196f5a6628100ff0/docs/position-fix-review.md).
+No projection was promoted to clinical qualification.
+
+[The lateral wrist centring comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/cb3ae1dfc0efda2269be7e26ab8f37e0e0230f90/docs/position-fix-review.md#lateral-wrist-centring-measured-worked-comparison)
+now tracks the field centre and a registered midcarpal region marker
+on the live and worked frames. The model offset fell from 63.49 mm to
+4.54 mm; all six original pairs retain exactly the same posed meshes,
+attenuation, acquired pixels and fields. Both phone and desktop checks
+passed. This is learner feedback, not a comparative clinical gate or
+a validation of wrist rotation.
+
+### A2: arm-source screening, 8 December
+
+Sparse samples from the [NLM male radiological archive](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Male-Images/radiological/index.html)
+and [female radiological archive](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Female-Images/radiological/index.html)
+show the distal limbs in several frames, but the sides of the upper arms
+are clipped in normal and male frozen CT frames near the thorax. Examples:
+male normal and frozen 1500; female normal 1400 and 1500. Reject these as
+complete arm attenuation sources. Subsequent arm data must not be patched
+as an optical-only shell over one of these three CT series.
+
+The [male](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Male-Images/PNG_format/index.html)
+and [female optical sections](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Female-Images/PNG_format/index.html)
+retain visible arm outlines in sampled sections across shoulder, upper
+arm, forearm and hand (1300, 1400, 1500, 1600, 1700 and 1800). This is
+a candidate source for segmentation from a consistent image stack,
+not a drop-in CT substitute. Verify image-to-image offsets and complete
+per-side structures before modelling attenuation; then require shared
+motion and contact checks. No NLM assets were added to the app. Any
+published derivation must follow the
+[NLM attribution and non-endorsement terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).
+
+An [offline upper-arm stack screen](vhp-arm-registration-screen.md)
+confirmed three abrupt 12-pixel transverse steps also seen in held-out
+arm windows, so the raw optical stack must not be meshed as-is.
+The following pass verified lossless whole-frame placement in two local
+blocks (91 and 71 consecutive slices); the blocks are not yet registered
+to each other.
+Checking every intervening plate found a real image-coverage break at
+1505–1507; registration is now verified separately for 1340–1504 and
+1508–1660, not across that break. The same-specimen CT bone donor also
+lacks complete elbow ends. Both negative results are kept in the
+source-screen notes and do not change the simulator.
+
+The [female optical elbow-window check](vhf-elbow-envelope-review.md)
+found two distinct, uninterrupted external contours across all 183
+native plates in the measured window. It is a promising source for
+joint segmentation, not a qualified joint or simulator change.
+
+The [elbow articular-core pilot](vhf-elbow-articular-core-review.md)
+then checked candidate humerus, radius and ulna profiles on four original
+planes, with separate neighbouring-plate evidence for both arms.
+Complete opposing surfaces, contact, density and motion are still
+unverified; do not change projection qualification or ship the pilot.

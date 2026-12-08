@@ -1,0 +1,323 @@
+{
+  "sourceManifestSha256": "132235ada270b4955568db50a8a3ebaa808dbf7c995d38044ba73ac41e762fca",
+  "traceSha256": "2404b21cede08cb7f838157d129c86aa99624bcc6395f748f4e97bb957797fef",
+  "qualification": "Manual candidate optical cores and adjacent texture support only; no complete contours, contact, joint gaps, density or motion",
+  "imageSides": {
+    "left": {
+      "1544b": {
+        "cores": {
+          "distalHumerus": {
+            "areaPx": 1294,
+            "centreXY": [
+              391.827,
+              325.927
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9345,
+                "offsetXY": [
+                  -1,
+                  1
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9481,
+                "offsetXY": [
+                  1,
+                  -1
+                ]
+              }
+            }
+          },
+          "proximalUlna": {
+            "areaPx": 2309,
+            "centreXY": [
+              346.261,
+              292.704
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9567,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9442,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          "proximalRadius": {
+            "areaPx": 221,
+            "centreXY": [
+              337.249,
+              413.593
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9394,
+                "offsetXY": [
+                  0,
+                  -1
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9551,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          }
+        },
+        "minimumCoreToCorePx": {
+          "distalHumerus/proximalUlna": 9.487,
+          "distalHumerus/proximalRadius": 69.289,
+          "proximalUlna/proximalRadius": 81.025
+        }
+      },
+      "1548b": {
+        "cores": {
+          "distalHumerus": {
+            "areaPx": 596,
+            "centreXY": [
+              397.339,
+              321.683
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9432,
+                "offsetXY": [
+                  1,
+                  1
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9045,
+                "offsetXY": [
+                  0,
+                  -1
+                ]
+              }
+            }
+          },
+          "proximalUlna": {
+            "areaPx": 3020,
+            "centreXY": [
+              347.291,
+              304.377
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9366,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9366,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          "proximalRadius": {
+            "areaPx": 1314,
+            "centreXY": [
+              338.208,
+              403.128
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9748,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9687,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          }
+        },
+        "minimumCoreToCorePx": {
+          "distalHumerus/proximalUlna": 13.342,
+          "distalHumerus/proximalRadius": 58.6,
+          "proximalUlna/proximalRadius": 38.471
+        }
+      }
+    },
+    "right": {
+      "1528b": {
+        "cores": {
+          "distalHumerus": {
+            "areaPx": 1197,
+            "centreXY": [
+              1750.652,
+              338.285
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9527,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9386,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          "proximalUlna": {
+            "areaPx": 2295,
+            "centreXY": [
+              1799.656,
+              305.138
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9291,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9353,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          "proximalRadius": {
+            "areaPx": 846,
+            "centreXY": [
+              1802.33,
+              420.993
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9461,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9704,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          }
+        },
+        "minimumCoreToCorePx": {
+          "distalHumerus/proximalUlna": 13.0,
+          "distalHumerus/proximalRadius": 56.604,
+          "proximalUlna/proximalRadius": 66.91
+        }
+      },
+      "1532b": {
+        "cores": {
+          "distalHumerus": {
+            "areaPx": 657,
+            "centreXY": [
+              1749.248,
+              336.215
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9276,
+                "offsetXY": [
+                  1,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.8936,
+                "offsetXY": [
+                  0,
+                  -1
+                ]
+              }
+            }
+          },
+          "proximalUlna": {
+            "areaPx": 3091,
+            "centreXY": [
+              1801.706,
+              306.762
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9234,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9535,
+                "offsetXY": [
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          "proximalRadius": {
+            "areaPx": 1674,
+            "centreXY": [
+              1807.613,
+              411.005
+            ],
+            "neighbourSupport": {
+              "a": {
+                "gradientPatchCorrelation": 0.9418,
+                "offsetXY": [
+                  0,
+                  1
+                ]
+              },
+              "c": {
+                "gradientPatchCorrelation": 0.9523,
+                "offsetXY": [
+                  0,
+                  -1
+                ]
+              }
+            }
+          }
+        },
+        "minimumCoreToCorePx": {
+          "distalHumerus/proximalUlna": 15.811,
+          "distalHumerus/proximalRadius": 55.172,
+          "proximalUlna/proximalRadius": 43.0
+        }
+      }
+    }
+  }
+}

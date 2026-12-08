@@ -1,0 +1,68 @@
+{
+  "firstPlate": "1515a",
+  "lastPlate": "1575c",
+  "frames": 183,
+  "nominalSpacingZyxMm": [
+    0.33,
+    1.32,
+    1.32
+  ],
+  "sourceManifestSha256": "132235ada270b4955568db50a8a3ebaa808dbf7c995d38044ba73ac41e762fca",
+  "imageLeft": {
+    "foregroundVoxels": 844719,
+    "maskShapeZyx": [
+      183,
+      304,
+      512
+    ],
+    "maskSha256": "9b4e4feb7a555994b91c07d8c3531c3eaf415b48c2cdb4fd1d88dedd3f67d47e",
+    "boxZyxHalfOpen": [
+      [
+        0,
+        183
+      ],
+      [
+        49,
+        143
+      ],
+      [
+        68,
+        142
+      ]
+    ],
+    "minimumAdjacentIoU": 0.9891704570067144,
+    "meanAdjacentIoU": 0.9958923849948762,
+    "minimumAreaAnalysisPx": 4445,
+    "maximumAreaAnalysisPx": 4726,
+    "minimumThresholdAgreementIoU": 0.9857643451598773
+  },
+  "imageRight": {
+    "foregroundVoxels": 870199,
+    "maskShapeZyx": [
+      183,
+      304,
+      512
+    ],
+    "maskSha256": "9cd527c8e1a0259fffc5fdb072bfbaa17ae67c8ac42823d8fa6ba491a5259c75",
+    "boxZyxHalfOpen": [
+      [
+        0,
+        183
+      ],
+      [
+        57,
+        159
+      ],
+      [
+        392,
+        469
+      ]
+    ],
+    "minimumAdjacentIoU": 0.9795790789747865,
+    "meanAdjacentIoU": 0.9941982851325052,
+    "minimumAreaAnalysisPx": 4647,
+    "maximumAreaAnalysisPx": 4870,
+    "minimumThresholdAgreementIoU": 0.9850965575146935
+  },
+  "qualification": "separate external foreground only; no articular or material labels"
+}
