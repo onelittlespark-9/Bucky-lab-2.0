@@ -49,7 +49,7 @@ try{
     assert.ok(bounds.y>=aperture.y&&bounds.y+bounds.height<=aperture.y+aperture.height,'The guide must fit inside the visible physical aperture');
     await page.getByRole('switch',{name:'Show recommended area of interest'}).uncheck();
    }
-   assert.equal(await page.getByTestId('collimation-overlay').getByRole('button').count(),4);
+   assert.equal(await page.getByTestId('collimation-overlay').getByRole('button').count(),0);
    await openCollimation(page);
    await page.getByTestId('sim-expose').click();
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='exposed'},null,{timeout:60000});

@@ -1,72 +1,86 @@
-import {useRef,type KeyboardEvent,type PointerEvent} from 'react';
+import {useRef,type PointerEvent} from 'react';
 import {changeField,collimationOpen,fieldCentre,type Field} from '../core/manual-exposure';
 import './CollimationOverlay.css';
 
-const jaws=[
- {edge:'left',arrow:'←',axis:'width',sign:-1},
- {edge:'right',arrow:'→',axis:'width',sign:1},
- {edge:'top',arrow:'↑',axis:'height',sign:-1},
- {edge:'bottom',arrow:'↓',axis:'height',sign:1},
-] as const;
-type Jaw=typeof jaws[number];
-type Drag={id:number;field:Field;x:number;y:number;unitX:number;unitY:number;jaw:Jaw|null};
+type Point={x:number;y:number};
+type Gesture={
+ field:Field;unitX:number;unitY:number;origin:Point;
+ kind:'pan'|'mouse'|'stretch';edges:Point;
+};
+
+const separation=(a:Point,b:Point)=>({x:Math.abs(a.x-b.x),y:Math.abs(a.y-b.y)});
+const precise=(delta:number)=>Math.abs(delta)<5?0:delta;
+const stars=[[8,17],[17,62],[23,35],[31,83],[38,20],[43,68],[51,30],[57,88],[62,14],[68,58],[75,37],[81,78],[87,25],[93,54]];
 
 export function CollimationOverlay({field,display,w,h,light,testId,onChange,scale=1}:{
  field:Field;display:Field;w:number;h:number;light:boolean;testId:string;onChange:(next:Field)=>void;scale?:number;
 }){
- const surface=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null);
+ const fingers=useRef(new Map<number,Point>()),gesture=useRef<Gesture|null>(null),latest=useRef(field);
  const c=fieldCentre(display),open=collimationOpen(field);
- function start(e:PointerEvent<HTMLElement>,jaw:Jaw|null){
-  if(!e.isPrimary||e.button!==0||drag.current)return;
-  const area=surface.current?.getBoundingClientRect();
-  if(!area?.width||!area.height)return;
+ const box={left:display.x+'%',top:display.y+'%',width:display.width+'%',height:display.height+'%'};
+
+ function down(e:PointerEvent<HTMLDivElement>){
+  const points=fingers.current,touch=e.pointerType==='touch';
+  if(e.button!==0||points.size>=2||(!touch&&points.size))return;
+  const area=e.currentTarget.getBoundingClientRect();
+  if(!area.width||!area.height)return;
+  if(!points.size)latest.current=field;
+  const p={x:e.clientX,y:e.clientY};
+  points.set(e.pointerId,p);
   e.currentTarget.setPointerCapture(e.pointerId);
-  drag.current={id:e.pointerId,field,x:e.clientX,y:e.clientY,unitX:w*scale/area.width,unitY:h*scale/area.height,jaw};
+  const unitX=w*scale/area.width,unitY=h*scale/area.height;
+  // Measure changes in separation, not ratios, so a fully closed field
+  // can be opened and either pair of shutters can reach exactly zero.
+  if(points.size===2){
+   gesture.current={field:latest.current,unitX,unitY,kind:'stretch',origin:separation(...[...points.values()] as [Point,Point]),edges:{x:0,y:0}};
+   return;
+  }
+  const x=p.x-area.left,y=p.y-area.top;
+  const left=display.x*.01*area.width,right=(display.x+display.width)*.01*area.width;
+  const top=display.y*.01*area.height,bottom=(display.y+display.height)*.01*area.height;
+  const inside=x>=left&&x<=right&&y>=top&&y<=bottom;
+  const edge=(p:number,lo:number,hi:number)=>Math.min(Math.abs(p-lo),Math.abs(p-hi))<=14?(Math.abs(p-lo)<Math.abs(p-hi)?-1:1):0;
+  const edges=open?{x:y>=top-14&&y<=bottom+14?edge(x,left,right):0,y:x>=left-14&&x<=right+14?edge(y,top,bottom):0}:{x:0,y:0};
+  const kind=touch?(open&&inside?'pan':null):!open||edges.x||edges.y?'mouse':inside?'pan':null;
+  gesture.current=kind?{field,unitX,unitY,origin:p,kind,edges}:null;
  }
  function move(e:PointerEvent<HTMLDivElement>){
-  const d=drag.current;
-  if(!d||d.id!==e.pointerId)return;
-  const dx=(e.clientX-d.x)*d.unitX,dy=(e.clientY-d.y)*d.unitY;
-  if(d.jaw){
-   const {axis,sign}=d.jaw,delta=axis==='width'?dx:dy;
-   // Move the paired blades equally about the existing central ray.
-   onChange(changeField(d.field,w,h,axis,Math.round(d.field[axis]+2*sign*delta)));
+  const points=fingers.current,d=gesture.current;
+  if(!points.has(e.pointerId))return;
+  const p={x:e.clientX,y:e.clientY};
+  points.set(e.pointerId,p);
+  if(!d)return;
+  const edit=(f:Field,key:'width'|'height'|'cx'|'cy',v:number)=>changeField(f,w,h,key,Math.round(v));
+  let next=d.field;
+  if(d.kind==='stretch'){
+   const [a,b]=points.values();if(!a||!b)return;
+   const span=separation(a,b);
+   next=edit(edit(next,'width',next.width+precise(span.x-d.origin.x)*d.unitX),'height',next.height+precise(span.y-d.origin.y)*d.unitY);
   }else{
-   const centre=fieldCentre(d.field);
-   onChange(changeField(changeField(d.field,w,h,'cx',centre.x+dx),w,h,'cy',centre.y+dy));
+   const dx=(p.x-d.origin.x)*d.unitX,dy=(p.y-d.origin.y)*d.unitY;
+   if(d.kind==='pan'){
+    const centre=fieldCentre(next);
+    next=edit(edit(next,'cx',centre.x+dx),'cy',centre.y+dy);
+   }else{
+    const direction=d.edges;
+    next=edit(edit(next,'width',next.width+2*(collimationOpen(d.field)?dx*direction.x:Math.abs(dx))),'height',next.height+2*(collimationOpen(d.field)?dy*direction.y:Math.abs(dy)));
+   }
+  }
+  const old=latest.current;
+  if(next.x!==old.x||next.y!==old.y||next.width!==old.width||next.height!==old.height){
+   latest.current=next;onChange(next);
   }
  }
  function finish(e:PointerEvent<HTMLDivElement>){
-  if(drag.current?.id===e.pointerId)drag.current=null;
+  // A finger remaining after a pinch must not move the field.
+  if(fingers.current.delete(e.pointerId))gesture.current=null;
  }
- function key(e:KeyboardEvent<HTMLButtonElement>,jaw:Jaw){
-  const negative=jaw.axis==='width'?'ArrowLeft':'ArrowUp',positive=jaw.axis==='width'?'ArrowRight':'ArrowDown';
-  if(![negative,positive,'Home','End'].includes(e.key))return;
-  e.preventDefault();
-  const max=jaw.axis==='width'?w:h,step=e.shiftKey?10:1;
-  const value=e.key==='Home'?0:e.key==='End'?max:field[jaw.axis]+(e.key===positive?1:-1)*jaw.sign*step;
-  onChange(changeField(field,w,h,jaw.axis,value));
- }
- // Keep touch targets separated when the jaws meet, and on-screen when an
- // aperture reaches the image border. The light outline uses true coordinates.
- const inset=(v:string)=>`clamp(22px, ${v}, calc(100% - 22px))`;
- const safeCentre=(v:number)=>`clamp(68px, ${v}%, calc(100% - 68px))`;
- const position=(jaw:Jaw)=>{
-  const horizontal=jaw.axis==='width',centre=horizontal?c.x:c.y,span=display[jaw.axis];
-  const boundary=centre+span/2*jaw.sign;
-  const along=inset(`${jaw.sign<0?'min':'max'}(${boundary}%, calc(${safeCentre(centre)} ${jaw.sign<0?'-':'+'} 46px))`);
-  return horizontal?{left:along,top:safeCentre(c.y)}:{left:safeCentre(c.x),top:along};
- };
- return <div ref={surface} className="collimation-overlay" data-testid="collimation-overlay"
-   role="group" aria-label="Drag collimator jaws" aria-describedby="collimation-tip" onPointerMove={move} onPointerUp={finish}
-   onPointerCancel={finish} onLostPointerCapture={finish}>
-  {light&&open&&<div className="light-field collimation-light-field" data-testid={testId}
-   style={{left:display.x+'%',top:display.y+'%',width:display.width+'%',height:display.height+'%'}}
-   onPointerDown={e=>start(e,null)}><span className="field-glints" aria-hidden="true"/><span className="field-centre"/><span className="field-label">LIGHT FIELD</span></div>}
-  {!open&&<span className="collimation-closed-centre" aria-hidden="true"
-   style={{left:c.x+'%',top:c.y+'%'}}>+</span>}
-  {jaws.map(jaw=><button key={jaw.edge} type="button" className={'collimator-grip collimator-'+jaw.axis}
-   aria-label={`Drag ${jaw.edge} collimator jaw`} style={position(jaw)}
-   onPointerDown={e=>start(e,jaw)} onKeyDown={e=>key(e,jaw)}><span aria-hidden="true">{jaw.arrow}</span></button>)}
+ return <div className="collimation-overlay" data-testid="collimation-overlay"
+   role="group" aria-label="Collimation gesture area" aria-describedby="collimation-tip"
+   onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
+  {light&&open?<div className="light-field collimation-light-field" data-testid={testId} style={box}>
+   <span className="field-glints" aria-hidden="true">{stars.map(([x,y],i)=><i key={i} style={{left:x+'%',top:y+'%',animationDuration:(1.5+(i%5)*.36)+'s',animationDelay:(-i*.47)+'s'}}/>)}</span>
+   <span className="field-centre"/><span className="field-label">LIGHT FIELD</span></div>:open?<span className="collimation-unlit" style={box} aria-hidden="true"/>:
+   <span className="collimation-closed-centre" aria-hidden="true" style={{left:c.x+'%',top:c.y+'%'}}>+</span>}
  </div>;
 }
