@@ -29,8 +29,26 @@ try{
    await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
    assert.notEqual(await image(work),original);
    if(id.startsWith('knee-'))assert.equal(await page.getByTestId('position-fix-landmark').count(),4);
+   if(id==='wrist-centring'){
+    const liveLandmarks=page.locator('.position-fix-layout').getByTestId('position-fix-landmark');
+    const workedLandmarks=page.getByRole('region',{name:'Worked correction'}).getByTestId('position-fix-landmark');
+    assert.equal(await liveLandmarks.count(),2);assert.equal(await workedLandmarks.count(),2);
+    const mark=l=>l.locator('[aria-label="Model midcarpal region"]');
+    const target=l=>l.locator('[aria-label="Exposure field centre"]');
+    const liveWrap=page.locator('.position-fix-layout'),workedWrap=page.getByRole('region',{name:'Worked correction'});
+    assert.equal(await target(liveWrap).getAttribute('style'),await target(workedWrap).getAttribute('style'));
+    assert.notEqual(await mark(liveWrap).getAttribute('style'),await mark(workedWrap).getAttribute('style'));
+    const distanceLabel=page.getByTestId('position-fix-centring-distance');
+    const values=async()=> (await distanceLabel.innerText()).match(/\d+ mm/g)?.map(x=>parseInt(x));
+    const d=await values();assert.ok(d?.length===2&&d[0]>55&&d[1]<12);
+    if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/wrist-centring-phone.png'});
+    await page.getByRole('button',{name:'Move distally',exact:true}).click();
+    await hasFrame('position-fix-live',old);
+    assert.ok((await values())[0]<d[0],'Actual rendered target moves towards the cross');
+   }
    if(id==='knee-rotation'&&width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/knee-worked.png'});
-   await page.getByRole('button',{name:'Try the worked setup',exact:true}).click();await hasFrame('position-fix-live',old);
+   const preWorked=Number(await live.getAttribute('data-render'));
+   await page.getByRole('button',{name:'Try the worked setup',exact:true}).click();await hasFrame('position-fix-live',preWorked);
    assert.equal(await image(live),await image(work));
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
    await page.getByText(/Close to this model/).waitFor();

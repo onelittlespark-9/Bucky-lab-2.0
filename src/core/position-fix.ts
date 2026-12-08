@@ -1,5 +1,5 @@
 import {regionalDetectorCm} from './detector-workspace';
-import {type ElbowModel,projectElbow} from './mesh-elbow';
+import {type ElbowField,type ElbowModel,projectElbow} from './mesh-elbow';
 import type {MeshRegion} from './mesh-regions';
 import {RADIOGRAPHIC_POSITIONS} from './radiographic-positions';
 import {poseRegionalMesh,type RegionalMesh} from './regional-mesh';
@@ -37,25 +37,49 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
  const posed=poseRegionalMesh(model,region,p.projection,m.rotation,m.across,axial,flexion,hinge?.distalLayers,hinge?.pivot,hinge?.axis,hinge?.distalDirection);
  // Fixes change the pose or actual source angle, never the acquired bitmap.
  // Hold the field and detector response settings constant for comparison.
+ const field={x:Math.round(w*.12),y:Math.round(h*.08),width:Math.round(w*.76),height:Math.round(h*.84)};
  const res=projectElbow(noElbow,{view:'AP',rotation:m.rotation,flexion,patientX:m.across,patientY:axial,tubeAngleDeg:m.angle,sidCm:p.exposure.sidCm,
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08},
-  field:{x:Math.round(w*.12),y:Math.round(h*.08),width:Math.round(w*.76),height:Math.round(h*.84)}},posed,{width:w,height:h});
- const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):[];
+  field},posed,{width:w,height:h});
+ const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
  return {res,posed,points};
 }
-export type FixPoint={x:number;y:number};
+export type FixPoint={x:number;y:number;label:string;kind?:'target'};
+function projectFixPoint(x:number,y:number,z:number,angle:number,w:number,h:number,sidCm:number){
+ const sid=Math.max(700,sidCm*10),scale=sid/Math.max(1,sid-z);
+ return {x:(w/2+x*scale)/w,y:(h/2-(y+z*Math.tan(angle*Math.PI/180))*scale)/h};
+}
+function wristCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField):FixPoint[]{
+ // Lunate and capitate labels from the same atlas used for the exposure.
+ // The midpoint of the two posed bounding-box centres is a reproducible
+ // midcarpal region estimate, not a measured joint line or gap.
+ const layers=['ta2-1252.l','ta2-1258.l'].map(id=>model.registration?.bones.indexOf(id)??-1);
+ if(layers.some(l=>l<0))return [];
+ const centres=layers.map(layer=>{
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<posed.layers.length;i++)if(posed.layers[i]===layer)
+   for(let j=i*9;j<i*9+9;j++) {
+    const k=j%3,v=posed.positions[j]!;
+    lo[k]=Math.min(lo[k]!,v);hi[k]=Math.max(hi[k]!,v);
+   }
+  return lo.map((v,i)=>(v+hi[i]!)/2);
+ });
+ const [x,y,z]=centres[0]!.map((v,i)=>(v+centres[1]![i]!)/2);
+ if(![x,y,z].every(Number.isFinite))return [];
+ return [{...projectFixPoint(x!,y!,z!,angle,w,h,sidCm),label:'Model midcarpal region'},
+         {x:(field.x+field.width/2)/w,y:(field.y+field.height/2)/h,label:'Exposure field centre',kind:'target'}];
+}
 function kneeContourPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,edge:'posterior'|'inferior',angle:number,w:number,h:number,sidCm:number):FixPoint[]{
  const hinge=model.registration?.hinge,layer=model.registration?.bones.indexOf('ta2-1360.l')??-1;
  if(!hinge||layer<0)return [];
- const [cx,cy]=hinge.pivot,a=Math.tan(angle*Math.PI/180),sid=sidCm*10;
+ const [cx,cy]=hinge.pivot;
  const out:(FixPoint|undefined)[]=[undefined,undefined];
  // Sample the two outer halves of the distal femur on the actual posed
  // femur triangles. These are model extrema, not clinical point labels.
  for(let i=0;i<model.layers.length;i++)if(model.layers[i]===layer)for(let j=i*9;j<i*9+9;j+=3){
   if(model.positions[j+1]>cy+37||Math.abs(model.positions[j]-cx)<10)continue;
   const side=model.positions[j]<cx?0:1;
-  const z=posed.positions[j+2],scale=sid/(sid-z);
-  const p={x:(w/2+posed.positions[j]*scale)/w,y:(h/2-(posed.positions[j+1]+z*a)*scale)/h};
+  const p={...projectFixPoint(posed.positions[j]!,posed.positions[j+1]!,posed.positions[j+2]!,angle,w,h,sidCm),label:'Sampled condyle '+(side+1)};
   const previous=out[side];
   if(!previous||(edge==='posterior'?p.x>previous.x:p.y>previous.y))out[side]=p;
  }

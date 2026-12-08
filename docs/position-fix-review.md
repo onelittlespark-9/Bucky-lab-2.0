@@ -38,3 +38,31 @@ the anatomy. Run `node scripts/validate-position-fix-browser.mjs` against
 the production bundle for phone and desktop, live controls, reset,
 match-to-worked image, hidden-until-revealed overlays and a fresh
 Radiography handoff.
+
+## Lateral wrist centring: measured worked comparison
+
+After revealing the worked correction, a blue dot marks a model
+midcarpal estimate and a white cross marks the fixed exposure field
+centre, on both the learner's live frame and the worked frame. The dot
+is the projected midpoint of the posed lunate and capitate
+bounding-box centres (native TA2 1252 and 1258, respectively; see
+[Terminologia Anatomica](https://cdn.dal.ca/content/dam/dalhousie/pdf/library/FIPAT/TA2/FIPAT-TA2-Part-2.pdf#page=28)).
+It is not a visible joint-line coordinate or a measurement of a
+clinical wrist. The explanation and detector-plane distance stay hidden
+until the worked correction opens. The distance reflects actual
+re-rendered frames, not the slider displacement alone.
+
+In the 110 cm SID held-field lateral case, the distance dropped from
+63.49 to 4.54 mm when the original along-arm offset was removed.
+A full offset in the other direction puts the landmark on the opposite
+side of the field. The adjustment still translates the same whole wrist
+and forearm, without re-angling the tube, rotating the limb or changing
+the exposure field. The wrist rotation case is separate and gains no
+lateral-alignment overlay or clinical pass threshold.
+
+The pinned predecessor and this update produced byte-identical
+radiographs, primary attenuation, posed coordinates and field masks
+for all twelve fault/worked frames. The 390 px touch and 1280 px
+desktop checks verify hidden landmarks, registered marks on both
+images, a partial correction reducing the measured distance, reset and
+the same fresh handoff to Radiography across the six cases.

@@ -89,6 +89,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
    <div>
     <FixFrame frame={image} showPoints={reveal} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
+    {reveal&&exercise.id==='wrist-centring'&&<p data-testid="position-fix-centring-distance">Midcarpal dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>{setError('');setStatus('Preparing simulated X-ray…');setMovement(v=>({...v}));}}>Retry image</button></>}
    </div>
@@ -102,13 +103,14 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   </div>
   <p className="subtle">Medial/lateral rotation turns the whole left limb relative to the selected view. Left/right centring is along the detector. In a side-on view that is not the same as moving anatomically medially/laterally.</p>
   <div className="learning-actions">
-   <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise));setAnswer('');}} >Reset error</button>
+   <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise));setAnswer('');setStatus('Recalculating X-ray…');}} >Reset error</button>
    <button type="button" disabled={!image} onClick={check}>Check my correction</button>
    <button type="button" aria-expanded={reveal} onClick={()=>setReveal(v=>!v)}>{reveal?'Hide worked correction':'Show worked correction'}</button>
   </div>
   {answer&&<p role="status" className="position-fix-feedback">{answer}</p>}
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
+   {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
    {exercise.exam==='knee-lateral'&&<p>The two dots mark the sampled edges of the model’s femoral condyles. Compare their sideways or vertical separation.</p>}
    <p><a href={exercise.source} target="_blank" rel="noopener noreferrer">Read the positioning evidence</a></p>
    <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise,true));setStatus('Recalculating X-ray…');setAnswer('');}}>Try the worked setup</button></div>
@@ -117,6 +119,11 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p className="subtle">Educational simulations, not clinical reference X-rays. The worked setup is specific to this model; appearance and positioning requirements vary. This activity does not count as manual exam practice.</p>
   <button type="button" onClick={()=>onPractise(exercise.exam)}>Practise this examination in Radiography</button>
  </section>;
+}
+function centringDistance(frame?:Frame){
+ const [point,target]=frame?.points??[];
+ if(!frame||!point||target?.kind!=='target')return 'not available';
+ return Math.round(Math.hypot((point.x-target.x)*frame.width,(point.y-target.y)*frame.height))+' mm';
 }
 function FixFrame({frame,label,pointer,showPoints}:{frame?:Frame;label:string;showPoints?:boolean;pointer?:React.ComponentProps<'canvas'>}){
  const el=useRef<HTMLCanvasElement>(null);
@@ -127,6 +134,6 @@ function FixFrame({frame,label,pointer,showPoints}:{frame?:Frame;label:string;sh
  },[frame]);
  return <figure className="position-fix-image"><figcaption>{label}</figcaption>
   <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} aria-label={label} className={pointer?'position-fix-draggable':''}/>
-  {showPoints&&frame?.points.map((p,i)=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&<span key={i} data-testid="position-fix-landmark" className={'position-fix-landmark marker-'+i} aria-label={'Sampled condyle '+(i+1)} style={{left:p.x*100+'%',top:p.y*100+'%'}}/>)}
+  {showPoints&&frame?.points.map((p,i)=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&<span key={i} data-testid="position-fix-landmark" className={'position-fix-landmark '+(p.kind==='target'?'marker-target':'marker-'+i)} aria-label={p.label} style={{left:p.x*100+'%',top:p.y*100+'%'}}/>)}
   </div></figure>;
 }
