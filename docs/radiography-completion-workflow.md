@@ -272,3 +272,8 @@ Checking every intervening plate found a real image-coverage break at
 1508–1660, not across that break. The same-specimen CT bone donor also
 lacks complete elbow ends. Both negative results are kept in the
 source-screen notes and do not change the simulator.
+
+The [female optical elbow-window check](vhf-elbow-envelope-review.md)
+found two distinct, uninterrupted external contours across all 183
+native plates in the measured window. It is a promising source for
+joint segmentation, not a qualified joint or simulator change.
