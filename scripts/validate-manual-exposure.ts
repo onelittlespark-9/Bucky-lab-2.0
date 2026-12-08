@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {moveCollimationEdges} from '../src/core/collimation-edges';
 import {changeField,collimationOpen,fieldCentre,manualStart,critiqueExposure,intersection} from '../src/core/manual-exposure';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 const p=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='chest-pa-erect')!;
@@ -24,3 +25,14 @@ assert.equal(collimationOpen(opened),true);
 assert.deepEqual(fieldCentre(opened),{x:w/2,y:h/2});
 assert.equal(collimationOpen(changeField(opened,w,h,'width',0)),false);
 console.log('Manual field centre, independent width, coverage, off-receptor field and relative fluence validated.');
+
+assert.deepEqual(moveCollimationEdges(full,w,h,{x:0,y:1},0,-87),{x:0,y:0,width:350,height:343});
+assert.deepEqual(moveCollimationEdges(full,w,h,{x:0,y:-1},0,31),{x:0,y:31,width:350,height:399});
+assert.deepEqual(moveCollimationEdges(full,w,h,{x:-1,y:0},25,0),{x:25,y:0,width:325,height:430});
+assert.deepEqual(moveCollimationEdges(full,w,h,{x:1,y:0},-22,0),{x:0,y:0,width:328,height:430});
+assert.deepEqual(moveCollimationEdges(full,w,h,{x:1,y:1},-22,-87),{x:0,y:0,width:328,height:343});
+assert.deepEqual(moveCollimationEdges(full,w,h,{x:0,y:1},0,-800),{x:0,y:0,width:350,height:0});
+assert.deepEqual(moveCollimationEdges(closed,w,h,{x:1,y:1},19,23),{x:156,y:192,width:38,height:46});
+const overhang={x:-19,y:410,width:50,height:40};
+assert.deepEqual(moveCollimationEdges(overhang,w,h,{x:1,y:-1},-200,200),{x:-19,y:410,width:38,height:40});
+console.log('Individual edges hold the opposite blade still; the corner opens both closed axes.');

@@ -1,15 +1,23 @@
 import {useRef,type PointerEvent} from 'react';
 import {changeField,collimationOpen,fieldCentre,type Field} from '../core/manual-exposure';
+import {moveCollimationEdges} from '../core/collimation-edges';
 import './CollimationOverlay.css';
 
 type Point={x:number;y:number};
 type Gesture={
  field:Field;unitX:number;unitY:number;origin:Point;
- kind:'pan'|'mouse'|'stretch';edges:Point;
+ kind:'pan'|'resize'|'stretch';edges:Point;
 };
 
 const separation=(a:Point,b:Point)=>({x:Math.abs(a.x-b.x),y:Math.abs(a.y-b.y)});
 const precise=(delta:number)=>Math.abs(delta)<5?0:delta;
+const grips=[
+ {id:'left',x:-1,y:0},{id:'right',x:1,y:0},{id:'top',x:0,y:-1},
+ {id:'bottom',x:0,y:1},{id:'corner',x:1,y:1},
+] as const;
+const gripPosition=(centre:number,half:number,direction:number)=>direction===0
+ ? `clamp(22px, ${centre}%, calc(100% - 22px))`
+ : `clamp(22px, ${direction<0?'min':'max'}(${centre+direction*half}%, calc(${centre}% ${direction<0?'-':'+'} 46px)), calc(100% - 22px))`;
 const stars=[[8,17],[17,62],[23,35],[31,83],[38,20],[43,68],[51,30],[57,88],[62,14],[68,58],[75,37],[81,78],[87,25],[93,54]];
 
 export function CollimationOverlay({field,display,w,h,light,testId,onChange,scale=1}:{
@@ -39,9 +47,11 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
   const left=display.x*.01*area.width,right=(display.x+display.width)*.01*area.width;
   const top=display.y*.01*area.height,bottom=(display.y+display.height)*.01*area.height;
   const inside=x>=left&&x<=right&&y>=top&&y<=bottom;
-  const edge=(p:number,lo:number,hi:number)=>Math.min(Math.abs(p-lo),Math.abs(p-hi))<=14?(Math.abs(p-lo)<Math.abs(p-hi)?-1:1):0;
-  const edges=open?{x:y>=top-14&&y<=bottom+14?edge(x,left,right):0,y:x>=left-14&&x<=right+14?edge(y,top,bottom):0}:{x:0,y:0};
-  const kind=touch?(open&&inside?'pan':null):!open||edges.x||edges.y?'mouse':inside?'pan':null;
+  const handle=e.target instanceof Element?e.target.closest<HTMLElement>('[data-collimation-grip]')?.dataset.collimationGrip:undefined;
+  const grip=grips.find(g=>g.id===handle);
+  const edge=(p:number,lo:number,hi:number)=>hi-lo>1&&Math.min(Math.abs(p-lo),Math.abs(p-hi))<=14?(Math.abs(p-lo)<Math.abs(p-hi)?-1:1):0;
+  const edges=grip??{x:y>=top-14&&y<=bottom+14?edge(x,left,right):0,y:x>=left-14&&x<=right+14?edge(y,top,bottom):0};
+  const kind=handle==='centre'?'pan':edges.x||edges.y?'resize':open&&inside?'pan':null;
   gesture.current=kind?{field,unitX,unitY,origin:p,kind,edges}:null;
  }
  function move(e:PointerEvent<HTMLDivElement>){
@@ -62,8 +72,7 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
     const centre=fieldCentre(next);
     next=edit(edit(next,'cx',centre.x+dx),'cy',centre.y+dy);
    }else{
-    const direction=d.edges;
-    next=edit(edit(next,'width',next.width+2*(collimationOpen(d.field)?dx*direction.x:Math.abs(dx))),'height',next.height+2*(collimationOpen(d.field)?dy*direction.y:Math.abs(dy)));
+    next=moveCollimationEdges(next,w,h,d.edges,dx,dy);
    }
   }
   const old=latest.current;
@@ -80,7 +89,10 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
    onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
   {light&&open?<div className="light-field collimation-light-field" data-testid={testId} style={box}>
    <span className="field-glints" aria-hidden="true">{stars.map(([x,y],i)=><i key={i} style={{left:x+'%',top:y+'%',animationDuration:(1.5+(i%5)*.36)+'s',animationDelay:(-i*.47)+'s'}}/>)}</span>
-   <span className="field-centre"/><span className="field-label">LIGHT FIELD</span></div>:open?<span className="collimation-unlit" style={box} aria-hidden="true"/>:
-   <span className="collimation-closed-centre" aria-hidden="true" style={{left:c.x+'%',top:c.y+'%'}}>+</span>}
+   <span className="field-label">LIGHT FIELD</span></div>:open?<span className="collimation-unlit" style={box} aria-hidden="true"/>:null}
+  {grips.map(g=><span key={g.id} data-collimation-grip={g.id} aria-hidden="true" className={'collimation-grip grip-'+g.id}
+   style={{left:gripPosition(c.x,display.width/2,g.x),top:gripPosition(c.y,display.height/2,g.y)}}/>)}
+  <span data-collimation-grip="centre" aria-hidden="true" className="collimation-grip grip-centre"
+   style={{left:gripPosition(c.x,0,0),top:gripPosition(c.y,0,0)}}/>
  </div>;
 }
