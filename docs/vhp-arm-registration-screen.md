@@ -40,3 +40,34 @@ known shifts, the axis signs, and rejection of empty features.
 Pass a folder of original `a_vmNNNN.png` (or `NNNN.png`) files to
 produce the JSON report with per-pair SHA-256, coarse shifts and scores.
 Dependencies are NumPy, SciPy and Pillow. No images are committed.
+
+## Contiguous block placement proof
+
+The reproducible screen now rejects gaps, large unconfirmed jumps, or
+an offset that does not match both held-out arm windows. Its placement
+check tests whole-channel integer shifts on a padded native RGB canvas
+and verifies exact pixel recovery on every slice. A matching source
+mask must receive the same transform. The SHA-256 hashes are of the
+padded RGB frames in order, not an anatomy or clinical validation hash.
+
+| Independent window | Frames verified | Corrected seams | Padded RGB SHA-256 |
+| --- | ---: | ---: | --- |
+| 1340–1430 | 91 | 3 | `d3ed12f8491a9866c41f3e79fe3e827e4ed889b7009e7416415fe21dce642d72` |
+| 1590–1660 | 71 | 0 | `f8d42aa7a6c6315fedb2a9447e282c9c1218f52da76597c4c2d8124f3aade385` |
+
+For 1340–1430, the cumulative X placements after the three seams were
+−12, 0 and −12 px, with y unchanged. Directly overlapping the actually
+translated contours reproduces the previous seam IoUs at 0.99379,
+0.99668 and 0.99447. All other adjacent pairs in those windows had a
+zero best shift at the four-pixel screening resolution. Do not
+interpret this as zero subpixel registration error.
+
+Rerun `python scripts/research/screen-vhp-arm-stack.py /path/to/window --block 1340 1430 --verify-placement`.
+For the second window use `--block 1590 1660`. Each is anchored
+independently; nothing here registers the unscreened gap between them.
+The coarse connected-mask check found one large optical component
+in each window, not independently movable arms. It is sensitive to the
+coarse foreground mask and should not be read as an anatomical contact
+or segmentation finding. Do not use component IDs as arm joint labels.
+No elbow identification, material attenuation, skinned pose, or app
+integration was inferred from this alignment.

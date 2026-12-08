@@ -139,11 +139,120 @@ def inspect(directory):
             "pairs": rows, "qualification": "offline-screening-only"}
 
 
+def block_plan(report, first, last):
+    if first >= last:
+        raise ValueError("Invalid requested index interval")
+    pairs = {(v["from"], v["to"]): v for v in report["pairs"]}
+    offset = [0, 0]
+    seams = []
+    controls = 0
+    peak_residual = 0
+    for i in range(first, last):
+        row = pairs.get((i, i+1))
+        if row is None or row["step"] != 1:
+            raise ValueError(f"Missing adjacency {i} → {i+1}; no block plan")
+        dx, dy = row["contour"]["movingToFixedPx"]
+        if not row["flag"]:
+            controls += 1
+            peak_residual = max(peak_residual, abs(dx), abs(dy))
+            # Do not silently cross a large unmatched jump.
+            if max(abs(dx), abs(dy)) >= 8:
+                raise ValueError(f"Unconfirmed contour jump at {i} → {i+1}")
+            continue
+        for name in ("imageLeft", "imageRight"):
+            side = row["heldOutTexture"].get(name)
+            # Both sides must verify the proposed *exact* offset, not
+            # merely their own different optimum or a trunk-only match.
+            if (not side or side["limitHit"]
+                    or side["movingToFixedPx"] != [dx, dy]
+                    or side["best"] < .84
+                    or side["best"] - side["baseline"] < .17):
+                raise ValueError(f"{name} did not confirm seam {i} → {i+1}")
+        offset = [offset[0]+dx, offset[1]+dy]
+        seams.append({"firstMovingIndex": i+1, "relativeShiftPx": [dx, dy],
+                      "cumulativeShiftPx": offset, "evidence": row})
+    return {"first": first, "last": last, "frames": last-first+1,
+            "adjacentPairs": last-first, "controlPairs": controls,
+            "largestUncorrectedContourTranslationPx": peak_residual,
+            "anchorOffsetPx": [0, 0], "seams": seams,
+            "rule": "Apply the latest cumulative integer translation to all channels and any same-frame mask; never to skin alone.",
+            "qualification": "offline local alignment plan, not a stitched volume or joint rig"}
+
+
+def move_to_canvas(array, shift, padding):
+    dx, dy = shift
+    h, w = array.shape[:2]
+    if max(abs(dx), abs(dy)) > padding:
+        raise ValueError("Placement would crop data")
+    x, y = padding+dx, padding+dy
+    canvas = np.zeros((h+2*padding, w+2*padding, *array.shape[2:]), dtype=array.dtype)
+    canvas[y:y+h, x:x+w] = array
+    return canvas, (x, y)
+
+
+def verify_integer_placement(directory, plan):
+    # Exercise the local registration recipe on actual native RGB data.
+    # Padded integer translation is lossless and does not invent slices.
+    lookup = {}
+    for p in directory.glob("*.png"):
+        match = NAME.fullmatch(p.name)
+        if match:
+            lookup[int(match[1])] = p
+    seams = {s["firstMovingIndex"]: s["cumulativeShiftPx"] for s in plan["seams"]}
+    pairs = {s["firstMovingIndex"]: s for s in plan["seams"]}
+    offset = [0, 0]
+    padding = max([DOWNSAMPLE, *(abs(v) for s in seams.values() for v in s)])
+    digest = hashlib.sha256()
+    prior_mask = None
+    fixed_seams = []
+    outlines = []
+    for i in range(plan["first"], plan["last"]+1):
+        p = lookup[i]
+        offset = seams.get(i, offset)
+        with Image.open(p) as im:
+            if im.size != SIZE:
+                raise ValueError(f"{p}: changed native raster size")
+            native = np.array(im.convert("RGB"))
+        placed, (x, y) = move_to_canvas(native, offset, padding)
+        if not np.array_equal(placed[y:y+SIZE[1], x:x+SIZE[0]], native):
+            raise AssertionError("Placement must preserve every source pixel")
+        digest.update(placed.tobytes())
+        if padding % DOWNSAMPLE or any(n % DOWNSAMPLE for n in offset):
+            raise ValueError("Recipe cannot be checked at the screen resolution")
+        outline = features(image_channels(p))[0]
+        mask, _ = move_to_canvas(outline, [n//DOWNSAMPLE for n in offset], padding//DOWNSAMPLE)
+        if i in pairs:
+            iou = np.count_nonzero(mask & prior_mask) / np.count_nonzero(mask | prior_mask)
+            if iou < .98 or abs(iou-pairs[i]["evidence"]["contour"]["best"]) > .0001:
+                raise ValueError(f"Translated contour did not confirm seam near {i}")
+            fixed_seams.append({"firstMovingIndex": i, "appliedContourIoU": round(float(iou), 5)})
+        outlines.append(mask)
+        prior_mask = mask
+    stack = np.stack(outlines)
+    ids, _ = ndi.label(stack)  # 6-neighbour connected optical foreground
+    counts = np.bincount(ids.ravel())
+    counts[0] = 0
+    shapes = ndi.find_objects(ids)
+    components = [
+        {"voxels": int(counts[j]), "sliceRange": [plan["first"]+shape[0].start, plan["first"]+shape[0].stop-1],
+         "placedXRangePx": [shape[2].start*DOWNSAMPLE, (shape[2].stop-1)*DOWNSAMPLE]}
+        for j in np.flatnonzero(counts >= max(1, np.count_nonzero(stack)*.02))
+        if (shape := shapes[j-1]) is not None
+    ]
+    components.sort(key=lambda c: c["placedXRangePx"][0])
+    return {"paddingPx": padding, "nativePixelRoundTrips": plan["frames"],
+            "registeredRgbSha256": digest.hexdigest(), "appliedSeams": fixed_seams,
+            "largeOpticalComponents": components}
+
+
 def self_test():
     a = np.zeros((88, 96), bool)
     a[22:44, 24:63] = True
     a[20:30, 32:40] = True
     a[42:65, 40:51] = True
+    moved, (x, y) = move_to_canvas(a, (5, -3), 5)
+    assert np.array_equal(moved[y:y+a.shape[0], x:x+a.shape[1]], a)
+    assert np.count_nonzero(moved) == np.count_nonzero(a)
     b = ndi.shift(a, (-3, 5), order=0, mode="constant", cval=0)
     r = alignment(a, b)
     assert r["movingToFixedPx"] == [-20, 12] and r["best"] == 1
@@ -152,6 +261,22 @@ def self_test():
     d = ndi.shift(c, (-3, 5), order=0, mode="constant", cval=0)
     result = alignment(c, d, intensity=True)
     assert result["movingToFixedPx"] == [-20, 12] and result["best"] > .999
+    def row(src, shift, flag):
+        e = {"movingToFixedPx": shift, "best": .95, "baseline": .40, "limitHit": False}
+        return {"from": src, "to": src+1, "step": 1, "contour": e, "flag": flag,
+                "heldOutTexture": {"imageLeft": dict(e), "imageRight": dict(e)}}
+    plan = block_plan({"pairs": [row(1,[-12,0],True), row(2,[0,0],False), row(3,[12,0],True)]}, 1, 4)
+    assert [v["cumulativeShiftPx"] for v in plan["seams"]] == [[-12,0],[0,0]]
+    assert plan["frames"] == 4 and plan["controlPairs"] == 1
+    bad_side = row(1,[-12,0],True)
+    bad_side["heldOutTexture"]["imageRight"]["movingToFixedPx"] = [8,0]
+    for bad in ([], [row(1,[8,0],False)], [bad_side]):
+        try:
+            block_plan({"pairs": bad}, 1, 2)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Incomplete or independently unmatched input must not produce a plan")
     try:
         alignment(a, np.zeros_like(a))
     except ValueError:
@@ -163,9 +288,17 @@ def self_test():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?")
+    parser.add_argument("--block", type=int, nargs=2, metavar=("FIRST","LAST"))
+    parser.add_argument("--verify-placement", action="store_true")
     args = parser.parse_args()
+    if args.verify_placement and (not args.directory or not args.block):
+        parser.error("--verify-placement requires a directory and --block")
     self_test()
     if args.directory:
-        print(json.dumps(inspect(args.directory), indent=2))
+        report = inspect(args.directory)
+        output = block_plan(report, *args.block) if args.block else report
+        if args.verify_placement:
+            output["placementCheck"] = verify_integer_placement(args.directory, output)
+        print(json.dumps(output, indent=2))
     else:
-        print("Synthetic alignment, axis signs, zero-shift and missing-feature checks passed.")
+        print("Synthetic alignment, axis signs, cumulative offsets and fail-closed checks passed.")

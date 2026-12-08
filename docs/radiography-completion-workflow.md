@@ -264,3 +264,6 @@ published derivation must follow the
 An [offline upper-arm stack screen](vhp-arm-registration-screen.md)
 confirmed three abrupt 12-pixel transverse steps also seen in held-out
 arm windows, so the raw optical stack must not be meshed as-is.
+The following pass verified lossless whole-frame placement in two local
+blocks (91 and 71 consecutive slices); the blocks are not yet registered
+to each other.
