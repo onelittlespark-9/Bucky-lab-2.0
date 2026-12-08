@@ -49,14 +49,25 @@ try{
  assert.equal(await fraction.getAttribute('data-blocked'),'1684');
  assert.equal(await canvas.evaluate(c=>c.toDataURL()),beforeToggle,'Showing deck rays must not alter the anatomy canvas');
  await toggle.check();assert.equal(await map.count(),1);
+ const femurMap=work.getByTestId('hip-femur-overlay'),femurFraction=work.getByTestId('hip-femur-fraction');
+ const femurToggle=work.getByRole('checkbox',{name:'Show opposite femur in pink'});
+ assert.match(await femurFraction.innerText(),/23\.5%/);assert.equal(await femurMap.count(),0);
+ await femurToggle.check();assert.equal(await femurMap.count(),1);
+ assert.equal(await canvas.evaluate(c=>c.toDataURL()),beforeToggle);
+
  const deckHeight=work.getByRole('slider',{name:'Trolley deck height',exact:true});
  await deckHeight.fill('650');
  assert.equal(await fraction.getAttribute('data-blocked'),'0');assert.equal(await map.count(),0);
+ await deckHeight.fill('800');
+ assert.equal(await bone.innerText(),'Does not cross the modelled opposite femur.');
+ assert.equal(await femurFraction.getAttribute('data-covered'),'17104');
+ assert.equal(await femurMap.count(),1);
  await deckHeight.fill('900');
  assert.ok(Number(await fraction.getAttribute('data-blocked'))>1684);
  assert.equal(await deck.innerText(),'Crosses the modelled trolley deck.');
  assert.equal(await page.getByTestId('hip-deck-path-hit').count(),1);
  assert.equal(await page.getByTestId('hip-femur-path-hit').count(),0);
+ assert.equal(await femurMap.count(),0);
  await deckHeight.fill('970');
  assert.ok(Number(await fraction.getAttribute('data-blocked'))>1684);
  assert.equal(await deck.innerText(),'Does not cross the modelled trolley deck.');
@@ -84,6 +95,7 @@ try{
  await work.getByRole('slider',{name:'Detector height',exact:true}).fill('1040');
  assert.match(await page.getByTestId('hip-central-ray-path').innerText(),/Not checked/);
  assert.match(await page.getByTestId('hip-deck-coverage').innerText(),/Not checked/);
+ assert.equal(await femurMap.count(),0);
  assert.equal(await map.count(),0);
  assert.equal(await page.getByTestId('hip-femur-path-hit').count(),0);
  await work.getByRole('button',{name:'Tube',exact:true}).click();

@@ -25,3 +25,5 @@
 .hip-deck-toggle{display:flex;gap:8px;align-items:center;min-height:44px}.hip-deck-toggle input{width:20px;height:20px;accent-color:#ffb751}
 
 .adapted-hip-grid{align-items:start}.adapted-hip-note[data-testid="hip-deck-coverage"]{margin-top:10px}
+
+.hip-femur-toggle input{accent-color:#ff849f}

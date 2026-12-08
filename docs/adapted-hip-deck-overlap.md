@@ -26,3 +26,28 @@ or practice-credit state changes. The map is not the collimated beam,
 does not calculate attenuation, and does not check the opposite lower
 leg, soft tissues, unmodelled equipment or full-field opposite femur.
 The centred geometry is an example, not a clinical setup.
+
+## Opposite femur over the rest of the detector
+
+The second overlay projects the registered opposite femur in pink.
+It is off until the learner enables it. The model uses the same posed
+atlas triangles as the existing single-ray check. Triangles are clipped
+to the source-to-detector slab before projecting their coverage onto
+the same 300 × 240 mm receptor grid. Triangles behind the receptor or
+beyond the focal plane cannot count.
+
+In the centred example about 23.5% of sampled detector cells have a
+ray that meets the opposite femur (16,952 left-hip or 16,951 right-hip
+cells out of 72,000). At a model trolley height of 800 mm, the central
+ray misses that bone, but 17,104 other sampled rays still cross it in
+each side's example. This is a counterexample, not a recommended setup.
+Neither the amber nor pink overlay assesses the affected hip joint's
+image, replaces accurate leg positioning, or shows the opposite lower
+leg. No exposure or practice credit is enabled.
+
+Independent finite Three.js ray/triangle checks match the rendered
+receptor samples in the two true atlas setups and a deliberately
+clipped triangle fixture. Separate fixtures exclude surfaces behind
+the receptor and beyond the focal plane. Browser checks verify both
+overlays and toggles, unchanged optical canvas, off-panel gating,
+the right/left setups and a fresh standard AP exposure control.
