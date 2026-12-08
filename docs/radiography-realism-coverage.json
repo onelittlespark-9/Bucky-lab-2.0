@@ -133,10 +133,10 @@
         "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
       },
       "evidence": {
-        "revision": "ed29decf4b36622572eeecc24657659a4f44dc7f",
+        "revision": "baff0b065235f31509de30bbeedd9946bdf72f93",
         "pose": "Registered rigid s1397 lateral; created space on the actual table and detector using the same correction in room and rays",
-        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md",
-        "checks": "Five yaw and translation settings; exact support boundaries; mobile and desktop actual exposure; AP lumbar and upright cervical controls unchanged. No status promotion."
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/baff0b065235f31509de30bbeedd9946bdf72f93/docs/lateral-spine-detector-review.md",
+        "checks": "Matched support evidence: https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md; detector contrast improved around source-named vertebral windows; same pose, primary rays, field, unchanged AP/upright cervical controls; no promotion."
       }
     },
     {
@@ -163,10 +163,10 @@
         "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
       },
       "evidence": {
-        "revision": "ed29decf4b36622572eeecc24657659a4f44dc7f",
+        "revision": "baff0b065235f31509de30bbeedd9946bdf72f93",
         "pose": "Registered rigid s1397 lateral; created space on the actual table and detector using the same correction in room and rays",
-        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md",
-        "checks": "Five yaw and translation settings; exact support boundaries; mobile and desktop actual exposure; AP lumbar and upright cervical controls unchanged. No status promotion."
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/baff0b065235f31509de30bbeedd9946bdf72f93/docs/lateral-spine-detector-review.md",
+        "checks": "Matched support evidence: https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md; detector contrast improved around source-named vertebral windows; same pose, primary rays, field, unchanged AP/upright cervical controls; no promotion."
       }
     },
     {

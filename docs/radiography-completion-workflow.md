@@ -116,6 +116,12 @@ recorded in [the lateral support review](https://github.com/onelittlespark-9/Buc
 The images still need vertebral contrast and comparative positioning
 review. No projection status was promoted.
 
+The paired detector check now improves contrast in the existing supported
+lumbar and thoracic lateral views, with shared patient and primary rays
+unchanged. The source-anchored L2–L4 and T5–T7 sample windows retain more
+signal variation. The clinical posture and disc visibility remain
+unqualified. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/baff0b065235f31509de30bbeedd9946bdf72f93/docs/lateral-spine-detector-review.md).
+
 ### R2: AP abdomen field fidelity
 
 The supine AP guide uses the acquisition pose and the source bounds of both
