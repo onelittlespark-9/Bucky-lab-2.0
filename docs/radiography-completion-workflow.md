@@ -291,3 +291,17 @@ then checked candidate humerus, radius and ulna profiles on four original
 planes, with separate neighbouring-plate evidence for both arms.
 Complete opposing surfaces, contact, density and motion are still
 unverified; do not change projection qualification or ship the pilot.
+
+### T1: Detector-panel trolley deck check
+
+[Draft #44](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/44)
+at `e8ba39b00a5334ca857d7d252838b0264eaa9f9b` adds a detector-view
+overlay for finite focal-spot-to-panel rays that cross the modelled deck.
+At the exact centred left and right examples, 1,684 of 72,000 sampled
+sightlines hit the deck even though the central ray clears it. Independent
+ray/box checks and the 390/1280 px browser flows passed, including adjacent
+standard AP hip acquisition. This is equipment geometry only.
+The adapted view is not one of the 38 exposure-catalogue entries, and
+there is no change to the realism census. Opposite lower-leg articulation,
+clinical matched image review, and the adapted projection's shared
+attenuation and actual exposure remain unqualified.
