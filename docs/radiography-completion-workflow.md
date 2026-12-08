@@ -315,3 +315,17 @@ with the projected overlay, including a detector-plane clip and both
 hip sides. The separate toggle is reversible and does not alter the
 patient or create an exposure. Opposite-limb articulation, complete
 lower leg and clinical qualification remain open.
+
+### T2: Separate supine inferosuperior axillary beam exercise
+
+[Held draft #45](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/45)
+at `f4ace5f5533e94997647cdfd5365bc929d212a66` adds a distinct adapted
+exercise. Its tabletop plan shows a headward beam through the axilla
+to the superior-side receptor, not the caudal beam of seated/standing
+Garth. Both sides, independent tube and receptor controls, off-panel
+guard, separate route and standard AP exposure control were verified
+at 390/1280 px. The original drawings and virtual coordinates are
+not an arm rig, positioning prescription or an axillary exposure.
+The upright overhead-Bucky variation and a projection using actual
+positioned anatomy are still open. The exposure catalogue and the
+38-projection census do not change.
