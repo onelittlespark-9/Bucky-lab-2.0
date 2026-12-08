@@ -10,6 +10,13 @@ export function detectorHousing(g:Pick<RoomGeometry,'detectorWidthMm'|'detectorH
  return {centre:[0,0,-16],size:[g.detectorWidthMm+20,g.detectorHeightMm+20,32]};
 }
 
+/** Same finite tabletop used in the 3D room and patient support checks. */
+export function roomTabletop(g:Pick<RoomGeometry,'detectorWidthMm'|'detectorHeightMm'|'beam'>,context:boolean):{centre:RoomPoint;size:RoomPoint}{
+ const w=g.detectorWidthMm,h=g.detectorHeightMm,vertical=g.beam==='vertical';
+ if(vertical&&context)return {centre:[0,0,-13],size:[Math.max(650,w+110),1850,24]};
+ return {centre:[0,0,-42],size:[w+(vertical?260:70),h+(vertical?340:70),20]};
+}
+
 /** Detector coordinates in mm: x right, y up, z towards the focal spot. */
 export function fieldGeometry(g:RoomGeometry){
  const x=(percent:number)=>(percent/100-.5)*g.detectorWidthMm;

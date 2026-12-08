@@ -11,6 +11,7 @@ type V=[number,number,number];
 export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V;abdomenLandmarks?:readonly AbdomenLandmark[]};
 export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
 export const ABDOMEN_SOURCE='TotalSegmentator v2.0.1 s1397 / PyVista, CC BY 4.0';
+export const DENSITY_AIR_CUTOFF_HU=-950;
 const index=(x:number,y:number,z:number,nx:number,ny:number)=>(z*ny+y)*nx+x;
 export function densityMesh(d:AbdomenDensity):RegionalMesh{
  const [nx,ny,nz]=d.dimensions,[sx,sy,sz]=d.spacingMm;
@@ -101,7 +102,7 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   const hu=i-1024;
   // HU-to-material approximation: water-equivalent soft tissue and an
   // energy-dependent mineral component. Not a measured diagnostic spectrum.
-  if(hu<=-950)return 0;
+  if(hu<=DENSITY_AIR_CUTOFF_HU)return 0;
   if(hu<0){const fat=Math.max(0,Math.min(1,-hu/100));return Math.max(0,(hu+1000)/1000)*(e.soft*(1-fat)+e.fat*fat/.95);}
   const mineral=Math.max(0,hu-100)/1000;
   return e.soft*(1+Math.min(hu,100)/1000)+mineral*Math.max(0,e.cortex-e.soft);
