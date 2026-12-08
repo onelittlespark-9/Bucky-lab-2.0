@@ -107,6 +107,7 @@ def inspect(directory):
     rows = []
     for i, path in sorted(paths.items()):
         contour, texture, components, left, right = features(image_channels(path))
+        checksum = hashlib.sha256(path.read_bytes()).hexdigest()
         if prior:
             j, a, b, sha, n, old_left, old_right = prior
             coarse = alignment(a, contour)
@@ -130,8 +131,8 @@ def inspect(directory):
             rows.append({"from": j, "to": i, "step": i-j, "contour": coarse,
                          "internalTexture": detail, "heldOutTexture": sides, "flag": suspect,
                          "components": [n, components],
-                         "sha256": [sha, hashlib.sha256(path.read_bytes()).hexdigest()]})
-        prior = i, contour, texture, hashlib.sha256(path.read_bytes()).hexdigest(), components, left, right
+                         "sha256": [sha, checksum]})
+        prior = i, contour, texture, checksum, components, left, right
     return {"identity": "NLM Visible Human male, original optical PNG",
             "units": "native raster pixels, not calibrated landmark distances",
             "flaggedAdjacentPairs": sum(r["flag"] for r in rows),
@@ -147,11 +148,24 @@ def block_plan(report, first, last):
     seams = []
     controls = 0
     peak_residual = 0
+    source_hashes = {}
     for i in range(first, last):
         row = pairs.get((i, i+1))
         if row is None or row["step"] != 1:
             raise ValueError(f"Missing adjacency {i} → {i+1}; no block plan")
+        h0, h1 = row["sha256"]
+        for index, digest in ((i, h0), (i+1, h1)):
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError(f"Invalid source checksum at {index}")
+            if index in source_hashes and source_hashes[index] != digest:
+                raise ValueError(f"Source checksum mismatch at {index}")
+            source_hashes[index] = digest
         dx, dy = row["contour"]["movingToFixedPx"]
+        # A zero preferred shift is not proof of usable anatomy. In this
+        # continuous 1-mm optical window a sudden contour loss must stop
+        # the plan even if a correlation peak stays on the zero bin.
+        if row["contour"]["best"] < .95:
+            raise ValueError(f"Unresolved anatomy coverage change at {i} → {i+1}")
         if not row["flag"]:
             controls += 1
             peak_residual = max(peak_residual, abs(dx), abs(dy))
@@ -175,6 +189,9 @@ def block_plan(report, first, last):
             "adjacentPairs": last-first, "controlPairs": controls,
             "largestUncorrectedContourTranslationPx": peak_residual,
             "anchorOffsetPx": [0, 0], "seams": seams,
+            "sourceManifestSha256": hashlib.sha256(
+                "".join(f"{i}:{source_hashes[i]}\n" for i in range(first,last+1)).encode("ascii")
+            ).hexdigest(),
             "rule": "Apply the latest cumulative integer translation to all channels and any same-frame mask; never to skin alone.",
             "qualification": "offline local alignment plan, not a stitched volume or joint rig"}
 
@@ -203,23 +220,28 @@ def verify_integer_placement(directory, plan):
     offset = [0, 0]
     padding = max([DOWNSAMPLE, *(abs(v) for s in seams.values() for v in s)])
     digest = hashlib.sha256()
+    source_manifest = hashlib.sha256()
     prior_mask = None
     fixed_seams = []
     outlines = []
     for i in range(plan["first"], plan["last"]+1):
         p = lookup[i]
+        source_manifest.update(f"{i}:{hashlib.sha256(p.read_bytes()).hexdigest()}\n".encode("ascii"))
         offset = seams.get(i, offset)
         with Image.open(p) as im:
             if im.size != SIZE:
                 raise ValueError(f"{p}: changed native raster size")
-            native = np.array(im.convert("RGB"))
+            rgb = im.convert("RGB")
+            native = np.array(rgb)
+            small = np.asarray(rgb.resize(
+                (SIZE[0]//DOWNSAMPLE, SIZE[1]//DOWNSAMPLE), Image.Resampling.BOX), dtype=np.int16)
         placed, (x, y) = move_to_canvas(native, offset, padding)
         if not np.array_equal(placed[y:y+SIZE[1], x:x+SIZE[0]], native):
             raise AssertionError("Placement must preserve every source pixel")
         digest.update(placed.tobytes())
         if padding % DOWNSAMPLE or any(n % DOWNSAMPLE for n in offset):
             raise ValueError("Recipe cannot be checked at the screen resolution")
-        outline = features(image_channels(p))[0]
+        outline = features(small)[0]
         mask, _ = move_to_canvas(outline, [n//DOWNSAMPLE for n in offset], padding//DOWNSAMPLE)
         if i in pairs:
             iou = np.count_nonzero(mask & prior_mask) / np.count_nonzero(mask | prior_mask)
@@ -228,6 +250,8 @@ def verify_integer_placement(directory, plan):
             fixed_seams.append({"firstMovingIndex": i, "appliedContourIoU": round(float(iou), 5)})
         outlines.append(mask)
         prior_mask = mask
+    if source_manifest.hexdigest() != plan["sourceManifestSha256"]:
+        raise ValueError("Source changed between analysis and placement")
     stack = np.stack(outlines)
     ids, _ = ndi.label(stack)  # 6-neighbour connected optical foreground
     counts = np.bincount(ids.ravel())
@@ -264,15 +288,20 @@ def self_test():
     def row(src, shift, flag):
         e = {"movingToFixedPx": shift, "best": .95, "baseline": .40, "limitHit": False}
         return {"from": src, "to": src+1, "step": 1, "contour": e, "flag": flag,
+                "sha256": [f"{src:064x}", f"{src+1:064x}"],
                 "heldOutTexture": {"imageLeft": dict(e), "imageRight": dict(e)}}
     plan = block_plan({"pairs": [row(1,[-12,0],True), row(2,[0,0],False), row(3,[12,0],True)]}, 1, 4)
     assert [v["cumulativeShiftPx"] for v in plan["seams"]] == [[-12,0],[0,0]]
     assert plan["frames"] == 4 and plan["controlPairs"] == 1
+    dropout = row(1,[0,0],False)
+    dropout["contour"]["best"] = .75
     bad_side = row(1,[-12,0],True)
     bad_side["heldOutTexture"]["imageRight"]["movingToFixedPx"] = [8,0]
-    for bad in ([], [row(1,[8,0],False)], [bad_side]):
+    conflicting = row(2,[0,0],False)
+    conflicting["sha256"][0] = "f"*64
+    for bad in ([], [row(1,[8,0],False)], [dropout], [bad_side], [row(1,[0,0],False), conflicting]):
         try:
-            block_plan({"pairs": bad}, 1, 2)
+            block_plan({"pairs": bad}, 1, 3 if len(bad)==2 else 2)
         except ValueError:
             pass
         else:

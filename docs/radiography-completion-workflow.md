@@ -267,3 +267,8 @@ arm windows, so the raw optical stack must not be meshed as-is.
 The following pass verified lossless whole-frame placement in two local
 blocks (91 and 71 consecutive slices); the blocks are not yet registered
 to each other.
+Checking every intervening plate found a real image-coverage break at
+1505–1507; registration is now verified separately for 1340–1504 and
+1508–1660, not across that break. The same-specimen CT bone donor also
+lacks complete elbow ends. Both negative results are kept in the
+source-screen notes and do not change the simulator.
