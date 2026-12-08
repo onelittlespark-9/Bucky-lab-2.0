@@ -3,12 +3,14 @@ import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
 import {ADAPTED_HIP_ID,ADAPTED_HIP_TITLE} from '../core/adapted-hip';
 import {ADAPTED_SHOULDER_ID,ADAPTED_SHOULDER_TITLE} from '../core/adapted-shoulder';
 import {AXILLARY_SHOULDER_ID,AXILLARY_SHOULDER_TITLE} from '../core/axillary-shoulder';
+import {UPRIGHT_AXIAL_ID,UPRIGHT_AXIAL_TITLE} from '../core/upright-axial-shoulder';
 import {meshRegion} from '../core/mesh-regions';
 
 const ADAPTED_EXAMS=[
  {id:ADAPTED_HIP_ID,title:ADAPTED_HIP_TITLE,region:'Hip',keywords:'cross-table Danelius–Miller trolley adapted',summary:'Practise the trolley, tube and upright detector setup'},
  {id:ADAPTED_SHOULDER_ID,title:ADAPTED_SHOULDER_TITLE,region:'Shoulder',keywords:'adapted standing seated backless chair upright 45 caudal Bucky',summary:'Practise standing or seated with the vertical Bucky'},
  {id:AXILLARY_SHOULDER_ID,title:AXILLARY_SHOULDER_TITLE,region:'Shoulder',keywords:'axial axillary Lawrence adapted supine infero superior',summary:'Follow the beam from the axilla toward the head of the table'},
+ {id:UPRIGHT_AXIAL_ID,title:UPRIGHT_AXIAL_TITLE,region:'Shoulder',keywords:'axial adapted flexion forward lean standing upright Bucky Vargas Lara',summary:'Align the forward-lean setup and see how the detector gap affects magnification'},
 ];
 const REGION_GROUPS=[{title:'Chest & abdomen',names:['Chest','Abdomen']},{title:'Head & spine',names:['Facial bones','Cervical spine','Thoracic spine','Lumbar spine']},{title:'Upper limb',names:['Shoulder','Humerus','Elbow','Forearm','Wrist','Hand']},{title:'Pelvis & lower limb',names:['Pelvis','Hip','Femur','Knee','Tibia/fibula','Ankle','Foot']}];
 export function ExamSelection({onSelect,accepted={}}: {

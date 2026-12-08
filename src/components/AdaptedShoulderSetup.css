@@ -8,3 +8,5 @@
 @media(max-width:440px){.garth .garth-figures{grid-template-columns:minmax(0,1fr)}.garth .garth-figures svg{height:230px}}
 .axillary-setup .axillary-diagram svg{display:block;width:100%;height:clamp(290px,65vw,490px)}
 .axillary-setup .axillary-link{background:none;padding:0 .12rem;border:0;text-decoration:underline;color:#a0d8ff;min-height:0;font:inherit}
+.upright-scale-figure{max-width:540px;margin-bottom:1rem!important}
+.upright-scale-figure svg{display:block;width:min(100%,350px);margin:auto}
