@@ -3,10 +3,11 @@ import type {RadiographicPosition} from './radiographic-positions';
 import {receptorPoint} from './room-surface-projection';
 import {facialTeachingTarget} from './facial-guidance';
 import {abdomenLandmarkField,projectAbdomenLandmarks,type AbdomenFieldLandmark} from './abdomen-field-guide';
+import {paChestField,PA_FIELD_BASIS,type PaChestField} from './pa-chest-field-guide';
 import {exposureReference} from './exposure-reference-library';
 export type FieldPoint={x:number;y:number};
 export type Field=FieldPoint&{width:number;height:number};
-export type TeachingTarget={field:Field;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];basis:string};
+export type TeachingTarget={field:Field;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];paChest?:PaChestField;basis:string};
 export type ExposureMode='preset'|'manual';
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export const closedField=(w:number,h:number):Field=>({x:w/2,y:h/2,width:0,height:0});
@@ -47,7 +48,11 @@ export function forearmTarget(position:RadiographicPosition,pose:PosedElbow,w:nu
  }
  return x1>x0&&y1>y0?{x:x0-8,y:y0-8,width:x1-x0+16,height:y1-y0+16}:null;
 }
-export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):TeachingTarget{
+export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings,sourceKind?:string):TeachingTarget{
+ if(position.id==='chest-pa-erect'&&sourceKind==='radregistry-credited-candidate'){
+  const paChest=paChestField(pose,w,h,s);
+  if(paChest)return {field:paChest.field,paChest,basis:PA_FIELD_BASIS};
+ }
  if(position.id==='abdomen-ap-supine'&&pose.abdomenPose){
   const abdomenLandmarks=projectAbdomenLandmarks(pose.abdomenPose,w,h,Math.max(700,(s.sidCm??position.exposure.sidCm)*10),s.tubeAngleDeg??position.tubeAngleDeg);
   if(abdomenLandmarks?.length)return {field:abdomenLandmarkField(abdomenLandmarks),abdomenLandmarks,basis:'Projected source bounds of both kidneys and the bladder, not a complete abdominal area of interest.'};
