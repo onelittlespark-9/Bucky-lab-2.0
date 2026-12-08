@@ -19,11 +19,13 @@ try{
   await page.locator('[data-learning-area="position-fix"]').click();
   const select=page.getByLabel('Choose a positioning problem'),live=page.getByTestId('position-fix-live'),work=page.getByTestId('position-fix-worked');
   const image=l=>l.evaluate(c=>c.toDataURL());
+  const ankleOffset=page.getByTestId('position-fix-ankle-offset');
   const hasFrame=(test,seq=0)=>page.waitForFunction(([test,seq])=>Number(document.querySelector('[data-testid="'+test+'"]')?.dataset.render)>seq,[test,seq]);
   for(const id of ['knee-rotation','knee-angle','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring']){
    await select.selectOption(id);await hasFrame('position-fix-live');
    const original=await image(live),old=Number(await live.getAttribute('data-render'));
    assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
+   assert.equal(await ankleOffset.count(),0);
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
    await page.getByText(/Not yet near this model/).waitFor();
    await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
@@ -45,6 +47,25 @@ try{
     await page.getByRole('button',{name:'Move distally',exact:true}).click();
     await hasFrame('position-fix-live',old);
     assert.ok((await values())[0]<d[0],'Actual rendered target moves towards the cross');
+   }
+   if(id==='ankle-rotation')assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
+   if(id==='ankle-centring'){
+    const liveWrap=page.locator('.position-fix-layout'),workedWrap=page.getByRole('region',{name:'Worked correction'});
+    const mark=l=>l.locator('[aria-label="Model talus bounds centre"]');
+    const target=l=>l.locator('[aria-label="Exposure field centre"]');
+    assert.equal(await target(liveWrap).getAttribute('style'),await target(workedWrap).getAttribute('style'));
+    assert.notEqual(await mark(liveWrap).getAttribute('style'),await mark(workedWrap).getAttribute('style'));
+    const values=async()=>(await ankleOffset.innerText()).match(/\d+ mm/g)?.map(x=>parseInt(x));
+    const d=await values();assert.ok(d?.length===2&&d[0]>55&&d[1]===0);
+    assert.match(await ankleOffset.locator('strong').first().innerText(),/to the right/);
+    if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/ankle-centring-phone.png'});
+    await page.getByRole('button',{name:'Move anatomy left',exact:true}).click();
+    await hasFrame('position-fix-live',old);
+    assert.ok((await values())[0]<d[0],'Moving towards the cross should reduce the horizontal offset');
+    const preOver=Number(await live.getAttribute('data-render'));
+    await page.getByRole('slider',{name:'Side-to-side centring'}).fill('-62');
+    await hasFrame('position-fix-live',preOver);
+    assert.match(await ankleOffset.locator('strong').first().innerText(),/to the left/);
    }
    if(id==='knee-rotation'&&width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/knee-worked.png'});
    const preWorked=Number(await live.getAttribute('data-render'));

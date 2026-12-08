@@ -66,3 +66,30 @@ for all twelve fault/worked frames. The 390 px touch and 1280 px
 desktop checks verify hidden landmarks, registered marks on both
 images, a partial correction reducing the measured distance, reset and
 the same fresh handoff to Radiography across the six cases.
+
+## Ankle mortise centring: show the direction of the error
+
+In the off-centre case, revealing the worked correction adds a blue
+dot for the centre of the model talus's projected bounds and a white
+cross for the fixed exposure field centre. Both the learner and worked
+frames show the marks, and the feedback reports horizontal offset and
+detector-side direction. Tilting the tube or rotating the leg is not
+part of the worked correction. The separate mortise rotation exercise
+does not gain a centring overlay or a joint-space measurement.
+
+The dot comes from the posed talus triangles used by the actual
+exposure, with the same focal-point projection. The source's left
+talus is registered as `ta2-1448.l` ([FIPAT TA2, p. 53](https://fipat.library.dal.ca/wp-content/uploads/2020/09/FIPAT-TA2-Part-2.pdf#page=33)).
+The centre of those bounds is a model landmark, not a mark on the
+talar dome, a clinical centring point, or a way to judge mortise opening.
+
+In this geometry the starting landmark is 56.74 mm right of centre.
+The worked setup translates the same limb and leaves a 0.07 mm
+horizontal offset. Overcorrecting puts the landmark 75.84 mm left.
+The field mask remains identical. With the same anatomy inputs, the
+first eleven fault/worked frames are byte-identical against the
+previous release, including the initial ankle fault frame and both
+rotation frames. Only the centred ankle worked frame changes, as
+expected from its adjusted shared pose. The regression also checks a
+partial correction and explicitly disables the mark if the talus label
+is unavailable.
