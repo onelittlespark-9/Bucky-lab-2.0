@@ -239,7 +239,7 @@
       "id": "wrist-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check distal radius/ulna and carpal alignment in lateral profile.",
+      "nextGate": "Check distal radius/ulna and carpal alignment against a lateral reference. The worked centring guide measures a model carpal midpoint offset, not true-lateral alignment or clinical qualification.",
       "evidence": {
         "revision": "e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2",
         "pose": "Neutral and ±20° wrist flexion",

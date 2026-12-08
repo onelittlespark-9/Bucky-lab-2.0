@@ -240,6 +240,14 @@ The examples and teaching/geometry limitations are recorded in
 [the Position Fix review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/654a029e1130fce46b030dcd196f5a6628100ff0/docs/position-fix-review.md).
 No projection was promoted to clinical qualification.
 
+[The lateral wrist centring comparison](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/cb3ae1dfc0efda2269be7e26ab8f37e0e0230f90/docs/position-fix-review.md#lateral-wrist-centring-measured-worked-comparison)
+now tracks the field centre and a registered midcarpal region marker
+on the live and worked frames. The model offset fell from 63.49 mm to
+4.54 mm; all six original pairs retain exactly the same posed meshes,
+attenuation, acquired pixels and fields. Both phone and desktop checks
+passed. This is learner feedback, not a comparative clinical gate or
+a validation of wrist rotation.
+
 ### A2: arm-source screening, 8 December
 
 Sparse samples from the [NLM male radiological archive](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Male-Images/radiological/index.html)
