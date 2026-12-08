@@ -1,18 +1,23 @@
+import {parseAbdomenLandmarks,type AbdomenLandmark} from './abdomen-field-guide';
 import type {RegionalMesh} from './regional-mesh';
 import {densityRegionSlug,type RegisteredDensityRegion} from './registered-density-regions';
 import type {ElbowSettings} from './mesh-elbow';
 import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
+import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
+import {DENSITY_ROOM_CONTEXT_DIR,DENSITY_ROOM_CONTEXT_FRAME,densitySourcePoint} from './density-source-frame';
 type V=[number,number,number];
-export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V};
+export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V;abdomenLandmarks?:readonly AbdomenLandmark[]};
 export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
 export const ABDOMEN_SOURCE='TotalSegmentator v2.0.1 s1397 / PyVista, CC BY 4.0';
+export const DENSITY_AIR_CUTOFF_HU=-950;
 const index=(x:number,y:number,z:number,nx:number,ny:number)=>(z*ny+y)*nx+x;
 export function densityMesh(d:AbdomenDensity):RegionalMesh{
  const [nx,ny,nz]=d.dimensions,[sx,sy,sz]=d.spacingMm;
- // Six-millimetre preview surface from the exact source voxels. The exposure
- // retains all source density samples; the display never supplies fake tissue.
+ // Approximate six-millimetre voxel envelope from the exact source grid.
+ // Keep this legacy mesh for detector contact. The separately smoothed
+ // optical exterior never alters contact, pose or the tracked HU samples.
  const step=2,X=Math.ceil(nx/step),Y=Math.ceil(ny/step),Z=Math.ceil(nz/step),n=X*Y*Z;
  const skin=new Uint8Array(n),bone=new Uint8Array(n);
  for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
@@ -23,30 +28,56 @@ export function densityMesh(d:AbdomenDensity):RegionalMesh{
   }
   const i=index(x,y,z,X,Y);skin[i]=Number(body>=total/2);bone[i]=Number(dense>=total/3);
  }
- const positions:number[]=[],layers:number[]=[];
+ const positions:number[]=[],layers:number[]=[],outer=externalSkinMask(skin,[X,Y,Z]);
+ const roomSkin=new DensityRoomSurface([X+1,Y+1,Z+1],[sx*step,sy*step,sz*step]);
  const faces=[{dir:[-1,0,0],corners:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},{dir:[1,0,0],corners:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{dir:[0,-1,0],corners:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},{dir:[0,1,0],corners:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},{dir:[0,0,-1],corners:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]},{dir:[0,0,1],corners:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]}];
- for(const [layer,mask] of [bone,skin].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
+ for(const [layer,mask] of [bone,skin,outer].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
   if(!mask[index(x,y,z,X,Y)])continue;
   for(const face of faces){const a=x+face.dir[0],b=y+face.dir[1],c=z+face.dir[2];if(a>=0&&a<X&&b>=0&&b<Y&&c>=0&&c<Z&&mask[index(a,b,c,X,Y)])continue;
-   for(const j of [0,1,2,0,2,3]){const q=face.corners[j];positions.push(-(Math.min(nx,(x+q[0])*step)-.5-d.centre[0])*sx,(Math.min(nz,(z+q[2])*step)-.5-d.centre[2])*sz,(Math.min(ny,(y+q[1])*step)-.5-d.centre[1])*sy);}
-   layers.push(layer,layer);
+   const points=face.corners.flatMap(q=>densitySourcePoint(Math.min(nx,(x+q[0])*step)-.5,Math.min(ny,(y+q[1])*step)-.5,Math.min(nz,(z+q[2])*step)-.5,d.spacingMm,d.centre));
+   if(layer===2)roomSkin.addFace(face.corners,points,x,y,z);
+   else{for(const j of [0,1,2,0,2,3])positions.push(points[j*3],points[j*3+1],points[j*3+2]);layers.push(layer,layer);}
   }
  }
  if(!layers.includes(0)||!layers.includes(1))throw Error('Abdominal source has insufficient bone or body geometry');
- return {positions:Float32Array.from(positions),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
+ return {positions:Float32Array.from(positions),densityRoomSkin:roomSkin.smooth(),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
+}
+type RoomContextMeta={version:number;frame:string;sourceCase:string;spacingMm:V;meshSha256:string;scaleMm:number;triangles:number;regions:Record<string,{densitySha256:string;centre:V}>};
+const sha256=async(bytes:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+let contextPromise:Promise<{meta:RoomContextMeta;points:Float32Array}>|null=null;
+async function roomContextAsset(){
+ const scoped='/anatomy/'+DENSITY_ROOM_CONTEXT_DIR+'/';
+ const [info,mesh]=await Promise.all([fetch(scoped+'source.json'),fetch(scoped+'exterior.i16')]);
+ if(!info.ok||!mesh.ok)throw Error('Room exterior unavailable');
+ const m=await info.json() as RoomContextMeta,bytes=await mesh.arrayBuffer();
+ if(m.version!==2||m.frame!==DENSITY_ROOM_CONTEXT_FRAME||m.sourceCase!=='s1397'||m.scaleMm!==.1||!Number.isInteger(m.triangles)||m.triangles<2000||m.triangles>200000||bytes.byteLength!==m.triangles*18||await sha256(bytes)!==m.meshSha256)throw Error('Room exterior integrity mismatch');
+ const view=new DataView(bytes),points=new Float32Array(m.triangles*9);
+ for(let i=0;i<points.length;i++)points[i]=view.getInt16(i*2,true)*m.scaleMm;
+ return {meta:m,points};
+}
+async function contextForRegion(region:RegisteredDensityRegion,densitySha256:string,spacingMm:V){
+ const {meta,points}=await (contextPromise??=roomContextAsset().catch(e=>{contextPromise=null;throw e;}));
+ const r=meta.regions[densityRegionSlug(region)];
+ if(!r||r.densitySha256!==densitySha256||spacingMm.some((v,i)=>v!==meta.spacingMm[i])||r.centre.length!==3||r.centre.some(v=>!Number.isFinite(v)))throw Error('Room exterior is not registered to this density pack');
+ const offset=densitySourcePoint(0,0,0,spacingMm,r.centre),p=new Float32Array(points.length);
+ for(let i=0;i<p.length;i+=3)for(let axis=0;axis<3;axis++)p[i+axis]=points[i+axis]+offset[axis];
+ return p;
 }
 export async function loadAbdomenDensity(region:RegisteredDensityRegion='Abdomen'):Promise<RegionalMesh>{
  const root='/anatomy/registered-'+densityRegionSlug(region)+'/';
  const [meta,asset]=await Promise.all([fetch(root+'source.json'),fetch(root+'density.bin')]);
  if(!meta.ok||!asset.ok)throw Error('Registered abdominal density source unavailable');
- const m=await meta.json() as {dimensions:V;spacingMm:V;centre:V;sha256:string;source:string};
+ const m=await meta.json() as {dimensions:V;spacingMm:V;centre:V;sha256:string;source:string;landmarks?:unknown;sourceBounds?:{z0?:number}};
  if(m.source!==ABDOMEN_SOURCE||!m.dimensions.every(v=>Number.isInteger(v)&&v>0)||!m.spacingMm.every(v=>v>0&&Number.isFinite(v)))throw Error('Invalid abdomen source metadata');
  const bytes=await asset.arrayBuffer();
  if(bytes.byteLength!==m.dimensions.reduce((a,b)=>a*b,1)*2)throw Error('Abdominal density size mismatch');
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ const hash=await sha256(bytes);
  if(hash!==m.sha256)throw Error('Abdominal density integrity mismatch');
  const hu=new Int16Array(bytes.byteLength/2),view=new DataView(bytes);for(let i=0;i<hu.length;i++)hu[i]=view.getInt16(i*2,true);
- return densityMesh({region,hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre});
+ const abdomenLandmarks=region==='Abdomen'?parseAbdomenLandmarks(m.landmarks,m.dimensions,m.sourceBounds?.z0):undefined;
+ const model=densityMesh({region,hu,dimensions:m.dimensions,spacingMm:m.spacingMm,centre:m.centre,abdomenLandmarks});
+ model.densityRoomContext=await contextForRegion(region,hash,m.spacingMm).catch(()=>undefined);
+ return model;
 }
 export function abdomenRayPose(p:AbdomenPose,detX:number,detY:number,sid:number,tan:number){
  const [sx,sy,sz]=p.density.spacingMm,[cx,cy,cz]=p.density.centre;
@@ -71,7 +102,7 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   const hu=i-1024;
   // HU-to-material approximation: water-equivalent soft tissue and an
   // energy-dependent mineral component. Not a measured diagnostic spectrum.
-  if(hu<=-950)return 0;
+  if(hu<=DENSITY_AIR_CUTOFF_HU)return 0;
   if(hu<0){const fat=Math.max(0,Math.min(1,-hu/100));return Math.max(0,(hu+1000)/1000)*(e.soft*(1-fat)+e.fat*fat/.95);}
   const mineral=Math.max(0,hu-100)/1000;
   return e.soft*(1+Math.min(hu,100)/1000)+mineral*Math.max(0,e.cortex-e.soft);

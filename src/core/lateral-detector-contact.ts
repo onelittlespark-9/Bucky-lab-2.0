@@ -5,20 +5,17 @@ import {detectorHousing,type RoomGeometry,type RoomPoint} from './room-geometry'
 export const REVIEW_DETECTOR_MARGIN_MM=1;
 type Detector=Pick<RoomGeometry,'detectorWidthMm'|'detectorHeightMm'>;
 
-/** Exact nearest depth of the exterior surface in the finite housing footprint.
- * Depth is affine on each triangle; the minimum is at a vertex of the clipped
- * polygon, which can lie between all three original triangle vertices. */
-export function nearestLateralSkin(pose:PosedElbow,detector:Detector):RoomPoint|null{
- const skin=pose.chestLayerNames?.indexOf('skin')??-1;
- if(skin<0)return null;
- const {centre,size}=detectorHousing(detector),hx=size[0]/2,hy=size[1]/2;
+type FiniteSupport={centre:RoomPoint;size:RoomPoint};
+/** Exact nearest depth in a finite support footprint. Depth is affine
+ * on each triangle, so clipping the complete polygon matters at edges. */
+export function nearestSkinInFootprint(a:Float32Array,{centre,size}:FiniteSupport,layers?:Uint16Array,skin?:number):RoomPoint|null{
+ const hx=size[0]/2,hy=size[1]/2;
  const left=centre[0]-hx,right=centre[0]+hx,bottom=centre[1]-hy,top=centre[1]+hy;
  const planes=[[0,1,right],[0,-1,-left],[1,1,top],[1,-1,-bottom]];
- const a=pose.positions;
  let nearest:RoomPoint|null=null;
- for(let i=0;i<pose.layers.length;i++){
-  if(pose.layers[i]!==skin)continue;
-  const j=i*9, x0=a[j],x1=a[j+3],x2=a[j+6], y0=a[j+1],y1=a[j+4],y2=a[j+7];
+ for(let j=0;j<a.length;j+=9){
+  if(layers&&layers[j/9]!==skin)continue;
+  const  x0=a[j],x1=a[j+3],x2=a[j+6], y0=a[j+1],y1=a[j+4],y2=a[j+7];
   if(Math.min(x0,x1,x2)>right||Math.max(x0,x1,x2)<left||Math.min(y0,y1,y2)>top||Math.max(y0,y1,y2)<bottom)continue;
   if(nearest&&Math.min(a[j+2],a[j+5],a[j+8])>=nearest[2])continue;
   let poly:RoomPoint[]=[[x0,y0,a[j+2]],[x1,y1,a[j+5]],[x2,y2,a[j+8]]];
@@ -39,6 +36,10 @@ export function nearestLateralSkin(pose:PosedElbow,detector:Detector):RoomPoint|
   for(const point of poly)if(!nearest||point[2]<nearest[2])nearest=point;
  }
  return nearest;
+}
+export function nearestLateralSkin(pose:PosedElbow,detector:Detector):RoomPoint|null{
+ const skin=pose.chestLayerNames?.indexOf('skin')??-1;
+ return skin<0?null:nearestSkinInFootprint(pose.positions,detectorHousing(detector),pose.layers,skin);
 }
 export function lateralHousingFront(detector:Detector):number{
  const {centre,size}=detectorHousing(detector);

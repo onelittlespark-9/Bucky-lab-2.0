@@ -1,3 +1,5 @@
+import type {FacialContact} from './facial-contact';
+import type {PosedFacialGuide} from './facial-guidance';
 import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
 import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
 import {occupiedPath,orientedMaterialIntervals,pairedMaterialPath,type DepthInterval} from './projection-material-path';
@@ -47,7 +49,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {facialGuide?:PosedFacialGuide;facialContact?:FacialContact;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array;abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;forearmBoneNames?:readonly string[];materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);

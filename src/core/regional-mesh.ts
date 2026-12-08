@@ -1,3 +1,5 @@
+import {FACIAL_RECEPTOR_CLEARANCE_MM,measureFacialContact} from './facial-contact';
+import {posedFacialGuide} from './facial-guidance';
 import {classifyRegionalMaterial} from './regional-materials';
 import {meshSlug,type MeshRegion} from './mesh-regions';
 import {buildSoftTissueEnvelope} from './soft-tissue-envelope';
@@ -5,9 +7,9 @@ import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;footAnkleZ?:number;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
-export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity};
+export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
  const count=v.getUint32(4,true),structures=v.getUint32(8,true),boneCount=v.getUint32(12,true);
@@ -18,7 +20,7 @@ export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  return {positions,layers,structures,boneCount};
 }
 export async function loadRegionalMesh(region:MeshRegion,projection=''){if(registeredDensityRegion(region,projection))return loadAbdomenDensity(region);const r=await fetch('/anatomy/regional/'+meshSlug(region)+'.bin',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Regional anatomy asset unavailable');const mesh=decodeRegionalMesh(await r.arrayBuffer());const meta=await fetch('/anatomy/regional/'+meshSlug(region)+'.json',{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!meta.ok||meta.headers.get('content-type')?.includes('text/html'))throw Error('Regional registration metadata unavailable');const registration=await meta.json();if(registration.region!==region||!Array.isArray(registration.bones)||registration.bones.length!==mesh.boneCount||!Array.isArray(registration.muscles)||registration.muscles.length!==mesh.structures-mesh.boneCount)throw Error('Regional registration metadata mismatch');if(region==='Chest'&&(!Array.isArray(registration.materials)||registration.materials.length!==mesh.structures||registration.materials.filter((v:string)=>v==='envelope').length!==1||registration.materials.some((v:string)=>!['bone','envelope','lung','airway','soft'].includes(v))))throw Error('Torso material registration missing or invalid');const registered={...mesh,registration:registration as RegionalRegistration};return region==='Chest'?addChestVessels(registered):withRegionalEnvelope(registered);}
-export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number,flexion=0,distalLayers:readonly number[]=[],joint:[number,number,number]=[0,0,0],axis:[number,number,number]=[1,0,0],direction:[number,number,number]=[0,-1,0],headExtension=0):PosedElbow{
+export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:string,rotation:number,x:number,y:number,flexion=0,distalLayers:readonly number[]=[],joint:[number,number,number]=[0,0,0],axis:[number,number,number]=[1,0,0],direction:[number,number,number]=[0,-1,0],headExtension=0,facialSupport?:{widthMm:number;heightMm:number;clearanceMm?:number}):PosedElbow{
  const torso=region==='Chest'||region==='Abdomen';
  const lateral=/lateral/i.test(projection),oblique=/oblique/i.test(projection),mortise=/mortise/i.test(projection);
  const facingDetector=((torso||!!mesh.abdomenDensity)&&/^PA\b/i.test(projection))||(region==='Facial bones'&&/^Occipito/i.test(projection));
@@ -35,16 +37,40 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  // Position the selected rigid regional anatomy above the receptor without changing shape.
  // For lateral chest, support must be measured in the detector plane, not
  // along the neutral model's left/right axis, which excluded both flanks.
- const depthOffset=8-(Number.isFinite(contactZ)?contactZ:minZ);
+ const localSupport=8-(Number.isFinite(contactZ)?contactZ:minZ);
+ // The long lower leg and thigh extend past the central contact band.
+ // Keep their whole shared surfaces in front of the detector, even lateral.
+ const requestedClearance=facialSupport?.clearanceMm;
+ // A conservative whole-head plane: never push a triangle behind the
+ // detector to make a nose/chin patch appear to touch. One rigid offset
+ // is applied before generating either visible or acquisition geometry.
+ const movedFace=region==='Facial bones'&&requestedClearance!==undefined&&Number.isFinite(requestedClearance);
+ const depthOffset=movedFace?Math.max(FACIAL_RECEPTOR_CLEARANCE_MM,Math.min(40,requestedClearance))-minZ:
+  (region==='Tibia/fibula'||region==='Femur')?Math.max(localSupport,.25-minZ):localSupport;
  for(let i=2;i<positions.length;i+=3)positions[i]+=depthOffset;
+ // This display shell is in the original source frame; apply the same rigid
+ // transform including contact derived from the unmodified footprint above.
+ function poseOpticalSkin(skin?:Float32Array){
+  if(!skin)return undefined;
+  const out=new Float32Array(skin.length);
+  for(let i=0;i<out.length;i+=3){
+   const px=skin[i],py=skin[i+1],pz=skin[i+2];
+   out[i]=px*c-pz*s+x;out[i+1]=py+y;out[i+2]=px*s+pz*c+depthOffset;
+  }
+  return out;
+ }
+ const densityRoomSkin=poseOpticalSkin(mesh.densityRoomSkin),densityRoomContext=poseOpticalSkin(mesh.densityRoomContext);
  const connectiveSet=new Set(mesh.registration?.connective??[]);
  const tissueNames=mesh.registration?[...mesh.registration.bones,...mesh.registration.muscles]:[];
  // Chest coefficients are relative to the soft-tissue envelope: aerated lung
  // replaces most soft-tissue attenuation, while cardiac blood/muscle adds
  // attenuation above that baseline. These are educational, not calibrated HU.
  const materialWeights=mesh.registration?.materials?.map((m,i)=>region==='Chest'?(m==='bone'?.42:m==='envelope'?.42:m==='lung'?-.38:m==='airway'?-.065:tissueNames[i]==='pulmonary_vessels'?.32:tissueNames[i]==='heart'?.18:tissueNames[i]==='diaphragm'?.10:tissueNames[i]==='aorta'?.075:.025):(m==='bone'?.78:m==='envelope'?.22:m==='lung'?-.16:m==='airway'?-.20:.025));
+ const facialGuide=region==='Facial bones'&&mesh.registration?posedFacialGuide(mesh.positions,mesh.layers,mesh.registration.bones,positions):undefined;
+ const skinLayer=mesh.registration?.materials?.indexOf('envelope')??-1;
+ const facialContact=facialGuide&&facialSupport&&skinLayer>=0?measureFacialContact(mesh.positions,mesh.layers,skinLayer,positions,facialSupport.widthMm,facialSupport.heightMm):undefined;
  const regionalMaterials=tissueNames.map((name,i)=>classifyRegionalMaterial(name,mesh.registration?.materials?.[i],i<mesh.boneCount,connectiveSet.has(name)));
- return {abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
+ return {facialGuide,facialContact,densityRoomSkin,densityRoomContext,abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,forearmBoneNames:region==='Forearm'?mesh.registration?.bones:undefined,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Copy only selected triangles into exact-size typed buffers. Avoid retaining
@@ -64,10 +90,32 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
  const selected=Uint8Array.from(pose.layers,l=>l<(pose.boneCount??3)?1:0);
  return {...displaySubset(pose,selected,1),kind:'triangles' as const};
 }
+/** The default frontal chest pack already has the full registered exterior.
+ * Select those exact posed triangles for the room, including outside the ROI. */
+export function fullFrontalChestExterior(pose:PosedElbow,registration:RegionalRegistration,projection:string,opacity:number){
+ if(registration.region!=='Chest'||registration.sourceKind!=='radregistry-credited-candidate'||opacity!==1||!/^(AP|PA)\b/i.test(projection))return null;
+ const layer=registration.materials?.indexOf('envelope')??-1;
+ if(layer<0)return null;
+ return {positions:new Float32Array(0),colours:new Float32Array(0),kind:'triangles' as const,
+  skin:{...displaySubset(pose,Uint8Array.from(pose.layers,l=>l===layer?1:0),1),opacity}};
+}
+
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
 export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
+ // The density shell is already a full regional crop. Do not reclip it
+ // at a fixed world height as the user translates the patient.
+ if(pose.densityRoomSkin){
+  const skin=showSuperiorContext&&opacity===1&&pose.densityRoomContext?pose.densityRoomContext:pose.densityRoomSkin,colours=new Float32Array(skin.length);
+  for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
+  const detail=opacity<1?displaySubset(pose,Uint8Array.from(pose.layers,l=>l===0?1:0),1):{positions:new Float32Array(0),colours:new Float32Array(0)};
+  return {...detail,kind:'triangles' as const,skin:{positions:skin,colours,opacity}};
+ }
  const limit=registration.displayY??[-Infinity,Infinity],upper=showSuperiorContext?Infinity:limit[1],names=[...registration.bones,...registration.muscles];
- const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
+ // Only the exterior is visible in opaque mode. Some native connective tips
+ // sit outside the inferred regional skin; keep their actual
+ // attenuation and make them visible only in the internal anatomy view.
+ const opaqueExterior=opacity===1&&['Shoulder','Humerus','Hand','Wrist','Femur','Facial bones'].includes(registration.region);
+ const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:opaqueExterior?0:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
  for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
  return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};
@@ -75,7 +123,24 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
 
 export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const reg=mesh.registration;if(!reg||reg.materials?.includes('envelope'))return mesh;
- const skin=buildSoftTissueEnvelope(mesh.positions,mesh.layers,['Hand','Wrist','Foot'].includes(reg.region)?3:6);
+ const face=reg.region==='Facial bones';
+ const upperArm=reg.region==='Humerus'||reg.region==='Shoulder';
+ // Connective structures still contribute to attenuation. In the upper
+ // arm, hand and femur, they can seed unfounded skin patches or join several
+ // digits when a grouped capsule spans a grid scanline.
+ // Packed ligaments are trailing layers; enforce this contract.
+ const firstConnective=reg.connective?.length?reg.muscles.length-reg.connective.length+mesh.boneCount:mesh.structures;
+ const fineHandFrame=reg.region==='Hand'||reg.region==='Wrist';
+ const femur=reg.region==='Femur';
+ const firstLigamentTriangle=(upperArm||fineHandFrame||femur||face)&&firstConnective<mesh.structures?mesh.layers.findIndex(l=>l>=firstConnective):-1;
+ if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered regional connective geometry');
+ const seedPositions=firstLigamentTriangle<0?mesh.positions:mesh.positions.subarray(0,firstLigamentTriangle*9);
+ const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
+ // Knee, long lower-leg, foot, hand, wrist, forearm, femur and face use interpolated skin seeded from
+ // their own registered geometry. The skin also contributes to attenuation.
+ const options=face?{facialBoneLayers:mesh.boneCount}:reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame||femur?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
+ const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,face?4:fineHandFrame?1.5:reg.region==='Foot'?3:6,
+   reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
  const layers=new Uint16Array(mesh.layers.length+skin.length/9);layers.set(mesh.layers);layers.fill(mesh.structures,mesh.layers.length);
  return {...mesh,positions,layers,structures:mesh.structures+1,registration:{...reg,muscles:[...reg.muscles,'synthetic_soft_tissue_envelope'],materials:[...Array.from({length:mesh.structures},(_,i)=>i<mesh.boneCount?'bone' as const:'soft' as const),'envelope']}};

@@ -1,7 +1,12 @@
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import type {RadiographicPosition} from './radiographic-positions';
+import {receptorPoint} from './room-surface-projection';
+import {facialTeachingTarget} from './facial-guidance';
+import {abdomenLandmarkField,projectAbdomenLandmarks,type AbdomenFieldLandmark} from './abdomen-field-guide';
 import {exposureReference} from './exposure-reference-library';
-export type Field={x:number;y:number;width:number;height:number};
+export type FieldPoint={x:number;y:number};
+export type Field=FieldPoint&{width:number;height:number};
+export type TeachingTarget={field:Field;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];basis:string};
 export type ExposureMode='preset'|'manual';
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export const closedField=(w:number,h:number):Field=>({x:w/2,y:h/2,width:0,height:0});
@@ -14,10 +19,48 @@ export function changeField(f:Field,w:number,h:number,key:'cx'|'cy'|'width'|'hei
 }
 export function manualStart(w:number,h:number){return {kVp:70,mAs:5,sidCm:110,grid:false,field:closedField(w,h)}}
 export function intersection(a:Field,b:Field){return Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y))}
-export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):{field:Field;basis:string}{
- // Chest lung surfaces are selected from the actual posed geometry. Other
- // regions lack validated anatomical landmark masks; use a nominal receptor
- // window registered to patient translation, not a claimed segmented AOI.
+// The forearm range is based on both shafts, the proximal carpal row
+// and the actual distal humerus, not a rectangle floating over the limb.
+export function forearmTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):Field|null {
+ const names=pose.forearmBoneNames;
+ if(!names)return null;
+ const layers=['ta2-1210.l','ta2-1230.l','ta2-1250.l','ta2-1252.l','ta2-1254.l','ta2-1255.l'].map(n=>names.indexOf(n));
+ const humerus=names.indexOf('ta2-1180.l'),include=new Set(layers);
+ if(humerus<0||layers.some(l=>l<0))return null;
+ const p=pose.positions;
+ let distalHumerus=Infinity;
+ for(let i=0;i<pose.layers.length;i++)if(pose.layers[i]===humerus)
+  for(let j=i*9+1;j<i*9+9;j+=3)distalHumerus=Math.min(distalHumerus,p[j]);
+ if(!Number.isFinite(distalHumerus))return null;
+ const sid=(s.sidCm??position.exposure.sidCm)*10;
+ const g={sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:s.tubeAngleDeg??position.tubeAngleDeg,
+  detectorWidthMm:w,detectorHeightMm:h,beam:position.beam,field:s.field};
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(let i=0;i<pose.layers.length;i++){
+  const l=pose.layers[i];
+  if(!include.has(l)&&l!==humerus)continue;
+  for(let j=i*9;j<i*9+9;j+=3){
+   if(l===humerus&&p[j+1]>distalHumerus+32)continue;
+   const [rx,ry]=receptorPoint([p[j],p[j+1],p[j+2]],g),x=w/2+rx,y=h/2-ry;
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+  }
+ }
+ return x1>x0&&y1>y0?{x:x0-8,y:y0-8,width:x1-x0+16,height:y1-y0+16}:null;
+}
+export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings):TeachingTarget{
+ if(position.id==='abdomen-ap-supine'&&pose.abdomenPose){
+  const abdomenLandmarks=projectAbdomenLandmarks(pose.abdomenPose,w,h,Math.max(700,(s.sidCm??position.exposure.sidCm)*10),s.tubeAngleDeg??position.tubeAngleDeg);
+  if(abdomenLandmarks?.length)return {field:abdomenLandmarkField(abdomenLandmarks),abdomenLandmarks,basis:'Projected source bounds of both kidneys and the bladder, not a complete abdominal area of interest.'};
+ }
+ if(position.region==='Facial bones'&&pose.facialGuide){
+  const target=facialTeachingTarget(pose.facialGuide,w,h,s);if(target)return target;
+ }
+ if(position.region==='Forearm'){
+  const field=forearmTarget(position,pose,w,h,s);
+  if(field)return {field,basis:'Projected radius, ulna, proximal carpals and distal humerus plus an 8 mm teaching margin. This measures coverage, not elbow flexion or joint alignment.'};
+ }
+ // Use registered lung surfaces when available; otherwise use a nominal
+ // receptor window rather than claiming segmented anatomy.
  if(position.region==='Chest'&&pose.chestLayerNames){
   const ids=new Set(pose.chestLayerNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]));
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -32,12 +75,12 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
  return {field:{x:(1-fraction)*w/2+s.patientX,y:(1-fraction)*h/2+(elbow?s.patientY:-s.patientY),width:w*fraction,height:h*fraction},basis:'Approximate regional teaching window translated with the patient; not a segmented anatomical boundary or verified centring landmark.'};
 }
 type DetectorData={fieldMask:Uint8Array;lineIntegral:Float32Array;detectorResponse?:{primary:Float32Array;scatter:Float32Array}|null};
-export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,target:Field,w:number,h:number,data:DetectorData){
+export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,target:Field,w:number,h:number,data:DetectorData,centering?:FieldPoint){
  const f=s.field,receptor={x:0,y:0,width:w,height:h};
  const inside={x:Math.max(0,f.x),y:Math.max(0,f.y),width:Math.max(0,Math.min(w,f.x+f.width)-Math.max(0,f.x)),height:Math.max(0,Math.min(h,f.y+f.height)-Math.max(0,f.y))};
  const coverage=100*intersection(inside,target)/Math.max(1,target.width*target.height);
  const outside=100*(1-intersection(f,receptor)/Math.max(1,f.width*f.height));
- const c=fieldCentre(f),t=fieldCentre(target),dx=c.x-t.x,dy=c.y-t.y;
+ const c=fieldCentre(f),t=centering??fieldCentre(target),dx=c.x-t.x,dy=c.y-t.y;
  const excess=100*(1-intersection(inside,target)/Math.max(1,inside.width*inside.height));
  const ref=position.exposure,dist=s.sidCm??ref.sidCm;
  const fluenceRatio=s.mAs/ref.mAs*(ref.sidCm/dist)**2*(s.kVp/ref.kVp)**1.5;

@@ -9,17 +9,19 @@ import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {ProjectionExposureGuide} from './ProjectionExposureGuide';
 
 const RadiographyCurriculum = lazy(() => import('./RadiographyCurriculum'));
+const PositionFixLab=lazy(()=>import('./PositionFixLab'));
 const ImagingPhysicsCourse = lazy(() => import('./ImagingPhysicsCourse'));
 
 const AREAS = [
   {id: 'curriculum', title: 'Clinical radiography: from referral to image review', summary: 'Learn to position patients, select exposures, review images using PLATECAANN and work safely.'},
   {id: 'physics-course', title: 'Imaging Physics from Atoms to Advanced Modalities', summary: 'Study atoms, X-ray production, CT, ultrasound, MRI, fluoroscopy and nuclear medicine.'},
   ...LEARNING_MODULES.map(m => ({id: m.topic, title: m.title, summary: m.summary})),
+  {id:'position-fix',title:'Position Fix',summary:'Correct common positioning errors and compare live simulated X-rays for the knee, wrist and ankle.'},
   {id: 'reference', title: 'Examination reference', summary: 'Find written positioning, centring, collimation and image evaluation guidance by projection.'},
   {id: 'reporting', title: 'Image critique & reporting', summary: 'Review reconstructed X-rays, compare clinical references and practise deciding when a repeat is justified.'},
 ];
 
-const LEARNING_GROUPS=[{title:'Anatomy & image interpretation',ids:['anatomy','pathology','reporting']},{title:'Positioning & practical skills',ids:['positioning','reference','room']},{title:'Image production & physics',ids:['exposure','physics']},{title:'Explore in depth',ids:['curriculum','physics-course']}];
+const LEARNING_GROUPS=[{title:'Anatomy & image interpretation',ids:['anatomy','pathology','reporting']},{title:'Positioning & practical skills',ids:['positioning','position-fix','reference','room']},{title:'Image production & physics',ids:['exposure','physics']},{title:'Explore in depth',ids:['curriculum','physics-course']}];
 
 function LearningExample({item}: {item: LearningVisual}) {
   const [labelled,setLabelled]=useState(true);
@@ -75,13 +77,14 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
     <p className="page-intro">{selected?.summary ?? 'Choose a subject, review clinical examples and practise the corresponding examination.'}</p>
     {!selected && <div className="learning-directory"><label className="learning-search">Search learning topics<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Anatomy, exposure, positioning…"/></label>
       {LEARNING_GROUPS.map(group=>{const topics=group.ids.map(id=>matches.find(a=>a.id===id)).filter(a=>a!==undefined);return topics.length>0&&<section key={group.title} className="learning-topic-group" aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{topics.map(a=><button className="area-card" data-learning-area={a.id} key={a.id} onClick={()=>{setSearch('');setArea(a.id)}}>
-      <img className="learning-card-preview" src={(LEARNING_VISUALS[a.id]?.[0].src ?? (a.id==='curriculum'?'/learning/reporting-quality.svg':'/learning/physics-beam.svg'))} alt="" loading="lazy" decoding="async"/>
+      <img className="learning-card-preview" src={(LEARNING_VISUALS[a.id==='position-fix'?'positioning':a.id]?.[0].src ?? (a.id==='curriculum'?'/learning/reporting-quality.svg':'/learning/physics-beam.svg'))} alt="" loading="lazy" decoding="async"/>
       <span className="learning-topic-card-copy"><strong>{a.title}</strong><span>{a.summary}</span><span className="area-link">Open area →</span></span>
       </button>)}</div></section>})}
       {!matches.length&&<p role="status">No learning topics match your search.</p>}
     </div>}
+    {area==='position-fix'&&<Suspense fallback={<p role="status">Loading positioning exercises…</p>}><PositionFixLab onPractise={onPractiseProjection}/></Suspense>}
     {area==='reporting'&&<Suspense fallback={<p role="status">Loading image review…</p>}><RadiographyCurriculum imageReviewOnly/></Suspense>}
-    {area&&area!=='pathology'&&area!=='curriculum'&&area!=='physics-course'&&<VisualConcepts key={area} area={area}/>}
+    {area&&area!=='pathology'&&area!=='curriculum'&&area!=='physics-course'&&area!=='position-fix'&&<VisualConcepts key={area} area={area}/>}
     {area === 'anatomy' && <><ExposureReferenceLibrary mode="atlas" onPractise={onPractiseProjection}/><AdditionalAnatomy/></>}
     {(area === 'curriculum' || area === 'physics-course') && <Suspense fallback={<p role="status">Loading lesson…</p>}>
       {area === 'curriculum' ? <RadiographyCurriculum/> : <ImagingPhysicsCourse/>}
@@ -103,6 +106,7 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
     {area === 'exposure' && <ProjectionExposureGuide onReference={id=>{setReferenceProjection(id);setArea('reference')}} onPractise={onPractiseProjection}/>}
     {area === 'reference' && <ExposureReferenceLibrary key={referenceProjection} initialId={referenceProjection}/>}
     {(area === 'positioning' || area === 'exposure' || area === 'room') && <div className="learning-actions">
+      {area==='positioning'&&<button onClick={()=>setArea('position-fix')}>Open Position Fix</button>}
       <button onClick={() => setArea('reference')}>Browse examination reference</button>
       <button onClick={onXray}>Choose an X-ray examination</button>
     </div>}

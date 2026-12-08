@@ -18,76 +18,104 @@ export async function openCollimation(page,width,height){
  assert.equal(await page.getByTestId('regional-xray-room').getAttribute('data-collimation'),'open');
 }
 
-// Use real touch input in mobile Chromium, mouse in desktop Chromium/WebKit.
-export async function dragJaw(page,side,dx,dy,touch=false){
- const grip=page.getByRole('button',{name:`Drag ${side} collimator jaw`,exact:true});
- await grip.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
- const box=await grip.boundingBox();
- assert.ok(box,'Collimator grip is not visible');
- const x=box.x+box.width/2,y=box.y+box.height/2;
- if(touch){
+// Chromium uses browser-injected multitouch, including native pointer capture.
+// WebKit has no CDP multitouch API: exercise the same pointer event sequence
+// in its engine, plus the browser's native mouse path separately.
+async function stretch(page,group,{dx=0,dy=0,cdpTouch,shrink=false}){
+ await group.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+ const {x,y,width,height}=await group.boundingBox(),cx=x+width/2,cy=y+Math.min(height/2,200);
+ const startX=shrink?Math.abs(dx)/2+9:9,startY=shrink?Math.abs(dy)/2+9:9;
+ const points=t=>[{id:1,x:cx-startX-dx*t/2,y:cy-startY-dy*t/2},{id:2,x:cx+startX+dx*t/2,y:cy+startY+dy*t/2}];
+ if(cdpTouch){
   const cdp=await page.context().newCDPSession(page);
   try{
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-   for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/5,y:y+dy*i/5}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(0)});
+   for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(i/5)});
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }finally{await cdp.detach();}
  }else{
-  await page.mouse.move(x,y);
-  await page.mouse.down();
-  await page.mouse.move(x+dx,y+dy,{steps:6});
-  await page.mouse.up();
+  await group.evaluate((el,[start,end])=>{
+   const capture=el.setPointerCapture;
+   el.setPointerCapture=()=>{}; // Synthetic pointers do not have native capture.
+   try{
+    const dispatch=(type,pts)=>pts.forEach(({id,x,y})=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerup'?0:1,pointerType:'touch',isPrimary:id===1,pointerId:id,clientX:x,clientY:y})));
+    dispatch('pointerdown',start);dispatch('pointermove',end);dispatch('pointerup',end.slice(1));
+    // A surviving finger must not translate the aperture.
+    dispatch('pointermove',[{...end[0],x:end[0].x+20}]);dispatch('pointerup',end.slice(0,1));
+   }finally{el.setPointerCapture=capture;}
+  },[points(0),points(1)]);
  }
 }
-export async function verifyDragCollimation(page,touch=false){
+
+export async function verifyTouchCollimation(page,cdpTouch=false){
  const adjust=page.getByRole('button',{name:'Adjust collimation',exact:true});
  await adjust.click();
  const group=page.getByTestId('collimation-overlay');
- assert.equal(await group.getByRole('button').count(),4);
+ assert.equal(await group.getByRole('button').count(),0,'No visible jaw arrows');
  const x=page.getByLabel('Collimation width (mm)',{exact:true}),y=page.getByLabel('Collimation height (mm)',{exact:true});
  const cx=page.getByLabel('Horizontal centring (mm)',{exact:true}),cy=page.getByLabel('Vertical centring (mm)',{exact:true});
- assert.equal(await x.getAttribute('type'),'number');
- assert.equal(await y.getAttribute('type'),'number');
- const centre=[await cx.inputValue(),await cy.inputValue()];
- const expose=page.getByTestId('sim-expose');
- const room=page.getByTestId('regional-xray-room');
+ const centre=[await cx.inputValue(),await cy.inputValue()],expose=page.getByTestId('sim-expose'),room=page.getByTestId('regional-xray-room');
  const {width,height}=await group.boundingBox();
  const scale=(await room.getAttribute('aria-label')).startsWith('Chest ')?1.65:1;
  const expectedWidth=Math.round(Number(await x.getAttribute('max'))*.24*scale);
  const expectedHeight=Math.round(Number(await y.getAttribute('max'))*.22*scale);
- await dragJaw(page,'right',width*.12,0,touch);
+ const console=page.getByTestId('technique-console');
+ assert.ok(await console.getByRole('slider',{name:'Technique kVp',exact:true}).isVisible());
+ assert.ok(await console.getByRole('slider',{name:'Technique mAs',exact:true}).isVisible());
+ const current=console.getByRole('button',{name:'200 mA',exact:true,includeHidden:true});
+ assert.equal(await current.isVisible(),false,'mA is hidden in the standard console');
+ await console.getByText('Advanced settings',{exact:true}).click();
+ assert.ok(await current.isVisible());
+ assert.equal(await current.getAttribute('aria-pressed'),'true');
+ await console.getByText('Advanced settings',{exact:true}).click();
+ await stretch(page,group,{dx:width*.24,cdpTouch});
  const initialWidth=Number(await x.inputValue());
- assert.ok(Math.abs(initialWidth-expectedWidth)<=3,'Horizontal drag must match physical detector width');
- assert.equal(await y.inputValue(),'0','Horizontal drag must not move the vertical jaws');
+ assert.ok(Math.abs(initialWidth-expectedWidth)<=3,`Horizontal spread: ${initialWidth} vs ${expectedWidth}`);
+ assert.equal(await y.inputValue(),'0','Horizontal spread must not move the vertical jaws');
  assert.ok(await expose.isDisabled(),'Exposure with one jaw open must be blocked');
- await dragJaw(page,'top',0,-height*.11,touch);
- assert.ok(Math.abs(Number(await y.inputValue())-expectedHeight)<=3,'Vertical drag must match physical detector height');
+ await stretch(page,group,{dy:height*.22,cdpTouch});
+ assert.ok(Math.abs(Number(await y.inputValue())-expectedHeight)<=3,'Vertical spread must match physical detector height');
  assert.equal(Number(await x.inputValue()),initialWidth);
- assert.deepEqual([await cx.inputValue(),await cy.inputValue()],centre,'Paired jaws must not move the field centre');
+ assert.deepEqual([await cx.inputValue(),await cy.inputValue()],centre,'Pinching must not move the field centre');
  assert.equal(await room.getAttribute('data-collimation'),'open');
- const light=room.locator('[data-testid$="light-field"]');
- assert.equal(await light.count(),1);
- assert.equal(await light.locator('.field-glints').count(),1,'Open, illuminated field should show glints');
+ const light=room.locator('[data-testid$="light-field"]'),stars=light.locator('.field-glints i');
+ assert.ok(await stars.count()>4,'Open, illuminated field should show independently animated glints');
+ const glow=await stars.evaluateAll(els=>els.map(el=>getComputedStyle(el).opacity));
+ await page.waitForFunction(old=>[...document.querySelectorAll('.field-glints i')].filter((el,i)=>getComputedStyle(el).opacity!==old[i]).length>4,glow);
+ const layer=page.getByTestId('room-3d-glints');
+ if(await layer.isVisible()){
+  const blank=await layer.evaluate(el=>{
+   const c=document.createElement('canvas');c.width=el.width;c.height=el.height;return c.toDataURL();
+  });
+  await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-glints"]').toDataURL()!==old,blank);
+  const frame=await layer.evaluate(el=>el.toDataURL());
+  await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-glints"]').toDataURL()!==old,frame);
+ }
  await page.emulateMedia({reducedMotion:'reduce'});
- assert.equal(await light.locator('.field-glints').evaluate(el=>getComputedStyle(el).animationName),'none');
+ assert.equal(await stars.first().evaluate(el=>getComputedStyle(el).animationName),'none');
  await page.emulateMedia({reducedMotion:null});
  await room.getByRole('button',{name:'Light on',exact:true}).click();
  assert.equal(await light.count(),0,'Lamp off must hide glow and glints');
- assert.equal(await group.getByRole('button').count(),4,'Jaws remain editable with lamp off');
  assert.ok(await expose.isEnabled(),'Lamp off does not close the jaws');
+ await stretch(page,group,{dx:-width*.29,cdpTouch,shrink:true});
+ assert.equal(await x.inputValue(),'0','Pinching inwards must completely close the paired jaws');
+ assert.ok(Number(await y.inputValue())>0);
+ assert.ok(await expose.isDisabled());
+ await stretch(page,group,{dy:-height*.27,cdpTouch,shrink:true});
+ await expectClosedCollimation(page);
  await room.getByRole('button',{name:'Light off',exact:true}).click();
- assert.equal(await light.count(),1);
- const right=group.getByRole('button',{name:'Drag right collimator jaw'});
- await right.press('ArrowLeft');
- assert.equal(Number(await x.inputValue()),initialWidth-1,'Arrow key should set exact 1 mm increments');
- await dragJaw(page,'right',-width*.18,0,touch);
- await expectClosedAxis();
- async function expectClosedAxis(){
-  assert.equal(await x.inputValue(),'0','Dragging inwards must close the paired jaws completely');
-  assert.ok(Number(await y.inputValue())>0);
-  assert.ok(await expose.isDisabled());
-  assert.equal(await light.count(),0);
- }
- await group.getByRole('button',{name:'Drag top collimator jaw'}).press('Home');
+ // Desktop alternative has no arrow widgets and still starts from zero.
+ await group.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const cross=await group.locator('.collimation-closed-centre').boundingBox();
+ const mx=cross.x+cross.width/2,my=cross.y+cross.height/2;
+ await page.mouse.move(mx,my);await page.mouse.down();
+ await page.mouse.move(mx+width*.07,my+height*.08,{steps:5});await page.mouse.up();
+ assert.ok(Number(await x.inputValue())>0&&Number(await y.inputValue())>0,'Pointer drag opens the field from closed');
+ assert.ok(await expose.isEnabled());
+ const lit=await light.boundingBox();
+ await page.mouse.move(lit.x+lit.width/2,lit.y+lit.height/2);await page.mouse.down();
+ await page.mouse.move(lit.x+lit.width/2+16,lit.y+lit.height/2+12,{steps:5});await page.mouse.up();
+ assert.notEqual(await cx.inputValue(),centre[0],'Dragging inside the field moves its centre');
+ await cx.fill(centre[0]);await cy.fill(centre[1]);await x.fill('0');await y.fill('0');
  await expectClosedCollimation(page);
 }

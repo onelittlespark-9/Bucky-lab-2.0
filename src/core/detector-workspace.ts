@@ -22,8 +22,15 @@ export function detectorMask(f:WorkspaceField):CollimatorEdges {
 
 /** Teaching defaults; receptor choice may vary by patient and department. */
 export function regionalDetectorCm(position:RadiographicPosition):readonly[number,number]{
- const small:Record<string,readonly[number,number]>={'Cervical spine':[24,30],'Facial bones':[18,24],Shoulder:[24,30],Elbow:[24,30],Forearm:[24,30],Wrist:[18,24],Hand:[18,24],Hip:[24,30],Knee:[24,30],Ankle:[18,24],Foot:[24,30]};
+ const small:Record<string,readonly[number,number]>={'Cervical spine':[24,30],'Facial bones':[18,24],Shoulder:[24,30],Elbow:[24,30],Forearm:[30,40],Wrist:[18,24],Hand:[18,24],Hip:[24,30],Knee:[24,30],Ankle:[18,24],Foot:[24,30]};
  const [short,long]=small[position.region]??[35,43];return position.detector==='landscape'?[long,short]:[short,long];
+}
+
+/** Default superior offset of this atlas's long lower leg to balance
+ * magnified distal joint coverage on the 43 cm receptor. The learner can
+ * still move the patient independently of the field and detector. */
+export function regionalStartingPatientY(region:string){
+ return region==='Tibia/fibula'?6:0;
 }
 
 export function workspaceProjection(input:AcquisitionInput&{regionalGeometry:RegionalGeometry}):ProjectionOptions {

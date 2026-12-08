@@ -19,13 +19,15 @@ try{
   await page.getByRole('button',{name:'Dashboard',exact:true}).click();
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
-  assert.equal(await hub.locator('.area-card').count(),10);
-  assert.equal(await hub.locator('.learning-card-preview').count(),10);
+  const expectedLearningAreas=['anatomy','curriculum','exposure','pathology','physics','physics-course','position-fix','positioning','reference','reporting','room'];
+  const areaIds=()=>hub.locator('[data-learning-area]').evaluateAll(cards=>cards.map(card=>card.dataset.learningArea).sort());
+  assert.deepEqual(await areaIds(),expectedLearningAreas);
+  assert.equal(await hub.locator('.learning-card-preview').count(),expectedLearningAreas.length);
   assert.equal(await hub.locator('.learning-topic-group').count(),4);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('no-matching-topic');
   assert.equal(await hub.locator('.area-card').count(),0);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('');
-  assert.equal(await hub.locator('.area-card').count(),10);
+  assert.deepEqual(await areaIds(),expectedLearningAreas);
   for(const image of await hub.locator('.learning-card-preview').all()){
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
@@ -35,8 +37,17 @@ try{
   for(const {id,title} of topics){
    await hub.getByRole('button',{name:title,exact:false}).click();
    assert.equal(await hub.locator('h1').innerText(),title);
-   assert.equal(await hub.locator('canvas:not(.recon-figure canvas), .reference-patient').count(),0);
-   if(id!=='pathology'&&id!=='curriculum'&&id!=='physics-course'){const visual=hub.getByRole('region',{name:'Understand through visual examples'});assert.equal(await visual.count(),1);const toggle=visual.getByRole('button',{name:'Show comparison'}).first();await toggle.click();assert.equal(await visual.getByRole('button',{name:'Show reference'}).count(),1);await visual.getByRole('button',{name:'Show reference'}).click();}
+   assert.equal(await hub.locator('canvas:not(.recon-figure canvas):not([data-testid="position-fix-live"]), .reference-patient').count(),0);
+   if(id==='position-fix'){
+    const live=hub.getByTestId('position-fix-live');
+    await live.waitFor();
+    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="position-fix-live"]')?.dataset.render)>0);
+    assert.equal(await live.count(),1);
+    assert.equal(await hub.getByLabel('Choose a positioning problem').locator('option').count(),6);
+    assert.equal(await hub.getByTestId('position-fix-worked').count(),0);
+    assert.ok(await live.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>100)),'Position Fix must render actual visible detail');
+   }else assert.equal(await hub.getByTestId('position-fix-live').count(),0);
+   if(id!=='pathology'&&id!=='curriculum'&&id!=='physics-course'&&id!=='position-fix'){const visual=hub.getByRole('region',{name:'Understand through visual examples'});assert.equal(await visual.count(),1);const toggle=visual.getByRole('button',{name:'Show comparison'}).first();await toggle.click();assert.equal(await visual.getByRole('button',{name:'Show reference'}).count(),1);await visual.getByRole('button',{name:'Show reference'}).click();}
    if(title==='X-ray physics' || title==='Exposure factors' || title==='Room setup' || title==='Image critique & reporting'){
     assert.equal(await hub.locator('.learning-example--clinical').count(),2);
     const srcs=await hub.locator('.learning-example-image').evaluateAll(nodes=>nodes.map(el=>new URL(el.src).pathname));
@@ -93,6 +104,53 @@ try{
     await third.getByRole('button',{name:'Read image description'}).click();
     assert.match(await third.innerText(),/Both lung apices/);
     assert.ok(await third.evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth),'Review must fit on mobile without horizontal scrolling');
+    await third.getByRole('button',{name:'Skip to next image case'}).click();
+    const abdomen=hub.locator('[data-review-case="abdomen-field"]');
+    const actual=abdomen.locator('[data-review-primary] [data-recon="abdomen-lateral-cutoff"][data-state="ready"] canvas');
+    await actual.waitFor();
+    assert.match(await abdomen.innerText(),/Case 4 of 4/);
+    assert.equal(await abdomen.locator('[data-review-feedback], [data-evidence], [data-comparison-cue]').count(),0);
+    assert.equal(await abdomen.getByRole('button',{name:'Show simulator comparison'}).count(),0);
+    assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
+    await abdomen.getByRole('radio').nth(1).check();
+    assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
+    await abdomen.getByRole('radio').nth(4).check();
+    await abdomen.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await abdomen.innerText(),/Session score 3\/4/);
+    assert.match(await abdomen.locator('[data-review-feedback]').innerText(),/Not quite/);
+    assert.match(await abdomen.getByRole('link',{name:/Royal College of Radiologists/}).getAttribute('href'),/rcr\.ac\.uk/);
+    await abdomen.getByRole('button',{name:'Show simulator comparison'}).click();
+    const restored=abdomen.locator('[data-recon="abdomen-wide-field"][data-state="ready"] canvas');
+    await restored.waitFor();
+    assert.match(await abdomen.locator('[data-comparison-cue]').innerText(),/only one beam edge opens/);
+    assert.equal(await abdomen.locator('[data-evidence]').count(),2);
+    assert.equal(await abdomen.locator('[data-review-primary] [data-evidence]').count(),0);
+    assert.equal(await abdomen.locator('[data-evidence="edge"] line').getAttribute('x1'),'25');
+    for(const [image,open] of [[actual,false],[restored,true]]){
+     const p=await image.evaluate(c=>{
+      const {width,height}=c,px=c.getContext('2d').getImageData(0,0,width,height).data;
+      let left=0,central=0;
+      for(let y=100;y<340;y++)for(let x=0;x<width;x++){
+       if(x>=8&&x<77&&px[(y*width+x)*4]>60)left++;
+       if(x>=120&&x<300&&px[(y*width+x)*4]>60)central++;
+      }
+      return {width,height,left,central};
+     });
+     assert.deepEqual([p.width,p.height],[350,430]);
+     assert.ok(p.central>11000,'Both images retain central anatomy');
+     assert.ok(open?p.left>12000:p.left===0,'Lateral jaw must restore actual detector anatomy, not an overlay');
+    }
+    if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
+    await abdomen.getByRole('button',{name:'Next image case'}).click();
+    await first.getByRole('button',{name:'Skip to next image case'}).click();
+    await second.getByRole('button',{name:'Skip to next image case'}).click();
+    await third.getByRole('button',{name:'Skip to next image case'}).click();
+    await actual.waitFor();
+    await abdomen.getByRole('radio').nth(0).check();
+    await abdomen.getByRole('radio').nth(4).check();
+    await abdomen.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await abdomen.innerText(),/Session score 3\/4/,'Revisiting a case must not overwrite its first-attempt score');
+
    }
    if(title==='Exposure factors'){
     const areaSelect=hub.getByLabel('Exposure anatomical area');
@@ -183,7 +241,7 @@ try{
       assert.equal(await figure.locator('ol').count(),1);
     }
    }
-   if(id!=='curriculum'&&id!=='physics-course'&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
+   if(id!=='position-fix'&&id!=='curriculum'&&id!=='physics-course'&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
     const examples=hub.locator('.learning-example-image');
     assert.equal(await examples.count(),2,`Expected two examples for ${title}`);
     for(const image of await examples.all()){
@@ -333,7 +391,27 @@ try{
   const exams=page.locator('.exam-selection');
   assert.equal(await exams.isVisible(),true);
   assert.equal(await page.locator('.patient-positioner, canvas').count(),0);
-  assert.equal(await exams.locator('.exam-region-group').count(),4);
+  const groups=exams.getByRole('region');
+  assert.deepEqual(await groups.locator(':scope > h2').allTextContents(),[
+   'Chest & abdomen','Head & spine','Upper limb','Pelvis & lower limb','Adapted views',
+  ]);
+  const search=exams.getByRole('searchbox');
+  const adapted=exams.getByRole('region',{name:'Adapted views',exact:true});
+  for(const query of ['lateral hip','cross table','horizontal-beam lateral hip','Danelius–Miller']){
+   await search.fill(query);
+   assert.equal(await adapted.getByRole('button',{name:/Horizontal-beam lateral hip/}).count(),1,query);
+   assert.equal(await exams.locator('.area-card').count(),1,query+' must not select a standard AP projection');
+  }
+  await adapted.getByRole('button',{name:/Horizontal-beam lateral hip/}).click();
+  assert.equal(await page.getByTestId('adapted-hip-workspace').count(),1);
+  assert.equal(await page.getByTestId('sim-expose').count(),0);
+  await page.getByRole('button',{name:'Change examination'}).click();
+  assert.equal(await exams.isVisible(),true);
+  await search.fill('hip');
+  await exams.getByRole('button',{name:/^Hip AP/}).click();
+  assert.equal(await adapted.getByRole('button',{name:/Horizontal-beam lateral hip/}).count(),1);
+  assert.equal(await exams.getByRole('button',{name:/Hip AP Open positioning workspace/}).count(),1);
+  await exams.getByRole('button',{name:'All examinations'}).click();
   await exams.getByRole('searchbox').fill('no-matching-exam');
   assert.match(await exams.getByRole('status').innerText(),/No examinations match/);
   await exams.getByRole('searchbox').fill('elbow');

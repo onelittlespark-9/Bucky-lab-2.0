@@ -16,7 +16,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  const [mode,setMode]=useState<ExposureMode>('preset'),[showAOI,setShowAOI]=useState(false);
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
  const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:closedField(w,h),kVp:position.exposure.kVp,mAs:position.exposure.mAs,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:!!position.exposure.grid,seed:1,scatterStrength:.08}});
- const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(.8);
+ const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(1);
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);
  const posed=useMemo(()=>model?poseElbowWithEnvelope(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
@@ -50,7 +50,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  {mode==='manual'&&!usedAid&&exposed&&result&&target&&<ExposureCritique position={position} settings={settings} target={target.field} basis={target.basis} w={w} h={h} result={result} reviewed={reviewed} onReview={()=>setReviewed(true)}/>}
  <p>Left · tabletop image receptor 30 × 24 cm · approximate musculoskeletal divergent-beam projection</p>
  <details><summary>Positioning adjustments</summary><div style={{display:'grid',gap:8}}>{sliders.map(([label,key,min,max,step])=><label key={key}>{label}: <b>{settings[key]}</b><input type="range" min={min} max={max} step={step} value={settings[key]} onChange={e=>update({[key]:Number(e.target.value)})}/></label>)}
- </div></details><label>Skin opacity <input aria-label="Elbow skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label>
+ </div></details>{!exposed&&<details><summary>Anatomy display</summary><button type="button" onClick={()=>setSkinOpacity(v=>v===1?0:1)}>{skinOpacity===1?'Show internal anatomy':'Show patient surface'}</button><label>Skin opacity <input aria-label="Elbow skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label></details>}
  <div className="stage-actions"><button onClick={()=>setExposed(false)}>Position</button></div>
  {exposed&&mode==='manual'&&!usedAid&&reviewed&&<details><summary>Compare with clinical reference</summary><ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/></details>}
  {showAOI&&<details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>}

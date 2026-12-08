@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions.ts';
+import {registeredDensityRegion} from '../src/core/registered-density-regions.ts';
 const url='http://127.0.0.1:4173',server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:'inherit'});
 let browser;
 try{
@@ -20,6 +21,12 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(p.region,{exact:true})}).click();
    await exams.locator('.area-card').filter({has:page.getByText(p.projection,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
+   const room=page.getByTestId('room-3d-canvas');
+   assert.equal(await room.evaluate(c=>c.width),await room.evaluate(c=>2*Math.min(720,c.parentElement.clientWidth)),'3D room must sample edges above display resolution');
+   if(registeredDensityRegion(p.region,p.projection)){
+    assert.equal(await page.getByTestId('regional-workspace').getAttribute('data-room-context'),'same-source-exterior');
+    assert.ok(Number(await page.getByTestId('room-3d-canvas').getAttribute('data-fitted-frame-padding-px'))>0);
+   }
    if(p.region==='Chest'){
     const registered=/^(AP|PA)\b/i.test(p.projection);
     await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready');
@@ -32,7 +39,17 @@ try{
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
    const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
    await expectClosedCollimation(page);
-   assert.equal(await page.getByTestId('collimation-overlay').getByRole('button').count(),4);
+   if(p.region==='Forearm'){
+    assert.equal(await page.getByLabel('Collimation width (mm)',{exact:true}).getAttribute('max'),'300');
+    assert.equal(await page.getByLabel('Collimation height (mm)',{exact:true}).getAttribute('max'),'400');
+    await page.getByRole('switch',{name:'Show recommended area of interest'}).check();
+    const guide=page.getByTestId('recommended-aoi');
+    assert.match(await guide.getAttribute('title'),/radius, ulna, proximal carpals and distal humerus/);
+    const bounds=await guide.boundingBox(),aperture=await page.getByTestId('collimation-overlay').boundingBox();
+    assert.ok(bounds.y>=aperture.y&&bounds.y+bounds.height<=aperture.y+aperture.height,'The guide must fit inside the visible physical aperture');
+    await page.getByRole('switch',{name:'Show recommended area of interest'}).uncheck();
+   }
+   assert.equal(await page.getByTestId('collimation-overlay').getByRole('button').count(),0);
    await openCollimation(page);
    await page.getByTestId('sim-expose').click();
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='exposed'},null,{timeout:60000});
@@ -40,8 +57,24 @@ try{
    assert.ok(attenuating>0,'No attenuating anatomy in preset field');
    const range=await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let min=255,max=0;for(let i=0;i<d.length;i+=4){min=Math.min(min,d[i]);max=Math.max(max,d[i])}return max-min});
    assert.ok(range>10,'Radiograph lacks visible grayscale variation');
-   if(p.id==='chest-lateral-erect'||p.id==='cspine-odontoid'){
+   if(p.id==='chest-lateral-erect'||p.id==='cspine-odontoid'||p.id==='pelvis-ap'){
     assert.match(await page.getByTestId('anatomy-limit').innerText(),/Positioning practice only/);
+    const dock=page.getByTestId('exposure-dock');
+    assert.match(await dock.getByRole('status').innerText(),/Positioning preview/);
+    assert.equal(await dock.getByRole('button',{name:'Accept image'}).count(),0);
+    await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+    await expectClosedCollimation(page);
+    await openCollimation(page);
+    await page.getByTestId('sim-expose').click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+    assert.equal(await page.getByText('CRITICAL IMAGE ANALYSIS',{exact:true}).count(),0);
+    assert.equal(await dock.getByRole('button',{name:'Accept image'}).count(),0);
+   }else if(p.region==='Femur'){
+    assert.match(await page.getByTestId('exposure-dock').getByRole('status').innerText(),/no whole-exam credit/);
+    assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Save this field'}).isEnabled(),true);
+   }else{
+    assert.equal(await page.getByTestId('exposure-dock').getByRole('button',{name:'Accept image'}).count(),1);
    }
    if(p.id==='facial-om'){
     const first=await canvas.evaluate(c=>c.toDataURL());

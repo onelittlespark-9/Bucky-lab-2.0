@@ -1,0 +1,8 @@
+.garth .garth-figures{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.garth .garth-figures svg{height:275px}
+.garth .garth-key{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem}
+.garth .garth-key span:nth-child(1){color:#ffadac}
+.garth .garth-key span:nth-child(2){color:#ffda8b}
+.garth .garth-key span:nth-child(3){color:#8ad9ff}
+@media(max-width:700px){.garth .garth-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.garth .garth-figures figure:nth-child(3){grid-column:1/-1}.garth .garth-figures svg{height:205px}}
+@media(max-width:440px){.garth .garth-figures{grid-template-columns:minmax(0,1fr)}.garth .garth-figures svg{height:230px}}

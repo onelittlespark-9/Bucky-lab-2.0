@@ -1,8 +1,9 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {REVIEW_BANK,REVIEW_STEPS,WORKED_REVIEW,WORKED_STEPS,type ReviewCase} from '../core/platecaann-practice';
+import {ABDOMEN_LATERAL_EDGE_FRACTION} from '../core/learning-evidence';
 import type {ReviewImage} from '../core/learning-radiograph';
 
-function Recon({image,title,onReady}: {image:ReviewImage;title:string;onReady?: (ready:boolean)=>void}) {
+function Recon({image,title,onReady,evidence}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'}) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const [phase,setPhase]=useState<'loading'|'ready'|'error'>('loading'),[retry,setRetry]=useState(0);
   useEffect(()=>{
@@ -22,25 +23,32 @@ function Recon({image,title,onReady}: {image:ReviewImage;title:string;onReady?: 
     <figcaption><strong>{title}</strong><small>Simulated plain-film projection · Bucky Lab anatomy</small></figcaption>
     {phase==='loading'&&<p role="status">Reconstructing X-ray…</p>}
     {phase==='error'&&<p role="alert">The simulator image could not load. <button type="button" onClick={()=>{setPhase('loading');setRetry(r=>r+1);}}>Retry X-ray</button></p>}
-    <canvas ref={canvas} hidden={phase!=='ready'} role="img" aria-label={title+', simulated X-ray'}/>
+    <div className="recon-detector-frame">
+      <canvas ref={canvas} hidden={phase!=='ready'} role="img" aria-label={title+', simulated X-ray'}/>
+      {evidence&&phase==='ready'&&<svg data-evidence={evidence} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={evidence==='edge'?'Original beam edge':'Region available after opening the lateral jaw'}>
+        {evidence==='strip'&&<rect x="0" y="0" width={100*ABDOMEN_LATERAL_EDGE_FRACTION} height="100" fill="#ffc45c" fillOpacity=".13"/>}
+        <line x1={100*ABDOMEN_LATERAL_EDGE_FRACTION} x2={100*ABDOMEN_LATERAL_EDGE_FRACTION} y1="0" y2="100" stroke="#ffc45c" strokeWidth="2" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/>
+      </svg>}
+    </div>
   </figure>;
 }
 
 const clinical={
-  'elbow-lateral':{title:'Published lateral elbow',author:'Mikael Häggström, MD',source:'X-ray_of_normal_elbow_by_lateral_projection.jpg'},
-  'chest-pa-normal':{title:'Published PA chest',author:'Mikael Häggström',source:'Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg'},
+  'elbow-lateral':{title:'Published lateral elbow',author:'Mikael Häggström, MD',sourceUrl:'https://commons.wikimedia.org/wiki/File:X-ray_of_normal_elbow_by_lateral_projection.jpg',licence:'CC0 1.0',licenceUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
+  'chest-pa-normal':{title:'Published PA chest',author:'Mikael Häggström',sourceUrl:'https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg',licence:'CC0 1.0',licenceUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
 };
 
 function Comparison({c}:{c:ReviewCase}){
   const [compare,setCompare]=useState(false),[reference,setReference]=useState(false),[referenceError,setReferenceError]=useState(false);
-  const source=clinical[c.clinical];
+  const source=c.clinical?clinical[c.clinical]:undefined;
+  const abdomenEvidence=c.id==='abdomen-field';
   return <div className="recon-compare">
     <button type="button" aria-expanded={compare} onClick={()=>setCompare(v=>!v)}>{compare?'Hide':'Show'} simulator comparison</button>
-    <button type="button" aria-expanded={reference} onClick={()=>{setReferenceError(false);setReference(v=>!v);}}>{reference?'Hide':'Show'} clinical reference</button>
-    {compare&&<div className="recon-layout recon-pair"><Recon image={c.image} title="Original case radiograph"/><Recon image={c.comparison} title={c.comparisonTitle}/></div>}
-    {reference&&<figure className="recon-figure"><figcaption><strong>{source.title}</strong><small>Different subject; for anatomy and projection comparison only.</small></figcaption>
+    {source&&<button type="button" aria-expanded={reference} onClick={()=>{setReferenceError(false);setReference(v=>!v);}}>{reference?'Hide':'Show'} clinical reference</button>}
+    {compare&&<>{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className="recon-layout recon-pair"><Recon image={c.image} title="Original case radiograph" evidence={abdomenEvidence?'edge':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} evidence={abdomenEvidence?'strip':undefined}/></div></>}
+    {reference&&source&&<figure className="recon-figure"><figcaption><strong>{source.title}</strong><small>Different subject; for anatomy and projection comparison only.</small></figcaption>
       {referenceError?<p role="status">The local reference did not load. Use the source link below.</p>:<img src={'/clinical-reference/'+c.clinical+'.jpg'} alt={source.title} onError={()=>setReferenceError(true)}/>}
-      <p><a href={'https://commons.wikimedia.org/wiki/File:'+source.source} target="_blank" rel="noreferrer">Original by {source.author}</a> · CC0 1.0</p>
+      <p><a href={source.sourceUrl} target="_blank" rel="noreferrer">Original by {source.author}</a> · <a href={source.licenceUrl} target="_blank" rel="noreferrer">{source.licence}</a></p>
     </figure>}
   </div>;
 }
@@ -80,6 +88,7 @@ function CaseReview({c,worked,onNext,onComplete,progress}: {c:ReviewCase;worked:
       <ol>{c.questions.map((q,i)=><li key={q.prompt}><strong>{answers[i]===q.correct?'Correct':'Not quite'}. Best answer: {q.options[q.correct]}</strong><p>{q.why}</p></li>)}</ol>
       {worked&&<><h4>Full PLATECAANN walkthrough</h4><dl className="platecaann-steps">{REVIEW_STEPS.map((step,i)=><div key={step}><dt><strong>{step}</strong></dt><dd>{WORKED_STEPS[i]}</dd></div>)}</dl></>}
       <Comparison c={c}/>
+      {c.criteria&&<p><a href={c.criteria.href} target="_blank" rel="noreferrer">{c.criteria.label}</a></p>}
     </div>}
     <small>Fictional referral; educational image only. <a href="/sources.html">Sources and simulation limits</a>.</small>
     {onNext&&<button type="button" onClick={onNext}>{checked?'Next image case':'Skip to next image case'}</button>}
@@ -87,14 +96,16 @@ function CaseReview({c,worked,onNext,onComplete,progress}: {c:ReviewCase;worked:
 }
 
 export function PlatecaannPractice({example}:{example:boolean}){
-  const [index,setIndex]=useState(0),[totals,setTotals]=useState({score:0,total:0}),[advanced,setAdvanced]=useState(false);
+  const [index,setIndex]=useState(0),[firstAttempts,setFirstAttempts]=useState<Record<string,{score:number;total:number}>>({}),[advanced,setAdvanced]=useState(false);
   const title=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{if(advanced) title.current?.focus();},[index,advanced]);
+  const current=REVIEW_BANK[index];
+  const totals=Object.values(firstAttempts).reduce((a,b)=>({score:a.score+b.score,total:a.total+b.total}),{score:0,total:0});
   if(example) return <CaseReview c={WORKED_REVIEW} worked/>;
   return <div className="platecaann-training">
     <h3 ref={title} tabIndex={-1}>Image knowledge check</h3>
-    <CaseReview key={index} c={REVIEW_BANK[index]} worked={false} progress={`Case ${index+1} of ${REVIEW_BANK.length} · Session score ${totals.score}/${totals.total}`}
-      onComplete={(score,total)=>setTotals(t=>({score:t.score+score,total:t.total+total}))}
+    <CaseReview key={index} c={current} worked={false} progress={`Case ${index+1} of ${REVIEW_BANK.length} · Session score ${totals.score}/${totals.total} (first attempts)`}
+      onComplete={(score,total)=>setFirstAttempts(t=>t[current.id]?t:{...t,[current.id]:{score,total}})}
       onNext={()=>{setAdvanced(true);setIndex(i=>(i+1)%REVIEW_BANK.length);}}/>
   </div>;
 }

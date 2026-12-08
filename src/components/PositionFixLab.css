@@ -1,0 +1,26 @@
+.position-fix {display:grid; gap:.8rem; padding-bottom:2rem}
+.position-fix label {font-weight:650}
+.position-fix > label {display:grid; gap:.35rem; width:min(100%,36rem)}
+.position-fix select {width:100%; min-height:44px; white-space:normal}
+.position-fix-layout,.position-fix-solution {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start}
+.position-fix-image {margin:0;text-align:center}
+.position-fix-image figcaption {margin-bottom:.35rem;font-weight:650}
+.position-fix-image canvas {display:block;margin:auto;width:min(100%,300px);height:auto;background:#080c10;border:1px solid #748493;border-radius:.45rem}
+.position-fix-draggable {touch-action:none;cursor:grab}
+.position-fix-draggable:active {cursor:grabbing}
+.position-fix-controls,.position-fix-control {display:grid;gap:.55rem}
+.position-fix-control {border:1px solid #74849366;border-radius:.55rem;padding:.7rem}
+.position-fix-control > div {display:flex;gap:.5rem;flex-wrap:wrap}
+.position-fix button {min-height:44px}
+.position-fix input[type=range] {width:100%;min-height:32px}
+.position-fix-status {min-height:1.2em;margin:0}
+.position-fix-feedback,.position-fix-solution {padding:1rem;border:1px solid #748493;border-radius:.65rem}
+@media(max-width:680px){.position-fix-layout,.position-fix-solution {grid-template-columns:minmax(0,1fr)}}
+.position-fix-canvas-wrap {position:relative;width:min(100%,300px);margin:auto}
+.position-fix-canvas-wrap canvas {width:100%}
+.position-fix-landmark {position:absolute;pointer-events:none;width:.65rem;height:.65rem;border-radius:100%;border:2px solid #fff;background:#2879a5;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #17202a}
+.position-fix-landmark.marker-1 {background:#ad5e28;border-style:dashed}
+.position-fix a {color:#87caff;text-underline-offset:.18em}
+.position-fix-landmark.marker-target {width:1rem;height:1rem;border:0;border-radius:0;background:transparent;box-shadow:none}
+.position-fix-landmark.marker-target::before,.position-fix-landmark.marker-target::after {content:'';position:absolute;inset:calc(50% - 1px) 0;background:#fff;box-shadow:0 0 1px 1px #17202a}
+.position-fix-landmark.marker-target::after {transform:rotate(90deg)}

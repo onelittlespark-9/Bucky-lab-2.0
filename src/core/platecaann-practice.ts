@@ -4,7 +4,9 @@ export const REVIEW_STEPS = ['Patient identification','Labels and markers','Area
 type Answers = {prompt:string; options:readonly string[]; correct:number; why:string};
 export type ReviewCase = {
   id:string; title:string; image:ReviewImage; comparison:ReviewImage; comparisonTitle:string;
-  clinical:'elbow-lateral'|'chest-pa-normal'; referral:string; record:string; visualDescription:string;
+  clinical?:'elbow-lateral'|'chest-pa-normal';
+  criteria?:{label:string;href:string};
+  comparisonCue?:string; referral:string; record:string; visualDescription:string;
   questions:readonly Answers[];
 };
 export const WORKED_REVIEW:ReviewCase={
@@ -36,6 +38,16 @@ export const REVIEW_BANK:readonly ReviewCase[]=[
     questions:[
       {prompt:'How would you judge whether rotation warrants a repeat?',options:['Repeat whenever the medial clavicles are not perfectly symmetrical.','Increase exposure before deciding if positioning is adequate.','Weigh the effect on the clinical question; accept if adequate and note limitations where appropriate.'],correct:2,why:'A minor positioning imperfection alone is not a reason to repeat. Consider what information a new exposure would add and follow local procedure.'},
       {prompt:'What helps you recognise rotation on a frontal chest image?',options:['Compare the medial clavicles to the thoracic spinous processes.','Use only the apparent brightness of the lung fields.','Count the visual markers rather than anatomical landmarks.'],correct:0,why:'The relation of the medial clavicles to the spinous processes is a useful rotation check; take patient asymmetry and projection into account.'}]},
+  {id:'abdomen-field',title:'Supine AP abdomen',image:'abdomen-lateral-cutoff',comparison:'abdomen-wide-field',comparisonTitle:'Same abdomen, lateral field restored',
+    referral:'An adult is being investigated for possible bowel obstruction. Review the coverage of this AP image before deciding whether it can answer the referral.',
+    record:'Scenario record: identification is verified; the displayed image has no additional electronic masking. The simulator does not reproduce a physical side marker or a clinical exposure index.',
+    visualDescription:'A straight vertical edge on one side cuts through soft tissue and the outer iliac wing. The abdominal flank on that side does not reach its visible outer margin.',
+    comparisonCue:'Follow the straight vertical edge on the original and the soft-tissue strip and outer iliac wing restored beside it in the second image. The anatomy, positioning, detector and exposure factors are the same; only one beam edge opens. The wider image demonstrates that correction, not proof that every boundary of the abdomen is covered.',
+    criteria:{label:'Royal College of Radiologists: abdominal radiograph coverage',href:'https://www.rcr.ac.uk/career-development/audit-quality-improvement/auditlive-radiology-templates/the-image-quality-of-abdominal-radiography-qsi-ref-xr-503/'},
+    questions:[
+      {prompt:'What is the main coverage problem visible here?',options:['A lateral field edge cuts across the abdominal flank.','Motion has blurred both abdominal walls.','The central abdominal anatomy is missing because kVp is too low.'],correct:0,why:'The straight edge stops within the anatomy. Inspect both flanks, as well as the required superior and inferior limits; central structures alone do not establish adequate coverage.'},
+      {prompt:'The acquisition confirms the missing flank was not irradiated. What should you consider next?',options:['Raise mAs and leave the field as it is.','Review the referral, correct centring or field coverage, then repeat only if the missing area matters.','Always open every jaw fully and repeat.'],correct:1,why:'Display changes and more exposure cannot recover unirradiated tissue. Use the smallest field that covers the anatomy required for the clinical question, and justify any repeat under local procedure.'},
+    ]},
 ];
 export const WORKED_STEPS = [
   'Check the identity against the referral and acquisition record. It cannot be verified from the anatomy.',

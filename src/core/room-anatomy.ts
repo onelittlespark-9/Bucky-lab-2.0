@@ -2,7 +2,8 @@ import type {TeachingVolume} from './teaching-volume';
 import type {ProjectionOptions} from './drr';
 import {detectorGeometry,sourceSide} from './drr';
 import {poseElbow,type ElbowModel,type ElbowSettings,type PosedElbow} from './mesh-elbow';
-export type RoomAnatomy={positions:Float32Array;colours:Float32Array;kind:'points'|'triangles';skin?:{positions:Float32Array;colours:Float32Array;opacity:number}};
+// Optical normals apply only to a matching posed skin triangle buffer.
+export type RoomAnatomy={positions:Float32Array;colours:Float32Array;kind:'points'|'triangles';skin?:{positions:Float32Array;colours:Float32Array;opacity:number;opticalNormals?:Float32Array}};
 type Vec=[number,number,number];
 // Receptor coordinates in mm: x right, y up, z towards the focal spot.
 export function volumeRoomTransform(v:TeachingVolume,o:ProjectionOptions){
