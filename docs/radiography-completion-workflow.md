@@ -305,3 +305,13 @@ The adapted view is not one of the 38 exposure-catalogue entries, and
 there is no change to the realism census. Opposite lower-leg articulation,
 clinical matched image review, and the adapted projection's shared
 attenuation and actual exposure remain unqualified.
+
+The [same held draft](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/44)
+at `8cadb72c701c34e07d623fd05481b48770f8464d` extends the finite-ray
+check to the existing opposite femur mesh. A model pose at 800 mm
+trolley height clears the central ray but still intersects 17,104
+of 72,000 detector samples. Native mesh ray/triangle checks agree
+with the projected overlay, including a detector-plane clip and both
+hip sides. The separate toggle is reversible and does not alter the
+patient or create an exposure. Opposite-limb articulation, complete
+lower leg and clinical qualification remain open.
