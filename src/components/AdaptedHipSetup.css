@@ -21,3 +21,7 @@
 .adapted-hip-detector-frame canvas,.adapted-hip-detector-frame svg{position:absolute;inset:0;width:100%;height:100%;max-height:none}
 .adapted-hip figure .adapted-hip-detector-frame svg{background:transparent;pointer-events:none}
 .adapted-hip a{color:#b9dfff}
+
+.hip-deck-toggle{display:flex;gap:8px;align-items:center;min-height:44px}.hip-deck-toggle input{width:20px;height:20px;accent-color:#ffb751}
+
+.adapted-hip-grid{align-items:start}.adapted-hip-note[data-testid="hip-deck-coverage"]{margin-top:10px}

@@ -3,7 +3,7 @@ import {loadRegionalMesh,type RegionalMesh} from '../core/regional-mesh';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {hipOpticalFrame,renderHipDetector,type HipOpticalBuffers} from '../core/adapted-hip-optics';
 import {ADAPTED_HIP_TITLE,DETECTOR,detectorLocal,hipLandmarks,initialHipSetup,referenceHipSetup,setupGeometry,
- hipBeamPath,oppositeHipFemur,TROLLEY_DECK,type HipBeamPath,type HipGeometry,type HipLandmarks,type HipSetup,type Side,type V} from '../core/adapted-hip';
+ hipBeamPath,hipDeckCoverage,oppositeHipFemur,TROLLEY_DECK,type HipBeamPath,type HipGeometry,type HipLandmarks,type HipSetup,type Side,type V} from '../core/adapted-hip';
 import './AdaptedHipSetup.css';
 
 const point=(p:V)=>p[0]+','+-p[2];
@@ -44,7 +44,7 @@ function Plan({g,setup,image,path}:{g:HipGeometry;setup:HipSetup;image:string;pa
 
 export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
  const [mesh,setMesh]=useState<RegionalMesh|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
- const [side,setSide]=useState<Side>('Left'),[value,setValue]=useState<HipSetup|null>(null),[group,setGroup]=useState(0);
+ const [side,setSide]=useState<Side>('Left'),[value,setValue]=useState<HipSetup|null>(null),[group,setGroup]=useState(0),[showDeck,setShowDeck]=useState(true);
  const canvas=useRef<HTMLCanvasElement>(null),title=useRef<HTMLHeadingElement>(null),opticalBuffers=useRef<HipOpticalBuffers|null>(null);
  useEffect(()=>{title.current?.focus();window.scrollTo(0,0);},[]);
  useEffect(()=>{
@@ -60,6 +60,7 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
  const g=useMemo(()=>setup&&landmarks?setupGeometry(setup,side,landmarks):null,[setup,side,landmarks]);
  const opposite=useMemo(()=>mesh?oppositeHipFemur(mesh,side):null,[mesh,side]);
  const path=useMemo(()=>g&&setup&&landmarks&&opposite?hipBeamPath(setup,g,landmarks,opposite):null,[g,setup,landmarks,opposite]);
+ const deck=useMemo(()=>g&&setup?hipDeckCoverage(setup,g):null,[g,setup]);
  const hit=g?.impact?detectorLocal(g.impact,g):null;
  const onDetector=hit&&Math.abs(hit[0])<=DETECTOR.width/2&&Math.abs(hit[1])<=DETECTOR.height/2;
  const skin=useMemo(()=>{
@@ -111,6 +112,7 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
       <div className="adapted-hip-detector-frame">
        <canvas ref={canvas} aria-label="Positioned skin projected onto the upright detector" data-testid="adapted-hip-detector-preview"/>
        <svg viewBox={`-${DETECTOR.width/2} -${DETECTOR.height/2} ${DETECTOR.width} ${DETECTOR.height}`} preserveAspectRatio="none" aria-hidden="true">
+        {showDeck&&deck&&deck.blocked>0&&<path d={deck.path} fill="#ffb751" fillOpacity=".47" data-testid="hip-deck-overlay"/>}
         {onDetector&&<circle cx={hit[0]} cy={-hit[1]} r="6" fill="none" stroke="#a7f5dd" strokeWidth="2.5" data-testid="hip-detector-hit"/>}
        </svg>
       </div>
@@ -130,8 +132,14 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
         <li data-testid="hip-deck-path">{path.deck?'Crosses the modelled trolley deck.':'Does not cross the modelled trolley deck.'}</li>
         <li data-testid="hip-femur-path">{path.oppositeFemur?'Crosses the opposite femur.':'Does not cross the modelled opposite femur.'}</li>
        </ul>
-       <p>One ray only. The rest of the beam, opposite lower leg and soft-tissue clearance are not checked.</p>
+       <p>The opposite femur check covers the central ray only.</p>
       </>}
+     </div>
+     <div className="adapted-hip-note" data-testid="hip-deck-coverage">
+      <strong>Trolley deck in the detector view</strong>
+      {deck?<p data-testid="hip-deck-fraction" data-blocked={deck.blocked}>{deck.blocked?((100*deck.blocked/deck.total).toFixed(1)+'% of sampled detector sightlines cross the deck.'):'No sampled detector sightlines cross the deck.'}</p>:<p>Not checked: aim the central ray onto the detector.</p>}
+      {deck&&<label className="hip-deck-toggle"><input type="checkbox" checked={showDeck} onChange={e=>setShowDeck(e.target.checked)}/> Show deck overlap in amber</label>}
+      <p>The overlay shows where the deck sits between the tube and detector. It does not model collimation, attenuation, the opposite lower leg or soft-tissue clearance.</p>
      </div>
     </div>
    </div>
