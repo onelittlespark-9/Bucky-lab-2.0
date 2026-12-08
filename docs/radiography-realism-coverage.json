@@ -29,6 +29,12 @@
         "pose": "Registered s1397 neutral AP supine, 73 kVp, 25 mAs, 110 cm, 280 × 430 mm, grid on",
         "images": "Matched 390 and 1280 px production screenshots in the AP abdomen detector review",
         "checks": "Exact shared patient and primary rays; sampled grey-level separation 12 to 74; adjacent pelvis and lumbar AP unchanged; lower source coverage remains unqualified."
+      },
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
       }
     },
     {
@@ -41,19 +47,37 @@
         "pose": "Offline native pelvis review at 0°, ±18°, ±35°",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b83452973a2f1f0951a2271ce107e8a6d8f04e65/docs/native-skin-pelvis-shading.md",
         "checks": "Five private optical comparisons reduce measured local speckle by 16–34%; depth, outline and simulated exposures match exactly. Three poses verified in each of two Chromium viewport sizes. No assessment or routing change."
+      },
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
       }
     },
     {
       "id": "cspine-ap",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Confirm cervical level coverage, alignment and distinct bony landmarks."
+      "nextGate": "Confirm cervical level coverage, alignment and distinct bony landmarks.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
     },
     {
       "id": "cspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Confirm cervical body alignment and evaluate coverage through the cervicothoracic junction."
+      "nextGate": "Confirm cervical body alignment and evaluate coverage through the cervicothoracic junction. Rigid support clearance and projection-specific articulation still require validation.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
     },
     {
       "id": "cspine-odontoid",
@@ -89,25 +113,49 @@
       "id": "lspine-ap",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Confirm lumbar alignment, bony landmarks and exposure-dependent soft-tissue background."
+      "nextGate": "Confirm lumbar alignment, bony landmarks and exposure-dependent soft-tissue background.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
     },
     {
       "id": "lspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Check lumbar vertebral bodies, disc-space visibility and regional soft-tissue attenuation."
+      "nextGate": "Check lumbar vertebral bodies, disc-space visibility and regional soft-tissue attenuation. Rigid support clearance and projection-specific articulation still require validation.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
     },
     {
       "id": "tspine-ap",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Verify thoracic vertebral alignment and visibility through the chest structures."
+      "nextGate": "Verify thoracic vertebral alignment and visibility through the chest structures.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
     },
     {
       "id": "tspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Verify thoracic body visibility through overlapping tissue and coverage of the thoracic levels."
+      "nextGate": "Verify thoracic body visibility through overlapping tissue and coverage of the thoracic levels. Rigid support clearance and projection-specific articulation still require validation.",
+      "opticalEvidence": {
+        "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
+        "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
+        "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      }
     },
     {
       "id": "shoulder-ap",

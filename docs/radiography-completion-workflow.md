@@ -85,6 +85,17 @@ Geometry, primary attenuation and field masks remain exact. Lateral and
 unrelated controls remain unchanged. This is not comparative clinical
 qualification. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/d0aac059d62f3114f637dfe027e9be8dc082defc/docs/frontal-chest-detector-review.md).
 
+### A1/R2: registered 3D skin depth
+
+The contextual 3D skin for eight abdomen, pelvis and spine views now
+uses the same anterior/posterior axis as the existing tube's-eye and
+acquisition anatomy. This corrects the full exterior that appeared
+partly through or behind the table. Across five registered windows the
+median optical depth discrepancy fell from 37–156 mm to 0.92–1.68 mm.
+Tube-eye, internal anatomy and permitted exposures stay unchanged.
+Lateral support clearance, articulation and clinical comparison remain
+open. See [the signed-depth review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md).
+
 ### R2: AP abdomen field fidelity
 
 The supine AP guide uses the acquisition pose and the source bounds of both
