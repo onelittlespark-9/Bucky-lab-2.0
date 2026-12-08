@@ -329,3 +329,18 @@ not an arm rig, positioning prescription or an axillary exposure.
 The upright overhead-Bucky variation and a projection using actual
 positioned anatomy are still open. The exposure catalogue and the
 38-projection census do not change.
+
+The upright detector option now has a qualified **geometry schematic**,
+not an acquired projection: draft #45 at
+`36456c0360bdd908676a00226926749ebf842f2a` adds the forward-lean
+standing adaptation described by
+[Vargas-Lara et al.](https://revistasccot.org/index.php/rccot/article/view/184).
+The tube, vertical detector, trunk and distance controls are separate.
+The original model demonstrates global magnification as the
+shoulder-to-receptor gap changes. Both mobile and desktop browser
+tests retain distinct routes to this view, Garth and the supine
+axillary schematic, with no exposure or credit for any of them.
+The paper's positioning photos were reviewed, not republished.
+Its text does not specify a numeric tube angle; the schematic's
+horizontal line is illustrative, not a novel protocol. Articulated
+shoulder positioning and a matched generated X-ray remain open.
