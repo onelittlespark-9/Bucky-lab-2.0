@@ -47,6 +47,25 @@ async function stretch(page,group,{dx=0,dy=0,cdpTouch,shrink=false}){
  }
 }
 
+async function dragGrip(page,group,name,dx,dy,touch){
+ const target=group.locator('[data-collimation-grip="'+name+'"]');
+ await target.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+ const box=await target.boundingBox();
+ assert.ok(box&&box.width>=42&&box.height>=42,'Each jaw and centre grip has a generous target');
+ const x=box.x+box.width/2,y=box.y+box.height/2;
+ if(touch){
+  const cdp=await page.context().newCDPSession(page);
+  try{
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x,y}]});
+   for(let n=1;n<=5;n++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:x+dx*n/5,y:y+dy*n/5}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }finally{await cdp.detach()}
+ }else{
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(x+dx,y+dy,{steps:5});await page.mouse.up();
+ }
+}
+
 export async function verifyTouchCollimation(page,cdpTouch=false){
  const adjust=page.getByRole('button',{name:'Adjust collimation',exact:true});
  await adjust.click();
@@ -104,18 +123,29 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  await stretch(page,group,{dy:-height*.27,cdpTouch,shrink:true});
  await expectClosedCollimation(page);
  await room.getByRole('button',{name:'Light off',exact:true}).click();
- // Desktop alternative has no arrow widgets and still starts from zero.
- await group.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- const cross=await group.locator('.collimation-closed-centre').boundingBox();
- const mx=cross.x+cross.width/2,my=cross.y+cross.height/2;
- await page.mouse.move(mx,my);await page.mouse.down();
- await page.mouse.move(mx+width*.07,my+height*.08,{steps:5});await page.mouse.up();
- assert.ok(Number(await x.inputValue())>0&&Number(await y.inputValue())>0,'Pointer drag opens the field from closed');
+ // The same visible grips work with one actual touch point or a mouse.
+ await dragGrip(page,group,'right',27,0,cdpTouch);
+ assert.ok(Number(await x.inputValue())>0,'A single pointer must open the horizontal jaws from closed');
+ assert.equal(await y.inputValue(),'0');assert.ok(await expose.isDisabled());
+ const widthAfterRight=await x.inputValue();
+ await dragGrip(page,group,'bottom',0,26,cdpTouch);
+ const size=[await x.inputValue(),await y.inputValue()];
+ assert.equal(size[0],widthAfterRight,'Vertical resize must not move the horizontal shutters');
+ assert.ok(Number(size[1])>0&&await expose.isEnabled());
+ assert.deepEqual([await cx.inputValue(),await cy.inputValue()],centre,'Resizing must not re-centre the field');
+ await dragGrip(page,group,'centre',22,13,cdpTouch);
+ assert.notEqual(await cx.inputValue(),centre[0],'The marked centre translates the field');
+ assert.notEqual(await cy.inputValue(),centre[1],'The centre can move on both axes');
+ assert.deepEqual([await x.inputValue(),await y.inputValue()],size,'Centre drag must not resize the field');
+ await dragGrip(page,group,'right',-35,0,cdpTouch);
+ assert.equal(await x.inputValue(),'0','An edge drag can close its jaws completely');
+ assert.equal(await y.inputValue(),size[1]);assert.ok(await expose.isDisabled());
+ await dragGrip(page,group,'bottom',0,-35,cdpTouch);
+ await expectClosedCollimation(page);
+ await cx.fill(centre[0]);await cy.fill(centre[1]);
+ await dragGrip(page,group,'corner',22,22,cdpTouch);
+ assert.ok(Number(await x.inputValue())>0&&Number(await y.inputValue())>0,'Corner drag opens both jaws in one touch');
  assert.ok(await expose.isEnabled());
- const lit=await light.boundingBox();
- await page.mouse.move(lit.x+lit.width/2,lit.y+lit.height/2);await page.mouse.down();
- await page.mouse.move(lit.x+lit.width/2+16,lit.y+lit.height/2+12,{steps:5});await page.mouse.up();
- assert.notEqual(await cx.inputValue(),centre[0],'Dragging inside the field moves its centre');
- await cx.fill(centre[0]);await cy.fill(centre[1]);await x.fill('0');await y.fill('0');
+ await x.fill('0');await y.fill('0');
  await expectClosedCollimation(page);
 }

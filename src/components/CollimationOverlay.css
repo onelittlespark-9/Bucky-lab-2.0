@@ -5,12 +5,21 @@
  border-color:#f8fbff;box-shadow:0 0 0 1px #10273e,0 0 10px #d4ecffad,inset 0 0 10px #edf6ff8a}
 .collimation-light-field:before,.collimation-light-field:after{background:#eff8ffa0}
 .collimation-light-field .field-label{color:#fff}
-.collimation-light-field .field-centre{border-color:#fff;box-shadow:0 0 5px #edf7ff}
 .collimation-unlit{position:absolute;border:1px dashed #c4d7eb8a}
-.collimation-closed-centre{position:absolute;color:#f4f9ff;font-size:24px;line-height:1;transform:translate(-50%,-50%);text-shadow:0 0 4px #07111f}
+.collimation-overlay>.collimation-grip{position:absolute;width:44px;height:44px;z-index:1;
+ display:grid;place-items:center;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);}
+.collimation-grip::after{content:'';width:21px;height:5px;background:#f4f9ff;border-radius:3px;
+ box-shadow:0 0 0 1px #142638,0 0 5px #101b30;pointer-events:none}
+.collimation-grip.grip-left,.collimation-grip.grip-right{cursor:ew-resize}
+.collimation-grip.grip-left::after,.collimation-grip.grip-right::after{width:5px;height:21px}
+.collimation-grip.grip-top,.collimation-grip.grip-bottom{cursor:ns-resize}
+.collimation-grip.grip-corner{cursor:nwse-resize}
+.collimation-grip.grip-corner::after{width:13px;height:13px;background:none;border:0 solid #fff;
+ border-bottom-width:3px;border-right-width:3px;border-radius:0;box-shadow:none;filter:drop-shadow(1px 1px 1px #142638)}
+.collimation-grip.grip-centre{cursor:move;z-index:2}
+.collimation-grip.grip-centre::after{width:22px;height:22px;border-radius:50%;border:1px solid #fff;
+ background:linear-gradient(#fff,#fff) center/14px 2px no-repeat,linear-gradient(#fff,#fff) center/2px 14px no-repeat,#142638b0}
 .collimation-assist{margin:0 0 8px;font-size:13px;line-height:1.4;color:#dceaf8}
-.collimation-assist .touch-collimation-tip{display:none}
-@media(pointer:coarse){.collimation-assist .touch-collimation-tip{display:inline}.collimation-assist .mouse-collimation-tip{display:none}}
 #collimation-controls{scroll-margin-top:142px}
 .field-glints{position:absolute;inset:0;overflow:hidden}
 .field-glints i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 4px 1px #fff9,0 0 8px 2px #e4f6ff73;
