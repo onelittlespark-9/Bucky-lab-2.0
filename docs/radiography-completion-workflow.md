@@ -96,6 +96,16 @@ Tube-eye, internal anatomy and permitted exposures stay unchanged.
 Lateral support clearance, articulation and clinical comparison remain
 open. See [the signed-depth review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md).
 
+### R2: shared support for the rigid lateral spine
+
+The lumbar and thoracic lateral patient now clears the finite tabletop
+and detector. The same correction reaches the skin, bones and density
+rays; the prior exposure dropped tissue behind the detector. Mobile and
+desktop room/exposure comparisons and unchanged neighbouring views are
+recorded in [the lateral support review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md).
+The images still need vertebral contrast and comparative positioning
+review. No projection status was promoted.
+
 ### R2: AP abdomen field fidelity
 
 The supine AP guide uses the acquisition pose and the source bounds of both

@@ -125,12 +125,18 @@
       "id": "lspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Check lumbar vertebral bodies, disc-space visibility and regional soft-tissue attenuation. Rigid support clearance and projection-specific articulation still require validation.",
+      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture.",
       "opticalEvidence": {
         "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
         "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
         "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      },
+      "evidence": {
+        "revision": "ed29decf4b36622572eeecc24657659a4f44dc7f",
+        "pose": "Registered rigid s1397 lateral; created space on the actual table and detector using the same correction in room and rays",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md",
+        "checks": "Five yaw and translation settings; exact support boundaries; mobile and desktop actual exposure; AP lumbar and upright cervical controls unchanged. No status promotion."
       }
     },
     {
@@ -149,12 +155,18 @@
       "id": "tspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Verify thoracic body visibility through overlapping tissue and coverage of the thoracic levels. Rigid support clearance and projection-specific articulation still require validation.",
+      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture.",
       "opticalEvidence": {
         "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
         "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
         "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
+      },
+      "evidence": {
+        "revision": "ed29decf4b36622572eeecc24657659a4f44dc7f",
+        "pose": "Registered rigid s1397 lateral; created space on the actual table and detector using the same correction in room and rays",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ed29decf4b36622572eeecc24657659a4f44dc7f/docs/rigid-lateral-spine-support.md",
+        "checks": "Five yaw and translation settings; exact support boundaries; mobile and desktop actual exposure; AP lumbar and upright cervical controls unchanged. No status promotion."
       }
     },
     {
