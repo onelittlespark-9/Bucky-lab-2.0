@@ -260,3 +260,7 @@ per-side structures before modelling attenuation; then require shared
 motion and contact checks. No NLM assets were added to the app. Any
 published derivation must follow the
 [NLM attribution and non-endorsement terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).
+
+An [offline upper-arm stack screen](vhp-arm-registration-screen.md)
+confirmed three abrupt 12-pixel transverse steps also seen in held-out
+arm windows, so the raw optical stack must not be meshed as-is.
