@@ -1,5 +1,6 @@
 import {useRef,type PointerEvent} from 'react';
 import {changeField,collimationOpen,fieldCentre,type Field} from '../core/manual-exposure';
+import {moveCollimationEdges} from '../core/collimation-edges';
 import './CollimationOverlay.css';
 
 type Point={x:number;y:number};
@@ -71,8 +72,7 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
     const centre=fieldCentre(next);
     next=edit(edit(next,'cx',centre.x+dx),'cy',centre.y+dy);
    }else{
-    const direction=d.edges;
-    next=edit(edit(next,'width',next.width+2*dx*direction.x),'height',next.height+2*dy*direction.y);
+    next=moveCollimationEdges(next,w,h,d.edges,dx,dy);
    }
   }
   const old=latest.current;

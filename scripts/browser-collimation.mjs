@@ -137,15 +137,52 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  assert.notEqual(await cx.inputValue(),centre[0],'The marked centre translates the field');
  assert.notEqual(await cy.inputValue(),centre[1],'The centre can move on both axes');
  assert.deepEqual([await x.inputValue(),await y.inputValue()],size,'Centre drag must not resize the field');
- await dragGrip(page,group,'right',-35,0,cdpTouch);
+ await dragGrip(page,group,'right',-65,0,cdpTouch);
  assert.equal(await x.inputValue(),'0','An edge drag can close its jaws completely');
  assert.equal(await y.inputValue(),size[1]);assert.ok(await expose.isDisabled());
- await dragGrip(page,group,'bottom',0,-35,cdpTouch);
+ await dragGrip(page,group,'bottom',0,-65,cdpTouch);
  await expectClosedCollimation(page);
  await cx.fill(centre[0]);await cy.fill(centre[1]);
  await dragGrip(page,group,'corner',22,22,cdpTouch);
  assert.ok(Number(await x.inputValue())>0&&Number(await y.inputValue())>0,'Corner drag opens both jaws in one touch');
  assert.ok(await expose.isEnabled());
  await x.fill('0');await y.fill('0');
+ if(scale===1.65){
+  // Start with the full PA receptor. Pull the bottom alone to about row 343,
+  // leaving the already-aligned superior edge at row zero.
+  await openCollimation(page);
+  const heightLimit=Number(await y.getAttribute('max'));
+  const bound=async()=>{const a=Number(await y.inputValue()),c=heightLimit/2+Number(await cy.inputValue());return [c-a/2,c+a/2]};
+  assert.deepEqual(await bound(),[0,430]);
+  await dragGrip(page,group,'bottom',0,-87*height/(heightLimit*scale),cdpTouch);
+  const [top,bottom]=await bound();
+  assert.ok(Math.abs(top)<1,'Tightening the lower PA edge must not move the upper edge');
+  assert.ok(Math.abs(bottom-343)<=2,'Lower PA edge must follow the finger without doubling the movement');
+  assert.equal(await x.inputValue(),await x.getAttribute('max'));
+  const review=page.getByTestId('pa-chest-field-review');
+  if(await review.count()){
+   assert.equal((await review.innerText()).match(/projected bounds within the field/g)?.length,2);
+   assert.match(await review.innerText(),/0\.[5-9] cm below/);
+   const extra=30*height/(heightLimit*scale);
+   await dragGrip(page,group,'bottom',0,-extra,cdpTouch);
+   assert.match(await review.innerText(),/base \(check the costophrenic angle\) outside/);
+   assert.doesNotMatch(await review.innerText(),/apex outside/);
+   await dragGrip(page,group,'bottom',0,extra,cdpTouch);
+   assert.equal((await review.innerText()).match(/projected bounds within the field/g)?.length,2);
+  }
+  const [,exposedBottom]=await bound();
+  await expose.click();
+  const canvas=page.getByTestId('registered-detector').locator('canvas[data-render-state="exposed"]');
+  await canvas.waitFor({timeout:45000});
+  const last=await canvas.evaluate(c=>{
+   const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+   let out=-1;
+   for(let i=0;i<p.length;i+=4)if(p[i]>8)out=Math.floor(i/4/c.width);
+   return out;
+  });
+  assert.ok(Math.abs(last+1-exposedBottom)<=1,'Exposed image must stop at the previewed bottom edge');
+  await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+  await cx.fill(centre[0]);await cy.fill(centre[1]);await x.fill('0');await y.fill('0');
+ }
  await expectClosedCollimation(page);
 }
