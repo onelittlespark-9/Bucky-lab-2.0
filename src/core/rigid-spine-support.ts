@@ -1,3 +1,4 @@
+export {isRigidLateralSpine} from './rigid-spine-route';
 import {DENSITY_AIR_CUTOFF_HU,type AbdomenDensity,type AbdomenPose} from './abdomen-density';
 import {nearestSkinInFootprint} from './lateral-detector-contact';
 import type {PosedElbow} from './mesh-elbow';
@@ -39,10 +40,6 @@ export function nearestDensityDepth(pose:AbdomenPose):number{
   near=Math.min(near,pose.z+a*(x-cx)+b*(yy-cy));
  }
  return near;
-}
-
-export function isRigidLateralSpine(region:string,projection:string){
- return (region==='Lumbar spine'||region==='Thoracic spine')&&projection==='Lateral';
 }
 
 /** One rigid move for the actual patient. Never lift an optical copy

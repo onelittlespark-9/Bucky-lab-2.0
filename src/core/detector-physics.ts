@@ -1,3 +1,4 @@
+import {isRigidLateralSpine} from './rigid-spine-route';
 // Educational detector model, not calibrated dosimetry. Counts are arbitrary.
 export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scatterStrength?:number;readNoise?:number;quantumNoise?:boolean;fullWellCounts?:number;scatterModel?:'transmitted-single-scatter'};
 /** Use transmitted scatter only for sources with a measured image gate.
@@ -5,7 +6,8 @@ export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scat
 export function regionalScatterModel(region:string,projection='',sourceKind?:string):DetectorOptions['scatterModel']{
  const registeredFrontal=region==='Chest'&&sourceKind==='radregistry-credited-candidate'&&/^(AP|PA)\b/i.test(projection);
  const registeredSupineAbdomen=region==='Abdomen'&&projection==='AP supine'&&sourceKind==='registered-regional-density';
- return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen?'transmitted-single-scatter':undefined;
+ const supportedLateralSpine=sourceKind==='registered-regional-density'&&isRigidLateralSpine(region,projection);
+ return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen||supportedLateralSpine?'transmitted-single-scatter':undefined;
 }
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function rng(seed:number){let x=(seed|0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)+.5)/4294967296;};}
