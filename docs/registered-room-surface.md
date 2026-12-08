@@ -19,3 +19,8 @@ The 3D room also uses an interpolated surface from the full available s1397 sour
 - The rigid spine sources retain their original neck and arm positions. Check the intended projection-specific pose before any image-quality sign-off.
 
 The room test requires the checked exterior asset from a normal build. It verifies that the model fits, orbits, and goes back to the same framing. Contextual tabletop equipment is a longer visual top aligned to the same receptor plane; no detector housing or beam geometry is changed.
+
+The contextual pack now uses the same anterior/posterior depth axis as
+the regional source. See [signed depth validation](density-room-depth-registration.md)
+for the v2 pack, matched positioning comparisons and remaining
+table/receptor clearance limitations.

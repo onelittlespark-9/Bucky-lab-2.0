@@ -3,8 +3,10 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 import {REGISTERED_DENSITY_REGIONS,densityRegionSlug} from '../src/core/registered-density-regions.ts';
 
+import {DENSITY_ROOM_CONTEXT_DIR,DENSITY_ROOM_CONTEXT_FRAME,densitySourcePoint} from '../src/core/density-source-frame.ts';
+
 const source='public/cases/totalseg-s1397';
-const out='public/anatomy/registered-room-context';
+const out='public/anatomy/'+DENSITY_ROOM_CONTEXT_DIR;
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const m=JSON.parse(await readFile(source+'/manifest.json','utf8'));
 if(m.source.case!=='s1397'||m.source.licence!=='CC BY 4.0')throw Error('Wrong room context source');
@@ -70,9 +72,9 @@ for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){
  function edge(a,b){
   const t=(iso-v[a])/(v[b]-v[a]),A=corners[a],B=corners[b];
   // The first non-padding sample is the average of indices 0,1,2.
-  // Use source physical axes directly; only invert X and Y into room x / depth.
+  // Use the same metric basis as the regional density surface and the inverse exposure rays.
   const idx=(g,d)=>(g+d-1)*step+(step-1)/2;
-  return [-idx(x,A[0]+t*(B[0]-A[0]))*sx,idx(z,A[2]+t*(B[2]-A[2]))*sz,-idx(y,A[1]+t*(B[1]-A[1]))*sy];
+  return densitySourcePoint(idx(x,A[0]+t*(B[0]-A[0])),idx(y,A[1]+t*(B[1]-A[1])),idx(z,A[2]+t*(B[2]-A[2])),[sx,sy,sz]);
  }
  for(const cell of tetra){
   const inside=cell.filter(k=>v[k]>=iso),outside=cell.filter(k=>v[k]<iso);
@@ -80,7 +82,7 @@ for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){
   const d=[0,1,2].map(axis=>outside.reduce((sum,k)=>sum+corners[k][axis]/outside.length,0)-inside.reduce((sum,k)=>sum+corners[k][axis]/inside.length,0));
   function tri(a,b,c){
    const u=b.map((n,k)=>n-a[k]),v=c.map((n,k)=>n-a[k]);
-   const dot=-(u[1]*v[2]-u[2]*v[1])*d[0]+(u[2]*v[0]-u[0]*v[2])*d[2]-(u[0]*v[1]-u[1]*v[0])*d[1];
+   const dot=-(u[1]*v[2]-u[2]*v[1])*d[0]+(u[2]*v[0]-u[0]*v[2])*d[2]+(u[0]*v[1]-u[1]*v[0])*d[1];
    verts.push(...a,...(dot<0?c:b),...(dot<0?b:c));
   }
   if(inside.length===1){const [a]=inside;tri(...outside.map(b=>edge(a,b)));}
@@ -102,5 +104,5 @@ for(const region of REGISTERED_DENSITY_REGIONS){
 }
 await mkdir(out,{recursive:true});
 await writeFile(out+'/exterior.i16',bytes);
-await writeFile(out+'/source.json',JSON.stringify({version:1,scaleMm:.1,sourceCase:'s1397',licence:'CC BY 4.0',spacingMm:m.spacingMm,sourceDimensions:m.dimensions,sourceSha256:sha(raw),meshSha256:sha(bytes),triangles:verts.length/9,regions},null,2)+'\n');
+await writeFile(out+'/source.json',JSON.stringify({version:2,frame:DENSITY_ROOM_CONTEXT_FRAME,scaleMm:.1,sourceCase:'s1397',licence:'CC BY 4.0',spacingMm:m.spacingMm,sourceDimensions:m.dimensions,sourceSha256:sha(raw),meshSha256:sha(bytes),triangles:verts.length/9,regions},null,2)+'\n');
 console.log('Prepared registered room exterior:',verts.length/9,'triangles;',bytes.length,'bytes');

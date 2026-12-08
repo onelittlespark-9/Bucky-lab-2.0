@@ -6,6 +6,7 @@ import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
 import {simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
 import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
+import {DENSITY_ROOM_CONTEXT_DIR,DENSITY_ROOM_CONTEXT_FRAME,densitySourcePoint} from './density-source-frame';
 type V=[number,number,number];
 export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V;abdomenLandmarks?:readonly AbdomenLandmark[]};
 export type AbdomenPose={density:AbdomenDensity;cos:number;sin:number;x:number;y:number;z:number};
@@ -32,7 +33,7 @@ export function densityMesh(d:AbdomenDensity):RegionalMesh{
  for(const [layer,mask] of [bone,skin,outer].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
   if(!mask[index(x,y,z,X,Y)])continue;
   for(const face of faces){const a=x+face.dir[0],b=y+face.dir[1],c=z+face.dir[2];if(a>=0&&a<X&&b>=0&&b<Y&&c>=0&&c<Z&&mask[index(a,b,c,X,Y)])continue;
-   const points=face.corners.flatMap(q=>[-(Math.min(nx,(x+q[0])*step)-.5-d.centre[0])*sx,(Math.min(nz,(z+q[2])*step)-.5-d.centre[2])*sz,(Math.min(ny,(y+q[1])*step)-.5-d.centre[1])*sy]);
+   const points=face.corners.flatMap(q=>densitySourcePoint(Math.min(nx,(x+q[0])*step)-.5,Math.min(ny,(y+q[1])*step)-.5,Math.min(nz,(z+q[2])*step)-.5,d.spacingMm,d.centre));
    if(layer===2)roomSkin.addFace(face.corners,points,x,y,z);
    else{for(const j of [0,1,2,0,2,3])positions.push(points[j*3],points[j*3+1],points[j*3+2]);layers.push(layer,layer);}
   }
@@ -40,15 +41,15 @@ export function densityMesh(d:AbdomenDensity):RegionalMesh{
  if(!layers.includes(0)||!layers.includes(1))throw Error('Abdominal source has insufficient bone or body geometry');
  return {positions:Float32Array.from(positions),densityRoomSkin:roomSkin.smooth(),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
 }
-type RoomContextMeta={version:number;sourceCase:string;spacingMm:V;meshSha256:string;scaleMm:number;triangles:number;regions:Record<string,{densitySha256:string;centre:V}>};
+type RoomContextMeta={version:number;frame:string;sourceCase:string;spacingMm:V;meshSha256:string;scaleMm:number;triangles:number;regions:Record<string,{densitySha256:string;centre:V}>};
 const sha256=async(bytes:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 let contextPromise:Promise<{meta:RoomContextMeta;points:Float32Array}>|null=null;
 async function roomContextAsset(){
- const scoped='/anatomy/registered-room-context/';
+ const scoped='/anatomy/'+DENSITY_ROOM_CONTEXT_DIR+'/';
  const [info,mesh]=await Promise.all([fetch(scoped+'source.json'),fetch(scoped+'exterior.i16')]);
  if(!info.ok||!mesh.ok)throw Error('Room exterior unavailable');
  const m=await info.json() as RoomContextMeta,bytes=await mesh.arrayBuffer();
- if(m.version!==1||m.sourceCase!=='s1397'||m.scaleMm!==.1||!Number.isInteger(m.triangles)||m.triangles<2000||m.triangles>200000||bytes.byteLength!==m.triangles*18||await sha256(bytes)!==m.meshSha256)throw Error('Room exterior integrity mismatch');
+ if(m.version!==2||m.frame!==DENSITY_ROOM_CONTEXT_FRAME||m.sourceCase!=='s1397'||m.scaleMm!==.1||!Number.isInteger(m.triangles)||m.triangles<2000||m.triangles>200000||bytes.byteLength!==m.triangles*18||await sha256(bytes)!==m.meshSha256)throw Error('Room exterior integrity mismatch');
  const view=new DataView(bytes),points=new Float32Array(m.triangles*9);
  for(let i=0;i<points.length;i++)points[i]=view.getInt16(i*2,true)*m.scaleMm;
  return {meta:m,points};
@@ -57,8 +58,8 @@ async function contextForRegion(region:RegisteredDensityRegion,densitySha256:str
  const {meta,points}=await (contextPromise??=roomContextAsset().catch(e=>{contextPromise=null;throw e;}));
  const r=meta.regions[densityRegionSlug(region)];
  if(!r||r.densitySha256!==densitySha256||spacingMm.some((v,i)=>v!==meta.spacingMm[i])||r.centre.length!==3||r.centre.some(v=>!Number.isFinite(v)))throw Error('Room exterior is not registered to this density pack');
- const [x,y,z]=r.centre,[sx,sy,sz]=spacingMm,p=new Float32Array(points.length);
- for(let i=0;i<p.length;i+=3){p[i]=points[i]+x*sx;p[i+1]=points[i+1]-z*sz;p[i+2]=points[i+2]+y*sy;}
+ const offset=densitySourcePoint(0,0,0,spacingMm,r.centre),p=new Float32Array(points.length);
+ for(let i=0;i<p.length;i+=3)for(let axis=0;axis<3;axis++)p[i+axis]=points[i+axis]+offset[axis];
  return p;
 }
 export async function loadAbdomenDensity(region:RegisteredDensityRegion='Abdomen'):Promise<RegionalMesh>{
