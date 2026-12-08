@@ -3,6 +3,8 @@ import {PATHOLOGY_LESSONS, pathologyLesson, type PathologyLesson} from '../core/
 import {pathologyImage, type PathologyImage} from '../core/pathology-images';
 import './PathologyLessonPanel.css';
 import {PathologyComparison} from './VisualTeaching';
+import {DistalRadiusWorkedCase} from './DistalRadiusWorkedCase';
+import {DISTAL_RADIUS_CASE_ID} from '../core/distal-radius-worked-case';
 
 function LessonGuidance({lesson}: {lesson: PathologyLesson}) {
   return <div className="lesson-grid">{[
@@ -82,6 +84,7 @@ export function PathologyLessonPanel({lessonId, onLesson, showReferenceImages = 
     <label htmlFor="pathology-lesson">Pathology</label><select id="pathology-lesson" value={selectedId ?? ''} disabled={!matches.length} onChange={e => onLesson(e.target.value)}>
       {matches.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
     </select>
+    {showReferenceImages && selectedId === DISTAL_RADIUS_CASE_ID && <DistalRadiusWorkedCase/>}
     {lesson && (showReferenceImages ? image ? <ReferenceCase key={image.lessonId} image={image} lesson={lesson}/> : <p role="status">No reference image is available for this lesson.</p> : <LessonGuidance lesson={lesson}/>)}
     {showReferenceImages && <p className="pathology-credit">Educational examples only. These are static published images, not generated X-rays or complete diagnostic examinations.</p>}
   </article>;
