@@ -277,3 +277,9 @@ The [female optical elbow-window check](vhf-elbow-envelope-review.md)
 found two distinct, uninterrupted external contours across all 183
 native plates in the measured window. It is a promising source for
 joint segmentation, not a qualified joint or simulator change.
+
+The [elbow articular-core pilot](vhf-elbow-articular-core-review.md)
+then checked candidate humerus, radius and ulna profiles on four original
+planes, with separate neighbouring-plate evidence for both arms.
+Complete opposing surfaces, contact, density and motion are still
+unverified; do not change projection qualification or ship the pilot.
