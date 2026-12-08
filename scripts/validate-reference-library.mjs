@@ -19,13 +19,15 @@ try{
   await page.getByRole('button',{name:'Dashboard',exact:true}).click();
   await page.getByRole('button',{name:'Open learning hub'}).click();
   const hub=page.locator('.learning-hub');
-  assert.equal(await hub.locator('.area-card').count(),10);
-  assert.equal(await hub.locator('.learning-card-preview').count(),10);
+  const expectedLearningAreas=['anatomy','curriculum','exposure','pathology','physics','physics-course','position-fix','positioning','reference','reporting','room'];
+  const areaIds=()=>hub.locator('[data-learning-area]').evaluateAll(cards=>cards.map(card=>card.dataset.learningArea).sort());
+  assert.deepEqual(await areaIds(),expectedLearningAreas);
+  assert.equal(await hub.locator('.learning-card-preview').count(),expectedLearningAreas.length);
   assert.equal(await hub.locator('.learning-topic-group').count(),4);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('no-matching-topic');
   assert.equal(await hub.locator('.area-card').count(),0);
   await hub.getByRole('searchbox',{name:'Search learning topics'}).fill('');
-  assert.equal(await hub.locator('.area-card').count(),10);
+  assert.deepEqual(await areaIds(),expectedLearningAreas);
   for(const image of await hub.locator('.learning-card-preview').all()){
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(async img=>{if(!img.complete)await new Promise((ok,bad)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',bad,{once:true});});if(img.naturalWidth===0)throw Error(`Missing learning card: ${img.src}`);});
@@ -35,8 +37,17 @@ try{
   for(const {id,title} of topics){
    await hub.getByRole('button',{name:title,exact:false}).click();
    assert.equal(await hub.locator('h1').innerText(),title);
-   assert.equal(await hub.locator('canvas:not(.recon-figure canvas), .reference-patient').count(),0);
-   if(id!=='pathology'&&id!=='curriculum'&&id!=='physics-course'){const visual=hub.getByRole('region',{name:'Understand through visual examples'});assert.equal(await visual.count(),1);const toggle=visual.getByRole('button',{name:'Show comparison'}).first();await toggle.click();assert.equal(await visual.getByRole('button',{name:'Show reference'}).count(),1);await visual.getByRole('button',{name:'Show reference'}).click();}
+   assert.equal(await hub.locator('canvas:not(.recon-figure canvas):not([data-testid="position-fix-live"]), .reference-patient').count(),0);
+   if(id==='position-fix'){
+    const live=hub.getByTestId('position-fix-live');
+    await live.waitFor();
+    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="position-fix-live"]')?.dataset.render)>0);
+    assert.equal(await live.count(),1);
+    assert.equal(await hub.getByLabel('Choose a positioning problem').locator('option').count(),6);
+    assert.equal(await hub.getByTestId('position-fix-worked').count(),0);
+    assert.ok(await live.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>100)),'Position Fix must render actual visible detail');
+   }else assert.equal(await hub.getByTestId('position-fix-live').count(),0);
+   if(id!=='pathology'&&id!=='curriculum'&&id!=='physics-course'&&id!=='position-fix'){const visual=hub.getByRole('region',{name:'Understand through visual examples'});assert.equal(await visual.count(),1);const toggle=visual.getByRole('button',{name:'Show comparison'}).first();await toggle.click();assert.equal(await visual.getByRole('button',{name:'Show reference'}).count(),1);await visual.getByRole('button',{name:'Show reference'}).click();}
    if(title==='X-ray physics' || title==='Exposure factors' || title==='Room setup' || title==='Image critique & reporting'){
     assert.equal(await hub.locator('.learning-example--clinical').count(),2);
     const srcs=await hub.locator('.learning-example-image').evaluateAll(nodes=>nodes.map(el=>new URL(el.src).pathname));
@@ -230,7 +241,7 @@ try{
       assert.equal(await figure.locator('ol').count(),1);
     }
    }
-   if(id!=='curriculum'&&id!=='physics-course'&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
+   if(id!=='position-fix'&&id!=='curriculum'&&id!=='physics-course'&&title!=='Radiographic anatomy'&&title!=='Pathology search strategy'&&title!=='Examination reference'){
     const examples=hub.locator('.learning-example-image');
     assert.equal(await examples.count(),2,`Expected two examples for ${title}`);
     for(const image of await examples.all()){
