@@ -85,6 +85,16 @@ Geometry, primary attenuation and field masks remain exact. Lateral and
 unrelated controls remain unchanged. This is not comparative clinical
 qualification. See [the detector review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/d0aac059d62f3114f637dfe027e9be8dc082defc/docs/frontal-chest-detector-review.md).
 
+### A1: correct the shared skin lighting
+
+The optical normal pass had indexed neighbouring XYZ triples incorrectly,
+causing false bumpy patches. The fix reduces visible grain while holding
+the skin silhouette, source position, rays and radiographs fixed. Matched
+mobile and desktop comparisons include both lateral spines, abdomen AP,
+chest PA and hip AP. The rigid lateral-spine arm pose remains unqualified;
+the workspace no longer presents the visible scan pose as an arm setup
+to copy. See [the skin and arm review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1e88dcfd617b2159c8954a30ca0b61024c3c4d51/docs/connected-skin-lighting-review.md).
+
 ### A1/R2: registered 3D skin depth
 
 The contextual 3D skin for eight abdomen, pelvis and spine views now

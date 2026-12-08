@@ -125,7 +125,7 @@
       "id": "lspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture.",
+      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture. The scan arm position is not a guide; require separately validated linked shoulder and elbow articulation before teaching that posture.",
       "opticalEvidence": {
         "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
         "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
@@ -155,7 +155,7 @@
       "id": "tspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture.",
+      "nextGate": "Verify vertebral detail and level coverage on matched comparative exposures. The rigid lateral source still lacks projection-specific limb and spine articulation; physical support alone does not qualify the posture. The scan arm position is not a guide; require separately validated linked shoulder and elbow articulation before teaching that posture.",
       "opticalEvidence": {
         "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
         "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
