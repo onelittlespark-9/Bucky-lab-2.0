@@ -229,3 +229,34 @@ republish source data, or replace the X-ray patient with a reference volume.
 [OM and OM30 centring and coverage](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/1974585801333d3e80afa74e2d74fd6435982be4/docs/facial-centring-guide-review.md): the model-derived lower orbital centring point is separate from the projected coverage box. It follows the positioned head, warns about off-receptor anatomy and is checked in an unassisted manual critique independently of rectangular coverage. No acquisition defaults or readiness tier changed.
 
 [OM and OM30 head clearance](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/b956456d7d763e05052d41edd3f209a149a4fc4b/docs/facial-receptor-clearance-review.md): independent safe movement toward/away from the Bucky changes the same posed model and actual exposure. The draft shows separate nose and chin gaps. The current synthetic geometry still leaves the nose 44.7 mm away at the closest safe default tilt; no artificial fit or anatomical-baseline qualification. No readiness change.
+
+### L1: Position Fix practice
+
+Position Fix is a separate learning area that renders actual simulated
+comparisons for lateral knee rotation and tube angle, lateral wrist
+rotation and centring, and ankle mortise rotation and centring. It keeps
+assisted learning separate from manual acquisition and its practice credit.
+The examples and teaching/geometry limitations are recorded in
+[the Position Fix review](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/654a029e1130fce46b030dcd196f5a6628100ff0/docs/position-fix-review.md).
+No projection was promoted to clinical qualification.
+
+### A2: arm-source screening, 8 December
+
+Sparse samples from the [NLM male radiological archive](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Male-Images/radiological/index.html)
+and [female radiological archive](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Female-Images/radiological/index.html)
+show the distal limbs in several frames, but the sides of the upper arms
+are clipped in normal and male frozen CT frames near the thorax. Examples:
+male normal and frozen 1500; female normal 1400 and 1500. Reject these as
+complete arm attenuation sources. Subsequent arm data must not be patched
+as an optical-only shell over one of these three CT series.
+
+The [male](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Male-Images/PNG_format/index.html)
+and [female optical sections](https://data.lhncbc.nlm.nih.gov/public/Visible-Human/Female-Images/PNG_format/index.html)
+retain visible arm outlines in sampled sections across shoulder, upper
+arm, forearm and hand (1300, 1400, 1500, 1600, 1700 and 1800). This is
+a candidate source for segmentation from a consistent image stack,
+not a drop-in CT substitute. Verify image-to-image offsets and complete
+per-side structures before modelling attenuation; then require shared
+motion and contact checks. No NLM assets were added to the app. Any
+published derivation must follow the
+[NLM attribution and non-endorsement terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).
