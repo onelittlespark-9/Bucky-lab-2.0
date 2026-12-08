@@ -5,7 +5,7 @@ import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions.ts';
 const knownStatuses=['functional baseline','positioning only','comparative review passed'] as const;
 type Stage=typeof knownStatuses[number];
 type Evidence={revision:string;pose:string;images:string;checks:string};
-type Entry={id:string;milestone:'R1'|'R2'|'R3'|'T1'|'T2';status:Stage;nextGate:string;evidence?:Evidence;opticalEvidence?:Evidence};
+type Entry={id:string;milestone:'R1'|'R2'|'R3'|'T1'|'T2';status:Stage;nextGate:string;evidence?:Evidence;opticalEvidence?:Evidence;boundedEvidence?:Evidence};
 const ledger=JSON.parse(readFileSync(new URL('../docs/radiography-realism-coverage.json',import.meta.url),'utf8')) as {baseline:string;views:Entry[]};
 const commit=/^[a-f0-9]{40}$/;
 assert.match(ledger.baseline,commit,'The functional baseline must pin an exact revision');
@@ -21,6 +21,10 @@ for(const row of ledger.views){
  if(row.opticalEvidence){
   assert.match(row.opticalEvidence.revision,commit,'Optical evidence must pin an exact revision: '+row.id);
   for(const key of ['pose','images','checks'] as const)assert.ok(row.opticalEvidence[key]?.trim(),'Missing '+key+' optical evidence: '+row.id);
+ }
+ if(row.boundedEvidence){
+  assert.match(row.boundedEvidence.revision,commit,'Bounded evidence must pin an exact revision: '+row.id);
+  for(const key of ['pose','images','checks'] as const)assert.ok(row.boundedEvidence[key]?.trim(),'Missing '+key+' bounded evidence: '+row.id);
  }
  if(row.status==='comparative review passed'){
   assert.ok(row.evidence,'Comparative review needs evidence: '+row.id);

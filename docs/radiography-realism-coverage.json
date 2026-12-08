@@ -5,7 +5,13 @@
       "id": "chest-pa-erect",
       "milestone": "R1",
       "status": "functional baseline",
-      "nextGate": "Verify laterality, full lung coverage, peripheral vascular markings and a distinct cardiac silhouette against a PA example."
+      "nextGate": "Verify laterality, full lung coverage, peripheral vascular markings and a distinct cardiac silhouette against a PA example.",
+      "boundedEvidence": {
+        "revision": "c0f41b565806a3b9ec03cc6f30c26242a80028b2",
+        "pose": "Default registered PA erect, neutral with 180 cm SID; full and tighter shifted field",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0f41b565806a3b9ec03cc6f30c26242a80028b2/docs/pa-chest-field-review.md",
+        "checks": "Held teaching guide: lower-field margin 93.5 to 6.5 mm with both source lungs in field; catches truncation and anatomy outside the receptor. All four CI checks passed. No breathing motion or comparative qualification."
+      }
     },
     {
       "id": "chest-ap",
@@ -335,7 +341,13 @@
       "id": "ankle-mortise",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify rotation opens the mortise appropriately and differs from AP."
+      "nextGate": "Verify rotation opens the mortise appropriately and differs from AP.",
+      "boundedEvidence": {
+        "revision": "51c779277b0ef98b40b70f62f3d25e94c91ef186",
+        "pose": "Left ankle mortise Position Fix, fixed field and preset angles; translate the whole posed limb",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/51c779277b0ef98b40b70f62f3d25e94c91ef186/docs/position-fix-review.md",
+        "checks": "Draft teaching case, not clinical qualification: registered projected talus bounds centre goes from 56.74 mm right to 0.07 mm right. Overshoot 75.84 mm left. 390 px and 1280 px browser passed; no rotation assessment."
+      }
     },
     {
       "id": "ankle-lateral",
