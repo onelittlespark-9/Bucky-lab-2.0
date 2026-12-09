@@ -1,3 +1,4 @@
+import {supportUpperArmAtDetector} from '../core/upper-arm-detector-support';
 import {isRigidLateralSpine,supportRigidLateralSpine} from '../core/rigid-spine-support';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,AbdomenLandmarkCoverage,PaChestFieldReview,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
@@ -45,7 +46,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  },[region,position.projection,retry,source]);
  const reviewPose=lateralReviewEnabled?model?.registration?.poseReview:undefined;
  const rigidLateralSpine=isRigidLateralSpine(region,position.projection);
- const posed=useMemo(()=>{
+ const posedBeforeUpperArmSupport=useMemo(()=>{
   if(!model)return null;
   const hinge=model.registration?.hinge;
   const pose=poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,hinge?.distalLayers,hinge?.pivot,hinge?.axis,hinge?.distalDirection,headExtension,region==='Facial bones'?{widthMm:w,heightMm:h,clearanceMm:faceClearance}:undefined);
@@ -54,6 +55,8 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   if(rigidLateralSpine)return supportRigidLateralSpine(pose,{detectorWidthMm:w,detectorHeightMm:h,beam:position.beam}).pose;
   return reviewPose?correctLateralReviewContact(pose,{detectorWidthMm:w,detectorHeightMm:h}).pose:pose;
  },[model,region,position.projection,rotation,x,y,flexion,headExtension,faceClearance,reviewPose,w,h,rigidLateralSpine,position.beam]);
+ const upperArmSupport=useMemo(()=>posedBeforeUpperArmSupport?supportUpperArmAtDetector(posedBeforeUpperArmSupport):null,[posedBeforeUpperArmSupport]);
+ const posed=upperArmSupport?.pose??null;
  const raisedRoom=reviewPose?.angleDegrees===165;
  const incompletePelvis=position.id==='pelvis-ap';
  const positioningOnly=(position.id==='chest-lateral-erect'&&!reviewPose)||position.id==='cspine-odontoid'||incompletePelvis;
@@ -115,7 +118,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   change(()=>{setFemurPart(part);setY(femurStartingY(part));setField(closedField(100,100));setReviewed(false);});
  }
  function updateField(f:Field){change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
- return <section className="sim-workspace" data-testid="regional-workspace" data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
+ return <section className="sim-workspace" data-testid="regional-workspace" data-upper-arm-support-mm={region==='Shoulder'||region==='Humerus'?upperArmSupport?.correctionMm.toFixed(2):undefined} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
  {error?<div role="alert">{error}<button onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></div>:!model?<p role="status">Loading regional anatomy…</p>:null}
  {position.id==='chest-lateral-erect'&&!reviewPose&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the model does not yet raise the arms or reproduce the diagnostic lateral chest anatomy.</p>}
  {reviewPose&&<p data-testid="lateral-review-pose" className="subtle">Research preview: {reviewPose.angleDegrees===165?'arms raised (165°)':'arms down (0°)'}. Fixed imported pose; not a clinically validated lateral chest. {reviewHasForearms?" Both forearms include the radius and ulna. Elbow flexion, forearm rotation and hand bones are not modelled.":raisedRoom&&" The fitted skin shows the raised arms, but the source does not include forearm or hand bones."}</p>}
@@ -126,6 +129,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   <small>Changing axial rotation clears saved fields so the pair represents one rotation.</small>
  </section>}
  {incompletePelvis&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the source ends through the lower pelvis and upper femurs. Opening the field cannot restore the missing anatomy. Do not use this image to judge coverage or rotation.</p>}
+ {position.id==='humerus-lateral'&&<p className="subtle">The model’s upper arm and torso move together to stay in front of the detector. Independent shoulder and elbow positioning is not modelled in this view.</p>}
  {position.id==='forearm-lateral'&&<p className="subtle">Check wrist and elbow coverage. The current source rotates the forearm into the lateral view but does not model 90° elbow flexion.</p>}
  {position.id==='cspine-odontoid'&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: this model cannot open the jaw. Do not use the simulated image to judge odontoid coverage.</p>}
  {sourceReviewEnabled&&region==='Chest'&&<div className="sim-console" aria-label="Chest anatomy source" data-testid="chest-source-panel" data-load-state={candidateLoading?'loading':error?'error':!model?'loading':['registered-ct-candidate','radregistry-credited-candidate','lateral-pose-review'].includes(model?.registration?.sourceKind??'')?'ready':'atlas'}><small>Active model: <strong data-testid="chest-anatomy-source">{reviewPose?'Imported lateral chest research pose':!model?'No active model':model?.registration?.sourceKind==='registered-ct-candidate'?'Registered scan-derived chest (experimental)':model?.registration?.sourceKind==='radregistry-credited-candidate'?'Registered DVC + BodyParts3D chest (experimental)':'Reference atlas'}</strong></small><button type="button" disabled={candidateLoading||model?.registration?.sourceKind==='radregistry-credited-candidate'} onClick={()=>chooseSource('radregistry')}>{candidateLoading?'Loading anatomy…':'Try DVC + BodyParts3D anatomy'}</button><button type="button" disabled={candidateLoading||model?.registration?.sourceKind==='registered-ct-candidate'} onClick={()=>chooseSource('scan')}>{candidateLoading?'Loading registered anatomy…':'Try registered scan anatomy'}</button>{error&&<p data-testid="chest-source-error" role="status">{error}</p>}<button disabled={candidateLoading} onClick={()=>chooseSource('atlas')}>Use reference atlas</button><small>All source models share the room and exposure state. DVC + BodyParts3D uses the upstream sources credited by RadRegistry, not its proprietary fitted model. Experimental anatomy is not clinically approved.</small></div>}

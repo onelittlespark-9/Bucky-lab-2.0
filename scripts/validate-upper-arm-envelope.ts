@@ -112,3 +112,4 @@ for(const region of ['Shoulder','Humerus'] as const){
  }
  console.log(region,shell.length/9,'closed triangles and',covered+'/'+tested,'sampled bone points contained');
 }
+await import('./validate-upper-arm-detector-support');
