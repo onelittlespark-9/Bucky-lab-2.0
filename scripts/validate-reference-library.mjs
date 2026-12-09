@@ -1,5 +1,6 @@
 // Run against a built Vite preview. Covers the learning and examination entry flows.
 import assert from 'node:assert/strict';
+import {verifyPaFieldReview} from './browser-pa-field-review.mjs';
 import {readFileSync} from 'node:fs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright');
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
@@ -108,7 +109,7 @@ try{
     const abdomen=hub.locator('[data-review-case="abdomen-field"]');
     const actual=abdomen.locator('[data-review-primary] [data-recon="abdomen-lateral-cutoff"][data-state="ready"] canvas');
     await actual.waitFor();
-    assert.match(await abdomen.innerText(),/Case 4 of 4/);
+    assert.match(await abdomen.innerText(),/Case 4 of 5/);
     assert.equal(await abdomen.locator('[data-review-feedback], [data-evidence], [data-comparison-cue]').count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Show simulator comparison'}).count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
@@ -142,6 +143,9 @@ try{
     }
     if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
     await abdomen.getByRole('button',{name:'Next image case'}).click();
+    const chestLower=await verifyPaFieldReview(hub,process.env.RECON_CAPTURE_DIR&&process.env.RECON_CAPTURE_DIR+'/pa-chest-lower-field.png');
+    assert.match(await chestLower.innerText(),/Session score 5\/6/);
+    await chestLower.getByRole('button',{name:'Next image case'}).click();
     await first.getByRole('button',{name:'Skip to next image case'}).click();
     await second.getByRole('button',{name:'Skip to next image case'}).click();
     await third.getByRole('button',{name:'Skip to next image case'}).click();
@@ -149,7 +153,7 @@ try{
     await abdomen.getByRole('radio').nth(0).check();
     await abdomen.getByRole('radio').nth(4).check();
     await abdomen.getByRole('button',{name:'Submit review'}).click();
-    assert.match(await abdomen.innerText(),/Session score 3\/4/,'Revisiting a case must not overwrite its first-attempt score');
+    assert.match(await abdomen.innerText(),/Session score 5\/6/,'Revisiting a case must not overwrite its first-attempt score');
 
    }
    if(title==='Exposure factors'){
