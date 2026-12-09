@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {PlatecaannPractice} from './PlatecaannPractice';
+import {PelvisFramingPractice} from './PelvisFramingPractice';
 import {VisualConcepts} from './VisualTeaching';
 import {lessons,type Lesson} from '../core/clinical-learning-cases';
 type Stage='background'|'example'|'test';
@@ -13,7 +14,7 @@ function Practice({lesson:l,initialStage='background'}:{lesson:Lesson;initialSta
  return <section className="clinical-practice"><nav className="clinical-stages" aria-label={l.title+' stages'}>{(['background','example','test'] as const).map((s,i)=><button key={s} aria-pressed={stage===s} onClick={()=>S(s)}>{i+1}. {s==='background'?'Background':s==='example'?'Worked example':'Knowledge check'}</button>)}</nav>
  {stage==='background'&&<div data-stage="background"><h3>Background</h3><VisualConcepts area={'clinical-'+l.id}/>{l.background.map(p=><p key={p}>{p}</p>)}<button onClick={()=>S('example')}>Continue to worked example</button></div>}
  {stage==='example'&&<div data-stage="example"><h3>Worked example</h3>{l.id==='review'?<PlatecaannPractice example/>:<><p><strong>Scenario:</strong> {l.example[0]}</p><p><strong>Clinical reasoning:</strong> {l.example[1]}</p></>}<button onClick={()=>S('test')}>Test your knowledge</button></div>}
- {stage==='test'&&l.id==='review'&&<><PlatecaannPractice example={false}/><button type="button" aria-expanded={extra} onClick={()=>setExtra(v=>!v)}>{extra?'Hide':'Show'} additional text scenarios</button></>}
+ {stage==='test'&&l.id==='review'&&<><PlatecaannPractice example={false}/><PelvisFramingPractice/><button type="button" aria-expanded={extra} onClick={()=>setExtra(v=>!v)}>{extra?'Hide':'Show'} additional text scenarios</button></>}
  {stage==='test'&&(l.id!=='review'||extra)&&<div data-stage="test" data-case-id={c.id}><small>Case {index+1} of {l.cases.length} · Session score {score}/{attempts}</small><h3>Clinical scenario</h3><p>{c.scenario}</p><fieldset disabled={checked}><legend>{c.question}</legend>{c.options.map((o,i)=><label className="clinical-answer" key={o}><input type="radio" name={'case-'+l.id} checked={selected===i} onChange={()=>A(i)}/><span>{o}</span></label>)}</fieldset>
  {!checked?<button disabled={selected===null} onClick={check}>Check answer</button>:<div role="status" className="clinical-feedback"><strong>{selected===c.correct?'Correct':'Not quite'}</strong><p>Best answer: {c.options[c.correct]}</p><p>{c.why}</p></div>}
  <button onClick={advance}>{checked?'Next scenario':'Try a different scenario'}</button><small>Fictional teaching cases rotate without repetition until the bank is exhausted. Your next answered-case position is remembered on this device.</small></div>}
