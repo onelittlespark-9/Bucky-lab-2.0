@@ -1,3 +1,4 @@
+import {renderRoomSurface} from "../src/core/room-surface-projection";
 import {supportHandAtTabletop} from "../src/core/hand-detector-support";
 import {detectorHousing,roomTabletop} from "../src/core/room-geometry";
 import {nearestSkinInFootprint} from "../src/core/lateral-detector-contact";
@@ -235,3 +236,32 @@ for(const id of ['hand-pa','hand-oblique']){
  if(id==='hand-pa')assert.equal(supportHandAtTabletop(neutral,id,g).pose,neutral);
  assert.ok(moved>5);
 }
+
+// Recreate the exact previous envelope (same seed geometry, resolution and
+// padding; only disable the opt-in linked to the label). Trace the visual
+// witness and detector primary in the same unshifted aperture.
+const previousMesh=withRegionalEnvelope({...mesh,registration:{...registration,
+ muscles:registration.muscles.map(n=>n==='ta2-2491.l'?'legacy-unsplit-seed':n)}});
+const oblique=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='hand-oblique')!;
+const [width,height]=regionalDetectorCm(oblique).map(v=>10*v),sid=10*oblique.exposure.sidCm;
+const supportGeometry={detectorWidthMm:width,detectorHeightMm:height,beam:oblique.beam};
+const opticalGeometry={...supportGeometry,sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:oblique.tubeAngleDeg,field:{x:0,y:0,width:100,height:100}};
+const bridgeSettings={view:'AP' as const,rotation:0,flexion:0,patientX:0,patientY:0,kVp:oblique.exposure.kVp,mAs:oblique.exposure.mAs,sidCm:sid/10,tubeAngleDeg:oblique.tubeAngleDeg,field:{x:0,y:0,width,height}};
+const [legacy,candidate]=[previousMesh,updated].map(m=>{
+ const {pose,correctionMm}=supportHandAtTabletop(poseRegionalMesh(m,'Hand',oblique.projection,0,0,0),oblique.id,supportGeometry);
+ const preview=renderRoomSurface(atlasTorsoDisplay(pose,m.registration!,true,1),opticalGeometry);
+ const detector=projectElbow(dummy,bridgeSettings,pose,{width,height});
+ return {pose,correctionMm,preview,detector};
+});
+assert.equal(candidate.correctionMm,legacy.correctionMm);
+assert.deepEqual(candidate.pose.positions.subarray(0,mesh.positions.length),legacy.pose.positions.subarray(0,mesh.positions.length),'The bridge fix must not move or delete native structures');
+assert.deepEqual(candidate.detector.fieldMask,legacy.detector.fieldMask);
+assert.ok(candidate.preview.visible/legacy.preview.visible>.97,'Preserve the rest of the oblique silhouette');
+for(const [x,y] of [[108,31],[108,32],[110,32],[108,36],[110,36]]){
+ const i=y*width+x;
+ assert.equal(legacy.preview.data[i*4+3],255);
+ assert.ok(legacy.detector.lineIntegral[i]>.015);
+ assert.equal(candidate.preview.data[i*4+3],0);
+ assert.equal(candidate.detector.lineIntegral[i],0);
+}
+console.log('Default oblique: five former skin-only bridge rays are now empty in both the tube-eye and primary exposure');
