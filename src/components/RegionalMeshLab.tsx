@@ -1,3 +1,4 @@
+import {supportApHip} from '../core/ap-hip-support';
 import {isRigidLateralSpine,supportRigidLateralSpine} from '../core/rigid-spine-support';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,AbdomenLandmarkCoverage,PaChestFieldReview,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
@@ -45,7 +46,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  },[region,position.projection,retry,source]);
  const reviewPose=lateralReviewEnabled?model?.registration?.poseReview:undefined;
  const rigidLateralSpine=isRigidLateralSpine(region,position.projection);
- const posed=useMemo(()=>{
+ const basePose=useMemo(()=>{
   if(!model)return null;
   const hinge=model.registration?.hinge;
   const pose=poseRegionalMesh(model,region,position.projection,rotation,x,y,flexion,hinge?.distalLayers,hinge?.pivot,hinge?.axis,hinge?.distalDirection,headExtension,region==='Facial bones'?{widthMm:w,heightMm:h,clearanceMm:faceClearance}:undefined);
@@ -54,6 +55,8 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   if(rigidLateralSpine)return supportRigidLateralSpine(pose,{detectorWidthMm:w,detectorHeightMm:h,beam:position.beam}).pose;
   return reviewPose?correctLateralReviewContact(pose,{detectorWidthMm:w,detectorHeightMm:h}).pose:pose;
  },[model,region,position.projection,rotation,x,y,flexion,headExtension,faceClearance,reviewPose,w,h,rigidLateralSpine,position.beam]);
+ const hipSupport=useMemo(()=>basePose&&position.id==='hip-ap'?supportApHip(basePose,position.id,{detectorWidthMm:w,detectorHeightMm:h,beam:position.beam}):null,[basePose,position.id,w,h,position.beam]);
+ const posed=hipSupport?.pose??basePose;
  const raisedRoom=reviewPose?.angleDegrees===165;
  const incompletePelvis=position.id==='pelvis-ap';
  const positioningOnly=(position.id==='chest-lateral-erect'&&!reviewPose)||position.id==='cspine-odontoid'||incompletePelvis;
@@ -115,7 +118,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   change(()=>{setFemurPart(part);setY(femurStartingY(part));setField(closedField(100,100));setReviewed(false);});
  }
  function updateField(f:Field){change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
- return <section className="sim-workspace" data-testid="regional-workspace" data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
+ return <section className="sim-workspace" data-testid="regional-workspace" data-ap-hip-support-mm={hipSupport?.correctionMm.toFixed(2)} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
  {error?<div role="alert">{error}<button onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></div>:!model?<p role="status">Loading regional anatomy…</p>:null}
  {position.id==='chest-lateral-erect'&&!reviewPose&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the model does not yet raise the arms or reproduce the diagnostic lateral chest anatomy.</p>}
  {reviewPose&&<p data-testid="lateral-review-pose" className="subtle">Research preview: {reviewPose.angleDegrees===165?'arms raised (165°)':'arms down (0°)'}. Fixed imported pose; not a clinically validated lateral chest. {reviewHasForearms?" Both forearms include the radius and ulna. Elbow flexion, forearm rotation and hand bones are not modelled.":raisedRoom&&" The fitted skin shows the raised arms, but the source does not include forearm or hand bones."}</p>}
