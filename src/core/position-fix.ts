@@ -14,6 +14,7 @@ const ankle='https://pmc.ncbi.nlm.nih.gov/articles/PMC3478506/';
 export const POSITION_FIX_CASES:readonly Case[]=[
  {id:'knee-rotation',exam:'knee-lateral',name:'Lateral knee: separated condyles',problem:'The rear outlines of the femoral condyles are separated side to side.',watch:'Compare the posterior outlines at the bottom of the femur. Follow both contours, not just the edge of the patella.',steps:'Rotate the whole limb in small steps until the rear outlines overlap more closely. If a trial rotation separates them further, reverse it. Do not use an up/down tube angle to conceal a sideways split.',control:'rotation',fault:{rotation:16},reference:{angle:-5},source:knee},
  {id:'knee-angle',exam:'knee-lateral',name:'Lateral knee: condyles at different heights',problem:'One condylar outline sits higher than the other after the knee is close to side-on.',watch:'Check the inferior contours of both femoral condyles. The starting error in this exercise is tube angulation, not a different flexion angle.',steps:'Keep the limb rotation still. Adjust cranial or caudal tube angle in small steps and compare where the lower outlines fall. In practice also check limb support; a height difference alone does not prove the tube was angled incorrectly.',control:'angle',fault:{angle:-16},reference:{angle:-5},source:knee},
+ {id:'knee-centring',exam:'knee-lateral',name:'Lateral knee: joint too low in the field',problem:'The femorotibial region sits near the bottom of the field. The knee is already close to side-on.',watch:'Find where the distal femur meets the proximal tibia. Compare its position with the centre of the exposed field; the patella alone is not the centring landmark.',steps:'Move the whole limb cranially (towards the top of this detector image) to bring the knee joint towards the field centre. Keep the rotation and tube angle still. Recheck inclusion of the distal femur, proximal tibia and patella. This exercise isolates centring, not when to repeat an actual exposure.',control:'axial',fault:{axial:-34},reference:{across:-7,axial:33,angle:-5},source:knee},
  {id:'wrist-rotation',exam:'wrist-lateral',name:'Lateral wrist: forearm rotated',problem:'The distal radius and ulna do not have the expected lateral relationship.',watch:'Look at the distal radius and ulna and compare the pisiform with the scaphoid and capitate. Do not decide from only one outline.',steps:'Rotate the forearm and hand together in small steps. Avoid twisting just the hand at the wrist. Compare the carpal and distal forearm relationships with the worked image.',control:'rotation',fault:{rotation:-19},source:wrist},
  {id:'wrist-centring',exam:'wrist-lateral',name:'Lateral wrist: joint too close to field edge',problem:'The wrist is near the edge even though the image is approximately side-on.',watch:'Locate the distal radius, carpus and base of the metacarpals before deciding which way to move.',steps:'Move the entire wrist and forearm together towards the field centre. Do not change their rotation to solve a centring problem. Recheck that the required distal forearm and carpal anatomy are included.',control:'axial',fault:{axial:63},source:wrist},
  {id:'ankle-rotation',exam:'ankle-mortise',name:'Ankle mortise: joint space obscured',problem:'The starting view is closer to AP than the target mortise, with more lateral overlap.',watch:'Compare the tibiotalar and lateral joint spaces and the overlap of the distal tibia and fibula.',steps:'Rotate the whole lower limb medially towards a mortise view rather than twisting just the foot. Compare small adjustments: the aim is to see the joint space, not to force a universal angle or remove every trace of overlap.',control:'rotation',fault:{rotation:-16},source:ankle},
@@ -41,7 +42,7 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
  const res=projectElbow(noElbow,{view:'AP',rotation:m.rotation,flexion,patientX:m.across,patientY:axial,tubeAngleDeg:m.angle,sidCm:p.exposure.sidCm,
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08},
   field},posed,{width:w,height:h});
- const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
+ const points=c.id==='knee-centring'?kneeCentringPoints(model,posed,m.rotation,m.angle,w,h,p.exposure.sidCm,field):c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
  return {res,posed,points};
 }
 export type FixPoint={x:number;y:number;label:string;kind?:'target'};
@@ -67,6 +68,21 @@ function wristCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegi
  const [x,y,z]=centres[0]!.map((v,i)=>(v+centres[1]![i]!)/2);
  if(![x,y,z].every(Number.isFinite))return [];
  return [{...projectFixPoint(x!,y!,z!,angle,w,h,sidCm),label:'Model midcarpal region'},
+         {x:(field.x+field.width/2)/w,y:(field.y+field.height/2)/h,label:'Exposure field centre',kind:'target'}];
+}
+function kneeCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,rotation:number,angle:number,w:number,h:number,sidCm:number,field:ElbowField):FixPoint[]{
+ const hinge=model.registration?.hinge,femur=model.registration?.bones.indexOf('ta2-1360.l')??-1;
+ const triangle=femur<0?-1:model.layers.indexOf(femur);
+ if(!hinge||triangle<0||hinge.distalLayers.includes(femur))return [];
+ const anchor=triangle*9;
+ // The hinge midpoint is authored from two source knee landmarks. A
+ // proximal femur anchor carries its exact rigid rotation and depth offset;
+ // flexion around the same hinge leaves the pivot itself invariant.
+ const dx=hinge.pivot[0]-model.positions[anchor],dy=hinge.pivot[1]-model.positions[anchor+1],dz=hinge.pivot[2]-model.positions[anchor+2];
+ const theta=(90+rotation)*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta);
+ const x=posed.positions[anchor]+dx*c-dz*s,y=posed.positions[anchor+1]+dy,z=posed.positions[anchor+2]+dx*s+dz*c;
+ if(![x,y,z].every(Number.isFinite))return [];
+ return [{...projectFixPoint(x,y,z,angle,w,h,sidCm),label:'Model knee joint region'},
          {x:(field.x+field.width/2)/w,y:(field.y+field.height/2)/h,label:'Exposure field centre',kind:'target'}];
 }
 function kneeContourPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,edge:'posterior'|'inferior',angle:number,w:number,h:number,sidCm:number):FixPoint[]{
