@@ -356,3 +356,11 @@ retained. Learners answer before the matched comparison and a link to
 a separate paired clinical breathing example appear. Both device
 layouts and unchanged retained primary rays were verified. No change
 to breathing geometry, clinical approval or the exposure census.
+
+### R2: Alternate native AP pelvis source continuity
+
+The [s1380 source screen](s1380-pelvic-source-screen.md) rejects a possible
+inferior-coverage replacement. Two independently packaged resolutions
+show the same tissue and bilateral femoral jump at the first hip-labelled
+plane; the current archived browser CT matches the lower-resolution file
+exactly. No stitching, asset, live routing or qualification change.

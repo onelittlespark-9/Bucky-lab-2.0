@@ -1,0 +1,159 @@
+{
+  "case": "s1380",
+  "source": "TotalSegmentator 2.0.1 / PyVista",
+  "upstream": "https://zenodo.org/records/10047292",
+  "mirrorRevision": "5a3de12d34c24aa5dd5e5db1cbc2defebc0d4da3",
+  "archiveSha256": {
+    "native": "081e81cabe1c6ecf8aa466f81ebb0f791701649003ade1eaff0a0d8c384f4afe",
+    "resampled": "8114e0e210652c790790242f6d6a15a5afea64e60d4c356d5d85c1f2d2b65be6"
+  },
+  "native": {
+    "dimensions": [
+      320,
+      320,
+      543
+    ],
+    "spacingMm": [
+      1.5,
+      1.5,
+      1.5
+    ],
+    "axes": [
+      "R",
+      "A",
+      "S"
+    ],
+    "labels": {
+      "hip_left": {
+        "firstZ": 36,
+        "lastZ": 165,
+        "firstPlanePixels": 0
+      },
+      "hip_right": {
+        "firstZ": 36,
+        "lastZ": 161,
+        "firstPlanePixels": 0
+      },
+      "femur_left": {
+        "firstZ": 0,
+        "lastZ": 83,
+        "firstPlanePixels": 276
+      },
+      "femur_right": {
+        "firstZ": 0,
+        "lastZ": 80,
+        "firstPlanePixels": 282
+      },
+      "sacrum": {
+        "firstZ": 63,
+        "lastZ": 151,
+        "firstPlanePixels": 0
+      },
+      "urinary_bladder": {
+        "firstZ": 51,
+        "lastZ": 79,
+        "firstPlanePixels": 0
+      }
+    },
+    "crossing": [
+      35,
+      36
+    ],
+    "measurements": {
+      "meanAbsoluteHuDifference": 161.627,
+      "bodyThresholdIou": 0.907159,
+      "highDensityIou": 0.139775,
+      "controlMedianHuDifference": 24.982,
+      "jumpRatio": 6.47,
+      "femurs": {
+        "femur_left": {
+          "planesAreaPixels": [
+            324,
+            491
+          ],
+          "iou": 0.623506
+        },
+        "femur_right": {
+          "planesAreaPixels": [
+            332,
+            517
+          ],
+          "iou": 0.635838
+        }
+      }
+    }
+  },
+  "resampled": {
+    "dimensions": [
+      160,
+      160,
+      271
+    ],
+    "spacingMm": [
+      3.0,
+      3.0,
+      3.0055350553505535
+    ],
+    "labels": {
+      "hip_left": {
+        "firstZ": 18,
+        "lastZ": 82,
+        "firstPlanePixels": 0
+      },
+      "hip_right": {
+        "firstZ": 18,
+        "lastZ": 80,
+        "firstPlanePixels": 0
+      },
+      "femur_left": {
+        "firstZ": 0,
+        "lastZ": 41,
+        "firstPlanePixels": 65
+      },
+      "femur_right": {
+        "firstZ": 0,
+        "lastZ": 40,
+        "firstPlanePixels": 65
+      },
+      "sacrum": {
+        "firstZ": 32,
+        "lastZ": 75,
+        "firstPlanePixels": 0
+      },
+      "urinary_bladder": {
+        "firstZ": 26,
+        "lastZ": 39,
+        "firstPlanePixels": 0
+      }
+    },
+    "crossing": [
+      17,
+      18
+    ],
+    "archivedBrowserInt16Sha256": "553a5a494b017f80e75b3482a45c56ae1dc49a8a9635770cd51a8e4cadd175a8",
+    "measurements": {
+      "meanAbsoluteHuDifference": 109.269,
+      "bodyThresholdIou": 0.91573,
+      "highDensityIou": 0.333333,
+      "controlMedianHuDifference": 26.301,
+      "jumpRatio": 4.155,
+      "femurs": {
+        "femur_left": {
+          "planesAreaPixels": [
+            74,
+            121
+          ],
+          "iou": 0.56
+        },
+        "femur_right": {
+          "planesAreaPixels": [
+            75,
+            122
+          ],
+          "iou": 0.58871
+        }
+      }
+    }
+  },
+  "decision": "reject as a continuous AP pelvis source; cause and inter-slab offset are not established"
+}
