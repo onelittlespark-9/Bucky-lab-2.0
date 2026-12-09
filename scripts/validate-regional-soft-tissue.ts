@@ -98,3 +98,4 @@ for(const view of ['AP','Lateral'] as const){
 assert.equal(count,RADIOGRAPHIC_POSITIONS.filter(p=>p.region!=='Chest'&&p.region!=='Abdomen').length);
 console.log('Validated '+count+' non-torso projections with shared synthetic outer soft tissue.');
 await import('./validate-elbow-detector-clearance');
+await import('./validate-elbow-shared-skin');

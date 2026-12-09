@@ -4,6 +4,9 @@ import {ELBOW_RECEPTOR_OFFSET_MM,type PosedElbow} from './mesh-elbow';
 // not a clinical recommendation, and the dial uses whole degrees.
 export const ELBOW_PLANE_CLEARANCE_MM=.25;
 export const ELBOW_AXIAL_DIAL_LIMIT_DEG=45;
+// Mesh containment, not a human range-of-motion limit. At a deeper bend
+// the approximate blend lets source structures pass through the skin.
+export const ELBOW_MAX_SHARED_FLEXION_DEG=100;
 
 /** Find the connected safe axial-rotation interval around zero, using
  * the actual bent exterior and internal triangles. Axial rotation leaves

@@ -93,6 +93,7 @@ try{
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').toDataURL()!==s,angled);
  const initial=await read();
  const slider=page.getByLabel(/Elbow flexion/);
+ if(await slider.getAttribute('max')!=='100')throw Error('Do not expose folds beyond the tested source flexion');
  await slider.fill('0');
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').toDataURL()!==s,initial);
  const extended=await read();

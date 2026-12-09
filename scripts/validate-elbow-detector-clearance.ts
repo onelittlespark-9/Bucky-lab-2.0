@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {ELBOW_PLANE_CLEARANCE_MM,elbowDetectorRotationLimits} from '../src/core/elbow-detector-clearance';
+import {ELBOW_MAX_SHARED_FLEXION_DEG,ELBOW_PLANE_CLEARANCE_MM,elbowDetectorRotationLimits} from '../src/core/elbow-detector-clearance';
 import {decodePackedElbow,elbowEnvelopeDisplay,poseElbowWithEnvelope,projectElbow,type ElbowSettings,type PosedElbow} from '../src/core/mesh-elbow';
 
 const model=decodePackedElbow(Uint8Array.from(await readFile('public/anatomy/regional/elbow-left.bin')).buffer);
@@ -15,9 +15,9 @@ assert.equal(elbowDetectorRotationLimits(point(0,0)).clearsAtNeutral,false);
 
 for(const view of ['AP','Lateral'] as const){
  let changed=0;
- for(const flexion of [0,15,30,60,90,110,130]){
+ for(const flexion of [0,15,30,60,90,95,ELBOW_MAX_SHARED_FLEXION_DEG]){
   const setup:ElbowSettings={view,flexion,rotation:0,patientX:0,patientY:0,kVp:57,mAs:3,sidCm:110,tubeAngleDeg:15,field,detector:{grid:false,seed:1}};
-  const neutral=poseElbowWithEnvelope(model,setup);
+  const neutral=poseElbowWithEnvelope(model,setup,'interpolated');
   const bounds=elbowDetectorRotationLimits(neutral);
   assert.ok(bounds.clearsAtNeutral&&bounds.min<=0&&bounds.max>=0);
   const {min,max}=bounds;
@@ -28,22 +28,22 @@ for(const view of ['AP','Lateral'] as const){
    const used=Math.max(min,Math.min(max,requested));
    if(requested!==used)changed++;
    for(const [x,y] of [[0,0],[35,-20]]){
-    const pose=poseElbowWithEnvelope(model,settingsAt(used,x,y));
+    const pose=poseElbowWithEnvelope(model,settingsAt(used,x,y),'interpolated');
     assert.ok(nearest(pose.positions)>=ELBOW_PLANE_CLEARANCE_MM-.0001,view+' '+flexion+'°/'+used+'° clips');
    }
   }
-  if(min>-45)assert.ok(nearest(poseElbowWithEnvelope(model,settingsAt(min-1)).positions)<ELBOW_PLANE_CLEARANCE_MM);
-  if(max<45)assert.ok(nearest(poseElbowWithEnvelope(model,settingsAt(max+1)).positions)<ELBOW_PLANE_CLEARANCE_MM);
+  if(min>-45)assert.ok(nearest(poseElbowWithEnvelope(model,settingsAt(min-1),'interpolated').positions)<ELBOW_PLANE_CLEARANCE_MM);
+  if(max<45)assert.ok(nearest(poseElbowWithEnvelope(model,settingsAt(max+1),'interpolated').positions)<ELBOW_PLANE_CLEARANCE_MM);
   if(view==='Lateral'&&flexion===90){
    assert.equal(max,17);
-   const previous=poseElbowWithEnvelope(model,settingsAt(45)),accepted=poseElbowWithEnvelope(model,settingsAt(max));
+   const previous=poseElbowWithEnvelope(model,settingsAt(45),'interpolated'),accepted=poseElbowWithEnvelope(model,settingsAt(max),'interpolated');
    assert.ok(nearest(previous.positions)<-150,'Must reproduce the measured source crossing');
    assert.equal(nearest(elbowEnvelopeDisplay(accepted,1).skin.positions),nearest(accepted.positions));
    const before=projectElbow(model,settingsAt(45),previous),after=projectElbow(model,settingsAt(max),accepted);
    assert.deepEqual(after.fieldMask,before.fieldMask);
    assert.notDeepEqual(after.lineIntegral,before.lineIntegral);
    assert.ok(after.lineIntegral.some(v=>v>.15));
-   console.log({rejectedRotation:45,legacyNearestMm:nearest(previous.positions),acceptedRotation:max,newNearestMm:nearest(accepted.positions)});
+   console.log({rejectedRotation:45,rejectedNearestMm:nearest(previous.positions),acceptedRotation:max,newNearestMm:nearest(accepted.positions)});
   }
  }
  assert.ok(view==='AP'?changed===0:changed>=6);
