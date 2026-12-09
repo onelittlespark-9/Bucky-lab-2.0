@@ -167,13 +167,19 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{view:posed.chestView,lateralTransfer:settings.detector?.scatterModel}):posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response};
 }
 
-const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();
+type ElbowEnvelope='legacy'|'interpolated';
+const elbowEnvelopeCaches={legacy:new WeakMap<ElbowModel,ElbowModel>(),interpolated:new WeakMap<ElbowModel,ElbowModel>()};
 /** Fit the envelope once in neutral coordinates, then articulate the same surface. */
-export function poseElbowWithEnvelope(model:ElbowModel,settings:ElbowSettings):PosedElbow{
+export function poseElbowWithEnvelope(model:ElbowModel,settings:ElbowSettings,envelope:ElbowEnvelope='legacy'):PosedElbow{
+ const elbowEnvelopeCache=elbowEnvelopeCaches[envelope];
  let full=elbowEnvelopeCache.get(model);
  if(!full){
   const neutral=poseElbow(model,{...settings,view:'AP',rotation:0,patientX:0,patientY:0,flexion:0,showMuscles:true});
-  const skin=buildSoftTissueEnvelope(neutral.positions,neutral.layers,5),pivot=model.medial.map((v,i)=>(v+model.lateral[i])/2);
+  // Small muscle tails escaped when only bone was preserved in the
+  // interpolated field. Retain the actual occupied source tissue too.
+  const options=envelope==='interpolated'?{interpolatedLimbBoneLayers:3,preserveSourceTissue:true}:undefined;
+  const skin=buildSoftTissueEnvelope(neutral.positions,neutral.layers,5,undefined,options);
+  const pivot=model.medial.map((v,i)=>(v+model.lateral[i])/2);
   const triangles=model.triangles.slice(),layer=Math.max(...new Set(model.triangles.map(t=>t.bone)))+1;
   for(let i=0;i<skin.length;i+=9){
    const point=(j:number):Point=>[pivot[0]-skin[j+1]/1000,pivot[1]+skin[j]/1000,pivot[2]+(skin[j+2]-ELBOW_RECEPTOR_OFFSET_MM)/1000];

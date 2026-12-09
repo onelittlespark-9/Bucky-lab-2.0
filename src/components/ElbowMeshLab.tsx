@@ -5,6 +5,7 @@ import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,elbowEnvelopeDisplay,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {elbowDetectorRotationLimits,ELBOW_AXIAL_DIAL_LIMIT_DEG,ELBOW_MAX_SHARED_FLEXION_DEG} from '../core/elbow-detector-clearance';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -15,11 +16,18 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  const [reviewed,setReviewed]=useState(false);
  const [mode,setMode]=useState<ExposureMode>('preset'),[showAOI,setShowAOI]=useState(false);
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
- const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:closedField(w,h),kVp:position.exposure.kVp,mAs:position.exposure.mAs,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:!!position.exposure.grid,seed:1,scatterStrength:.08}});
+ const [requested,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:closedField(w,h),kVp:position.exposure.kVp,mAs:position.exposure.mAs,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:!!position.exposure.grid,seed:1,scatterStrength:.08}});
  const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(1);
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);
- const posed=useMemo(()=>model?poseElbowWithEnvelope(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
+ const neutral=useMemo(()=>model?poseElbowWithEnvelope(model,{...requested,rotation:0,patientX:0,patientY:0},'interpolated'):null,[model,requested.view,requested.flexion]);
+ const limits=useMemo(()=>neutral?elbowDetectorRotationLimits(neutral):null,[neutral]);
+ const rotation=limits?Math.max(limits.min,Math.min(limits.max,requested.rotation)):requested.rotation;
+ const settings=useMemo(()=>({...requested,rotation}),[requested,rotation]);
+ const posed=useMemo(()=>model&&limits?.clearsAtNeutral?
+   (rotation||settings.patientX||settings.patientY?poseElbowWithEnvelope(model,settings,'interpolated'):neutral):null,
+   [model,limits,neutral,rotation,settings.patientX,settings.patientY]);
+ const rotationLimited=rotation!==requested.rotation;
  const anatomy=useMemo(()=>posed?elbowEnvelopeDisplay(posed,skinOpacity):null,[posed,skinOpacity]);
  const geometry={sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}};
  const preview=useMemo(()=>!exposed&&anatomy?renderRoomSurface(anatomy,geometry):null,[exposed,anatomy,settings.sidCm,settings.tubeAngleDeg]);
@@ -37,7 +45,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
   setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setSettings(s=>({...s,kVp:next==='manual'?m.kVp:position.exposure.kVp,mAs:next==='manual'?m.mAs:position.exposure.mAs,sidCm:next==='manual'?m.sidCm:position.exposure.sidCm,field:m.field,detector:{...s.detector!,grid:next==='manual'?m.grid:!!position.exposure.grid}}));}
  function update(p:Partial<ElbowSettings>){setExposed(false);setSettings(s=>({...s,...p}))}
  const sliders:[string,keyof Pick<ElbowSettings,'flexion'|'rotation'|'patientX'|'patientY'|'kVp'|'mAs'>,number,number,number][]=[
- ['Elbow flexion (°)','flexion',0,130,1],['Axial rotation relative to projection (°)','rotation',-45,45,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1]];
+ ['Elbow flexion (°)','flexion',0,ELBOW_MAX_SHARED_FLEXION_DEG,1],['Axial rotation relative to projection (°)','rotation',-ELBOW_AXIAL_DIAL_LIMIT_DEG,ELBOW_AXIAL_DIAL_LIMIT_DEG,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1]];
  return <section className="sim-workspace"><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model}/><div className="sim-workspace-grid"><div><p>Articulated left humerus, radius, ulna and 27 source muscle structures. Educational musculoskeletal projection: muscle deformation and attenuation are approximate; synthetic skin/fat-equivalent envelope, approximate material attenuation and divergent rays; approximate scatter and quantum noise; clinical pose validation remains outstanding.</p>
  {error?<div role="alert"><p>{error}</p><button onClick={()=>setRetry(v=>v+1)}>Retry anatomy loading</button></div>:!model?<p role="status">Loading regional anatomical model…</p>:null}
  <AcquisitionMode assisted={usedAid} onFresh={()=>{setSettings(s=>({...s,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,tubeAngleDeg:position.tubeAngleDeg}));switchMode('manual',true)}} mode={mode} showAOI={showAOI} onMode={switchMode} onAOI={v=>{setExposed(false);if(v)setUsedAid(true);setShowAOI(v)}}/>
@@ -49,11 +57,14 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={f=>update({field:f})}/>}
  {mode==='manual'&&!usedAid&&exposed&&result&&target&&<ExposureCritique position={position} settings={settings} target={target.field} basis={target.basis} w={w} h={h} result={result} reviewed={reviewed} onReview={()=>setReviewed(true)}/>}
  <p>Left · tabletop image receptor 30 × 24 cm · approximate musculoskeletal divergent-beam projection</p>
- <details><summary>Positioning adjustments</summary><div style={{display:'grid',gap:8}}>{sliders.map(([label,key,min,max,step])=><label key={key}>{label}: <b>{settings[key]}</b><input type="range" min={min} max={max} step={step} value={settings[key]} onChange={e=>update({[key]:Number(e.target.value)})}/></label>)}
- </div></details>{!exposed&&<details><summary>Anatomy display</summary><button type="button" onClick={()=>setSkinOpacity(v=>v===1?0:1)}>{skinOpacity===1?'Show internal anatomy':'Show patient surface'}</button><label>Skin opacity <input aria-label="Elbow skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label></details>}
+ <details><summary>Positioning adjustments</summary><div style={{display:'grid',gap:8}}>{sliders.map(([label,key,min,max,step])=><label key={key}>{label}: <b>{settings[key]}</b><input type="range" min={min} max={max} step={step} value={requested[key]} onChange={e=>update({[key]:Number(e.target.value)})}/></label>)}
+ </div><small>Flexion is limited to 100° in this model. Deeper bends fold the displayed skin into the arm.</small></details>
+ {rotationLimited&&<p role="status" data-testid="elbow-detector-limit">Requested {requested.rotation}°. Rotation stops at {rotation}° for this bend so the arm stays above the detector. This is a limit of the model, not a clinical angle.</p>}
+ {limits&&!limits.clearsAtNeutral&&<p role="alert">This bend does not clear the detector. Adjust elbow flexion before exposing.</p>}
+ {!exposed&&<details><summary>Anatomy display</summary><button type="button" onClick={()=>setSkinOpacity(v=>v===1?0:1)}>{skinOpacity===1?'Show internal anatomy':'Show patient surface'}</button><label>Skin opacity <input aria-label="Elbow skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label></details>}
  <div className="stage-actions"><button onClick={()=>setExposed(false)}>Position</button></div>
  {exposed&&mode==='manual'&&!usedAid&&reviewed&&<details><summary>Compare with clinical reference</summary><ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/></details>}
  {showAOI&&<details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>}
  <small>Source: <a href="https://github.com/lucgrn3/anatomy-models">Anatomy 3D models / Data Value Consulting</a>, CC BY-SA 4.0. <a href="/anatomy/radregistry-source/SOURCE.txt">Attribution</a> · <a href="/anatomy/radregistry-source/credits.json">Per-structure credits</a> · <a href="/anatomy/radregistry-source/LICENSE">Licence</a>.</small>
- </div><div><TechniqueConsole doseField={settings.field} doseResult={result} mode={mode} position={position} kvp={settings.kVp} mas={settings.mAs} sid={settings.sidCm??position.exposure.sidCm} grid={settings.detector?.grid??false} onGrid={v=>update({detector:{...settings.detector!,grid:v}})} onSid={v=>update({sidCm:v})} onKvp={v=>update({kVp:v})} onMas={v=>update({mAs:v})} onExpose={()=>{if(!collimationOpen(settings.field))return;setReviewed(false);if(mode==='preset')setUsedAid(true);setSettings(s=>({...s,detector:{...s.detector!,seed:(s.detector?.seed??1)+1}}));setExposed(true)}} unavailable={!!error} ready={!!model&&!error} exposed={exposed} onAccept={onAccept} onRepeat={()=>setExposed(false)} exposeLabel="Expose skeletal model"/></div></div></section>;
+ </div><div><TechniqueConsole doseField={settings.field} doseResult={result} mode={mode} position={position} kvp={settings.kVp} mas={settings.mAs} sid={settings.sidCm??position.exposure.sidCm} grid={settings.detector?.grid??false} onGrid={v=>update({detector:{...settings.detector!,grid:v}})} onSid={v=>update({sidCm:v})} onKvp={v=>update({kVp:v})} onMas={v=>update({mAs:v})} onExpose={()=>{if(!posed||!collimationOpen(settings.field))return;setReviewed(false);if(mode==='preset')setUsedAid(true);setSettings(s=>({...s,detector:{...s.detector!,seed:(s.detector?.seed??1)+1}}));setExposed(true)}} unavailable={!!error} ready={!!posed&&!error} exposed={exposed} onAccept={onAccept} onRepeat={()=>setExposed(false)} exposeLabel="Expose skeletal model"/></div></div></section>;
 }
