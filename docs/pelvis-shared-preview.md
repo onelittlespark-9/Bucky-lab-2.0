@@ -152,3 +152,44 @@ spatial measurement of cortical thickness, cancellous structure or marrow.
 Switching scatter cannot supply that information; don't paint it from a
 reference or substitute an unrelated CT. Pelvis remains positioning-only
 in the standard application and this comparison does not qualify it.
+
+## Pubic symphysis: trace superimposition before adjusting contrast
+
+After preparing the native-contour candidate, run:
+
+```sh
+node --import tsx scripts/trace-pelvis-symphysis.ts
+PELVIS_TRACE_SYMPHYSIS=1 node scripts/validate-shared-pelvis-browser.mjs
+```
+
+In the local preview, take the neutral test exposure and select **Show
+measured detector patches**. Amber shows two 3×3 samples in the projected
+joint; cyan marks the comparison patches on either side. The toggle does
+not alter the radiograph, and is hidden after moving the patient or leaving
+the exposure. The optional local receipt must match the candidate hash and
+the test geometry. Neither it nor any image is packaged for deployment.
+
+The atlas groups both hip bones and the sacrum/coccyx under one label.
+The audit separates its three connected triangle shells without altering any
+coordinates and traces independent rays through each shell. Summed paths at
+the 54 sampled detector rays agree with the second, layer-based audit within
+0.01 mm. At both joint patches the ray paths through the two hip bone shells
+sum to zero. The upper patch nevertheless crosses **9.74 mm** of posterior
+sacrum/coccyx on average; the lower patch crosses **0 mm**. The upper joint
+is not fused in this mesh: posterior bone can cover its projection.
+
+| Joint patch | Primary log attenuation separation | Baseline separation (8-bit) | Transmitted separation (8-bit) |
+| --- | ---: | ---: | ---: |
+| Upper, with posterior overlap | 0.214 | 2.1 | 6.2 |
+| Lower, no sampled posterior overlap | 0.537 | 9.0 | 16.4 |
+
+Separation is the mean of the two side patches minus the joint's mean.
+The two display columns use expected signals to remove noise from the
+measurement, not from the actual exposure. The upper contrast deficit is
+already present before detector processing. In the [acquired AP reference
+from RadsWiki](https://commons.wikimedia.org/wiki/File:Normal-pelvis-001.jpg)
+the joint is more distinct; it is another person and not a registered target.
+Neither these display values nor the atlas shell separation is a clinical
+joint-width or image acceptance threshold. Do not erase the posterior
+bone, paint a dark line, or change the routine AP angle to match the
+reference. Source material detail and comparative acceptance remain open.
