@@ -90,6 +90,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
     <FixFrame frame={image} showPoints={reveal} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
     {reveal&&exercise.id==='wrist-centring'&&<p data-testid="position-fix-centring-distance">Midcarpal dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
+    {reveal&&exercise.id==='ankle-centring'&&<p data-testid="position-fix-ankle-offset">Talar dot, side to side from the field cross: <strong>{status?'updating…':ankleOffset(image)}</strong> now; <strong>{ankleOffset(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>{setError('');setStatus('Preparing simulated X-ray…');setMovement(v=>({...v}));}}>Retry image</button></>}
    </div>
@@ -111,6 +112,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
+   {exercise.id==='ankle-centring'&&<p>The blue dot marks the centre of the model talus’s projected outline bounds, and the white cross marks the field centre. Compare their sideways separation. Move the whole leg, leaving rotation and tube angle unchanged. This is not a measurement of the joint space or a clinical centring target.</p>}
    {exercise.exam==='knee-lateral'&&<p>The two dots mark the sampled edges of the model’s femoral condyles. Compare their sideways or vertical separation.</p>}
    <p><a href={exercise.source} target="_blank" rel="noopener noreferrer">Read the positioning evidence</a></p>
    <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise,true));setStatus('Recalculating X-ray…');setAnswer('');}}>Try the worked setup</button></div>
@@ -119,6 +121,12 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p className="subtle">Educational simulations, not clinical reference X-rays. The worked setup is specific to this model; appearance and positioning requirements vary. This activity does not count as manual exam practice.</p>
   <button type="button" onClick={()=>onPractise(exercise.exam)}>Practise this examination in Radiography</button>
  </section>;
+}
+function ankleOffset(frame?:Frame){
+ const [point,target]=frame?.points??[];
+ if(!frame||!point||target?.kind!=='target')return 'not available';
+ const mm=Math.round((point.x-target.x)*frame.width);
+ return mm===0?'0 mm sideways':Math.abs(mm)+' mm to the '+(mm<0?'left':'right');
 }
 function centringDistance(frame?:Frame){
  const [point,target]=frame?.points??[];

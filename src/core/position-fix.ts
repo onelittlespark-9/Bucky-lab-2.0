@@ -17,7 +17,7 @@ export const POSITION_FIX_CASES:readonly Case[]=[
  {id:'wrist-rotation',exam:'wrist-lateral',name:'Lateral wrist: forearm rotated',problem:'The distal radius and ulna do not have the expected lateral relationship.',watch:'Look at the distal radius and ulna and compare the pisiform with the scaphoid and capitate. Do not decide from only one outline.',steps:'Rotate the forearm and hand together in small steps. Avoid twisting just the hand at the wrist. Compare the carpal and distal forearm relationships with the worked image.',control:'rotation',fault:{rotation:-19},source:wrist},
  {id:'wrist-centring',exam:'wrist-lateral',name:'Lateral wrist: joint too close to field edge',problem:'The wrist is near the edge even though the image is approximately side-on.',watch:'Locate the distal radius, carpus and base of the metacarpals before deciding which way to move.',steps:'Move the entire wrist and forearm together towards the field centre. Do not change their rotation to solve a centring problem. Recheck that the required distal forearm and carpal anatomy are included.',control:'axial',fault:{axial:63},source:wrist},
  {id:'ankle-rotation',exam:'ankle-mortise',name:'Ankle mortise: joint space obscured',problem:'The starting view is closer to AP than the target mortise, with more lateral overlap.',watch:'Compare the tibiotalar and lateral joint spaces and the overlap of the distal tibia and fibula.',steps:'Rotate the whole lower limb medially towards a mortise view rather than twisting just the foot. Compare small adjustments: the aim is to see the joint space, not to force a universal angle or remove every trace of overlap.',control:'rotation',fault:{rotation:-16},source:ankle},
- {id:'ankle-centring',exam:'ankle-mortise',name:'Ankle mortise: joint off-centre',problem:'The mortise is angled sensibly but the joint is too close to one side of the field.',watch:'Locate the talar dome and both malleoli. See whether the joint moves together when you drag, without changing its shape.',steps:'Move the leg across the field until the ankle joint is centred. Keep rotation and tube angle still. Check both malleoli and the joint space after the move.',control:'across',fault:{across:62},source:ankle},
+ {id:'ankle-centring',exam:'ankle-mortise',name:'Ankle mortise: joint off-centre',problem:'The mortise is angled sensibly but the joint is too close to one side of the field.',watch:'Locate the talar dome and both malleoli. See whether the joint moves together when you drag, without changing its shape.',steps:'Move the leg across the field until the ankle joint is centred. Keep rotation and tube angle still. Check both malleoli and the joint space after the move.',control:'across',fault:{across:62},reference:{across:9},source:ankle},
 ];
 export const FIX_LIMITS:Record<Key,number>={rotation:35,across:75,axial:75,angle:24};
 export function clampAdjustment(key:Key,value:number){return Number.isFinite(value)?Math.round(Math.max(-FIX_LIMITS[key],Math.min(FIX_LIMITS[key],value))):0;}
@@ -41,13 +41,30 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
  const res=projectElbow(noElbow,{view:'AP',rotation:m.rotation,flexion,patientX:m.across,patientY:axial,tubeAngleDeg:m.angle,sidCm:p.exposure.sidCm,
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08},
   field},posed,{width:w,height:h});
- const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
+ const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):c.id==='ankle-centring'?ankleCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
  return {res,posed,points};
 }
 export type FixPoint={x:number;y:number;label:string;kind?:'target'};
 function projectFixPoint(x:number,y:number,z:number,angle:number,w:number,h:number,sidCm:number){
  const sid=Math.max(700,sidCm*10),scale=sid/Math.max(1,sid-z);
  return {x:(w/2+x*scale)/w,y:(h/2-(y+z*Math.tan(angle*Math.PI/180))*scale)/h};
+}
+function fieldCentrePoint(field:ElbowField,w:number,h:number):FixPoint{
+ return {x:(field.x+field.width/2)/w,y:(field.y+field.height/2)/h,label:'Exposure field centre',kind:'target'};
+}
+function ankleCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField):FixPoint[]{
+ // TA2 1448: left talus. Use the projected bounds of the posed bone as
+ // a repeatable landmark, not a joint line, dome, or clinical centring point.
+ const layer=model.registration?.bones.indexOf('ta2-1448.l')??-1;
+ if(layer<0)return [];
+ let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+ for(let i=0;i<posed.layers.length;i++)if(posed.layers[i]===layer)
+  for(let j=i*9;j<i*9+9;j+=3){
+   const {x,y}=projectFixPoint(posed.positions[j]!,posed.positions[j+1]!,posed.positions[j+2]!,angle,w,h,sidCm);
+   xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+  }
+ if(!(xmax>xmin&&ymax>ymin))return [];
+ return [{x:(xmin+xmax)/2,y:(ymin+ymax)/2,label:'Model talus bounds centre'},fieldCentrePoint(field,w,h)];
 }
 function wristCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField):FixPoint[]{
  // Lunate and capitate labels from the same atlas used for the exposure.
@@ -67,7 +84,7 @@ function wristCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegi
  const [x,y,z]=centres[0]!.map((v,i)=>(v+centres[1]![i]!)/2);
  if(![x,y,z].every(Number.isFinite))return [];
  return [{...projectFixPoint(x!,y!,z!,angle,w,h,sidCm),label:'Model midcarpal region'},
-         {x:(field.x+field.width/2)/w,y:(field.y+field.height/2)/h,label:'Exposure field centre',kind:'target'}];
+         fieldCentrePoint(field,w,h)];
 }
 function kneeContourPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,edge:'posterior'|'inferior',angle:number,w:number,h:number,sidCm:number):FixPoint[]{
  const hinge=model.registration?.hinge,layer=model.registration?.bones.indexOf('ta2-1360.l')??-1;

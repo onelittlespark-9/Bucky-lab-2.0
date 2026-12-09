@@ -42,6 +42,38 @@ try{
    const opposite=positionFixImage(c,m,{...b,axial:-a.axial});
    assert.ok(dy(old)>0&&dy(opposite)<0,'Wrong-direction correction can put the landmark on the opposite side of the beam');
    console.log(c.id,'midcarpal offset mm',distance(old).toFixed(2),'→',distance(fixed).toFixed(2));
+  }else if(c.id==='ankle-centring'){
+   for(const f of frames)assert.deepEqual(f.points.map(x=>x.label),['Model talus bounds centre','Exposure field centre']);
+   assert.deepEqual(old.points[1],fixed.points[1]);
+   const offset=(f:typeof old)=>(f.points[0]!.x-f.points[1]!.x)*f.res.width;
+   const talus=m.registration!.bones.indexOf('ta2-1448.l');
+   assert.ok(talus>=0);
+   // Independent projection of the active talus vertices; only the rendered
+   // receptor defines positions. No offset is read from the exercise slider.
+   const sid=p.exposure.sidCm*10;
+   for(const f of frames){
+    let min=Infinity,max=-Infinity;
+    for(let i=0;i<f.posed.layers.length;i++)if(f.posed.layers[i]===talus){
+     for(let j=i*9;j<i*9+9;j+=3){
+      const projected=f.res.width/2+f.posed.positions[j]!*sid/(sid-f.posed.positions[j+2]!);
+      min=Math.min(min,projected);max=Math.max(max,projected);
+     }
+    }
+    const pt=f.points[0]!,index=Math.floor(pt.y*f.res.height)*f.res.width+Math.floor(pt.x*f.res.width);
+    assert.ok(Math.abs((min+max)/2-pt.x*f.res.width)<1e-8);
+    assert.ok(min<max&&f.res.fieldMask[index]&&f.res.lineIntegral[index]!>.1);
+   }
+   const partial=positionFixImage(c,m,{...b,across:30});
+   const worse=positionFixImage(c,m,{...b,across:75});
+   const over=positionFixImage(c,m,{...b,across:-62});
+   assert.ok(offset(worse)>offset(old)&&offset(old)>offset(partial)&&offset(partial)>offset(fixed)&&offset(over)<0);
+   assert.ok(offset(old)>55&&Math.abs(offset(fixed))<1);
+   assert.deepEqual(partial.points[1],fixed.points[1]);
+   assert.deepEqual(over.points[1],fixed.points[1]);
+   assert.deepEqual(old.res.fieldMask,over.res.fieldMask);
+   const missing=positionFixImage(c,{...m,registration:{...m.registration!,bones:m.registration!.bones.map((name,i)=>i===talus?'unknown':name)}},b);
+   assert.deepEqual(missing.points,[],'Do not estimate a talus landmark from unknown anatomy');
+   console.log(c.id,'talar horizontal offset mm',offset(old).toFixed(2),'→',offset(fixed).toFixed(2),'overcorrected',offset(over).toFixed(2));
   }else if(c.exam!=='knee-lateral'){
    assert.deepEqual(old.points,[]);
    assert.deepEqual(fixed.points,[]);
