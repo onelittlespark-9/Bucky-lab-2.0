@@ -1,3 +1,7 @@
+import {renderRoomSurface} from "../src/core/room-surface-projection";
+import {supportHandAtTabletop} from "../src/core/hand-detector-support";
+import {detectorHousing,roomTabletop} from "../src/core/room-geometry";
+import {nearestSkinInFootprint} from "../src/core/lateral-detector-contact";
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {atlasTorsoDisplay,decodeRegionalMesh,poseRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
@@ -177,3 +181,87 @@ for(const view of ['PA','Oblique'] as const)for(const flexion of [0,20]){
  assert.deepEqual(b.fieldMask,a.fieldMask);
  assert.ok(b.lineIntegral.some((v,i)=>Math.abs(v-a.lineIntegral[i])>.1));
 }
+
+// Actual PA and oblique poses can touch different finite hardware. Check
+// both footprints, and compare unchanged collimation with the shifted rays.
+for(const id of ['hand-pa','hand-oblique']){
+ const p=RADIOGRAPHIC_POSITIONS.find(p=>p.id===id)!;
+ const [width,height]=regionalDetectorCm(p).map(v=>10*v);
+ const g={detectorWidthMm:width,detectorHeightMm:height,beam:p.beam};
+ const blocks=[detectorHousing(g),roomTabletop(g,false)];
+ const depths=(a:Float32Array)=>blocks.map(s=>{
+  const q=nearestSkinInFootprint(a,s);
+  return q?q[2]-s.centre[2]-s.size[2]/2:Infinity;
+ });
+ let moved=0;
+ for(const rotation of [-45,-25,0,25,45])for(const [x,y] of [[0,0],[-50,65],[50,-65],[-100,100],[100,-100]]){
+  const raw=poseRegionalMesh(updated,'Hand',p.projection,rotation,x,y);
+  const old=depths(raw.positions);
+  const {pose,correctionMm}=supportHandAtTabletop(raw,id,g);
+  assert.ok(Math.abs(correctionMm-Math.max(0,.25-Math.min(...old)))<1e-7);
+  assert.ok(depths(pose.positions).every(d=>d>=.2499));
+  if(!correctionMm){assert.equal(pose,raw);continue;}
+  moved++;
+  assert.equal(pose.layers,raw.layers);
+  for(let i=0;i<raw.positions.length;i+=3){
+   const a=raw.positions,b=pose.positions;
+   if(a[i]!==b[i]||a[i+1]!==b[i+1]||Math.abs(b[i+2]-a[i+2]-correctionMm)>1e-4)throw Error('Hand pose changed shape during support correction');
+  }
+  if((id==='hand-pa'&&rotation===25&&x===-50)||(id==='hand-oblique'&&rotation===0&&x===0)){
+   if(id==='hand-pa')assert.ok(old[0]<-20&&old[1]<0);
+   else assert.ok(old[0]>0&&old[1]<-9,'Default oblique must reproduce a tabletop-only collision');
+   assert.equal(supportHandAtTabletop(raw,'wrist-pa',g).pose,raw);
+   assert.equal(supportHandAtTabletop(raw,id,{...g,beam:'horizontal'}).pose,raw);
+   const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
+   const settings={view:'AP' as const,rotation,flexion:0,patientX:x,patientY:y,kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,tubeAngleDeg:p.tubeAngleDeg,field:{x:0,y:0,width,height}};
+   const before=projectElbow(dummy,settings,raw,{width,height});
+   const after=projectElbow(dummy,settings,pose,{width,height});
+   assert.deepEqual(before.fieldMask,after.fieldMask);
+   const changed=before.lineIntegral.filter((v,i)=>Math.abs(v-after.lineIntegral[i])>.12).length;
+   assert.ok(changed>500);
+   console.log(id,old.map(v=>v.toFixed(2)),depths(pose.positions).map(v=>v.toFixed(2)),{changed});
+  }
+ }
+ const hinge=updated.registration?.hinge;
+ assert.ok(hinge,'Check the hand’s registered articulation as well as rigid rotation');
+ for(const flexion of [-35,20,60]){
+  const raw=poseRegionalMesh(updated,'Hand',p.projection,25,-50,65,flexion,hinge.distalLayers,hinge.pivot,hinge.axis,hinge.distalDirection);
+  const {pose,correctionMm}=supportHandAtTabletop(raw,id,g);
+  assert.ok(depths(pose.positions).every(d=>d>=.2499));
+  // Articulation must be preserved: the post-hinge correction is a single
+  // common Z translation across every hand and forearm vertex.
+  for(let i=2;i<raw.positions.length;i+=3)if(Math.abs(pose.positions[i]-raw.positions[i]-correctionMm)>1e-4)throw Error('Support must not alter joint flexion');
+ }
+ const neutral=poseRegionalMesh(updated,'Hand',p.projection,0,0,0);
+ if(id==='hand-pa')assert.equal(supportHandAtTabletop(neutral,id,g).pose,neutral);
+ assert.ok(moved>5);
+}
+
+// Recreate the exact previous envelope (same seed geometry, resolution and
+// padding; only disable the opt-in linked to the label). Trace the visual
+// witness and detector primary in the same unshifted aperture.
+const previousMesh=withRegionalEnvelope({...mesh,registration:{...registration,
+ muscles:registration.muscles.map(n=>n==='ta2-2491.l'?'legacy-unsplit-seed':n)}});
+const oblique=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='hand-oblique')!;
+const [width,height]=regionalDetectorCm(oblique).map(v=>10*v),sid=10*oblique.exposure.sidCm;
+const supportGeometry={detectorWidthMm:width,detectorHeightMm:height,beam:oblique.beam};
+const opticalGeometry={...supportGeometry,sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:oblique.tubeAngleDeg,field:{x:0,y:0,width:100,height:100}};
+const bridgeSettings={view:'AP' as const,rotation:0,flexion:0,patientX:0,patientY:0,kVp:oblique.exposure.kVp,mAs:oblique.exposure.mAs,sidCm:sid/10,tubeAngleDeg:oblique.tubeAngleDeg,field:{x:0,y:0,width,height}};
+const [legacy,candidate]=[previousMesh,updated].map(m=>{
+ const {pose,correctionMm}=supportHandAtTabletop(poseRegionalMesh(m,'Hand',oblique.projection,0,0,0),oblique.id,supportGeometry);
+ const preview=renderRoomSurface(atlasTorsoDisplay(pose,m.registration!,true,1),opticalGeometry);
+ const detector=projectElbow(dummy,bridgeSettings,pose,{width,height});
+ return {pose,correctionMm,preview,detector};
+});
+assert.equal(candidate.correctionMm,legacy.correctionMm);
+assert.deepEqual(candidate.pose.positions.subarray(0,mesh.positions.length),legacy.pose.positions.subarray(0,mesh.positions.length),'The bridge fix must not move or delete native structures');
+assert.deepEqual(candidate.detector.fieldMask,legacy.detector.fieldMask);
+assert.ok(candidate.preview.visible/legacy.preview.visible>.97,'Preserve the rest of the oblique silhouette');
+for(const [x,y] of [[108,31],[108,32],[110,32],[108,36],[110,36]]){
+ const i=y*width+x;
+ assert.equal(legacy.preview.data[i*4+3],255);
+ assert.ok(legacy.detector.lineIntegral[i]>.015);
+ assert.equal(candidate.preview.data[i*4+3],0);
+ assert.equal(candidate.detector.lineIntegral[i],0);
+}
+console.log('Default oblique: five former skin-only bridge rays are now empty in both the tube-eye and primary exposure');

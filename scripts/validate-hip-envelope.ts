@@ -1,3 +1,6 @@
+import {detectorHousing,roomTabletop} from "../src/core/room-geometry";
+import {nearestSkinInFootprint} from "../src/core/lateral-detector-contact";
+import {supportApHip} from "../src/core/ap-hip-support";
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {decodeRegionalMesh,poseRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
@@ -75,3 +78,57 @@ const b=projectElbow(dummy,settings,moved,{width,height});
 assert.deepEqual(a.fieldMask,b.fieldMask,'Motion should not move the detector field');
 assert.ok(a.lineIntegral.filter((v,i)=>Math.abs(v-b.lineIntegral[i])>.12).length>500,'Actual hip image must follow shared patient positioning');
 console.log('Hip shared skin: %s closed outward triangles; exposure follows positioning',skin.length/9);
+
+// The contact solver must respect finite surfaces and keep the exact same
+// posed tissues in the room, teaching geometry and projection.
+const g={detectorWidthMm:width,detectorHeightMm:height,beam:p.beam};
+const housing=detectorHousing(g),table=roomTabletop(g,false);
+const supports=[housing,table];
+const depths=(pose:ReturnType<typeof poseRegionalMesh>)=>supports.map(s=>{
+ const q=nearestSkinInFootprint(pose.positions,s);
+ return q?q[2]-(s.centre[2]+s.size[2]/2):Infinity;
+});
+const neutral=supportApHip(pose,p.id,g);
+assert.equal(neutral.pose,pose,'Neutral hip must not move');
+assert.equal(neutral.correctionMm,0);
+let corrections=0;
+for(const rotation of [-45,-40,-25,0,25,40,45]){
+ for(const [x,y] of [[0,0],[-50,65],[50,-65],[25,0]]){
+  const raw=poseRegionalMesh(mesh,'Hip',p.projection,rotation,x,y),before=depths(raw);
+  const supported=supportApHip(raw,p.id,g),after=depths(supported.pose);
+  const expected=Math.max(0,.25-Math.min(...before));
+  assert.ok(Math.abs(supported.correctionMm-expected)<1e-5);
+  assert.ok(after.every(d=>d>=.2499),`Support penetration after correction at ${rotation},${x},${y}: ${after}`);
+  if(!expected){assert.equal(supported.pose,raw);continue;}
+  corrections++;
+  assert.equal(supported.pose.layers,raw.layers);
+  assert.notEqual(supported.pose.positions,raw.positions);
+  for(let i=0;i<raw.positions.length;i+=3){
+   const q=supported.pose.positions,p=raw.positions;
+   if(q[i]!==p[i]||q[i+1]!==p[i+1]||Math.abs(q[i+2]-p[i+2]-expected)>1e-4)throw Error('The contact correction must be a common rigid move');
+  }
+  if(rotation===40&&x===0){
+   assert.ok(before[0]<-50,'The original rotated pose must reproduce the housing intersection');
+   assert.equal(supportApHip(raw,'hip-horizontal-beam-setup',g).pose,raw);
+   assert.equal(supportApHip(raw,p.id,{...g,beam:'horizontal'}).pose,raw);
+   const beforeImage=projectElbow(dummy,settings,raw,{width,height});
+   const afterImage=projectElbow(dummy,settings,supported.pose,{width,height});
+   assert.deepEqual(beforeImage.fieldMask,afterImage.fieldMask);
+   const changed=beforeImage.lineIntegral.filter((v,i)=>Math.abs(v-afterImage.lineIntegral[i])>.12).length;
+   assert.ok(changed>500,'Actual primary detector rays must follow the supported patient');
+   console.log('Hip +40° closest housing: %s → %s mm; %s primary samples changed',before[0].toFixed(2),after[0].toFixed(2),changed);
+  }
+ }
+}
+assert.ok(corrections>=5);
+
+// A triangle can cross the tabletop footprint with no vertex inside it.
+// The exact footprint intersection, not the deepest off-table vertex,
+// sets the correction. The face cannot collide with the narrower housing.
+const sideTriangle:typeof pose={...pose,positions:new Float32Array([190,-400,-70,280,40,-80,190,400,-70])};
+assert.equal(nearestSkinInFootprint(sideTriangle.positions,housing),null);
+const tabletopOnly=supportApHip(sideTriangle,p.id,g);
+assert.ok(tabletopOnly.correctionMm>40&&tabletopOnly.correctionMm<47);
+assert.ok(Math.abs(depths(tabletopOnly.pose)[1]-.25)<1e-5);
+const offTable={...sideTriangle,positions:Float32Array.from(sideTriangle.positions,(value,i)=>i%3===0?value+180:value)};
+assert.equal(supportApHip(offTable,p.id,g).pose,offTable);
