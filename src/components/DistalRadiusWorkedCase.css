@@ -1,0 +1,23 @@
+.wrist-worked-case{margin:22px 0;padding:clamp(12px,3vw,22px);border:1px solid #446783;border-radius:14px;background:#0b1827}
+.wrist-worked-case h3{font-size:clamp(21px,4vw,29px);line-height:1.19;margin:9px 0}
+.wrist-worked-case p,.wrist-worked-case li{line-height:1.55}
+.wrist-worked-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2.5vw,18px);max-width:650px;margin:16px auto}
+.wrist-worked-figure{margin:0;min-width:0}
+.wrist-worked-figure h4{margin:0 0 7px;font-size:clamp(12px,2.4vw,16px)}
+.wrist-worked-film{position:relative;overflow:hidden;background:#040707;border:1px solid #385670;border-radius:9px}
+.wrist-worked-film img{position:absolute;height:auto;max-width:none;display:block}
+.wrist-worked-film>p{margin:12px;font-size:12px}
+.wrist-worked-figure figcaption{margin:7px 0;font-size:12px;line-height:1.45;color:#b4c7d8;overflow-wrap:anywhere}
+.wrist-worked-marker{position:absolute;transform:translate(-50%,-50%);border:2px solid #a3fff3;border-radius:50%;box-shadow:0 0 0 1px #0c1720;width:27%;height:18%}
+.wrist-worked-marker>span{position:absolute;top:100%;left:50%;transform:translate(-50%,3px);text-align:center;background:#061624;color:#d7fff8;border:1px solid #88e2d9;border-radius:4px;padding:3px 5px;font-size:clamp(10px,2vw,13px);line-height:1.2;width:max-content;max-width:31vw}
+.wrist-worked-case fieldset{min-width:0;margin:16px 0 12px;padding:0;border:0}
+.wrist-worked-case legend{color:#eaf4ff;font-weight:700;margin-bottom:5px;padding:0}
+.wrist-worked-option{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;margin:5px 0;border:1px solid #375875;border-radius:8px;color:#e2eef8;line-height:1.3;cursor:pointer}
+.wrist-worked-option input{margin:0;accent-color:#79cfe0;flex:none}
+.wrist-worked-option:has(input:checked){background:#17384f;border-color:#79cfe0}
+.wrist-worked-option:focus-within{outline:2px solid #9fe4ef;outline-offset:2px}
+.wrist-worked-actions{display:flex;gap:8px;flex-wrap:wrap}
+.wrist-worked-feedback{margin-top:12px;padding:6px 14px;border-radius:9px;background:#101f30;border-left:3px solid #71c9d9}
+.wrist-worked-feedback ol{padding-left:21px;color:#d0dfeb}
+.wrist-worked-feedback li{margin-bottom:8px}
+@media(max-width:600px){.wrist-worked-figure h4{min-height:2.4em}}
