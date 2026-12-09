@@ -4,7 +4,7 @@ import {fillProximalFootCalf,manifoldRegionalEnvelope,manifoldJointEnvelope} fro
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;facialBoneLayers?:number}){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;splitSeedLayers?:ReadonlySet<number>;facialBoneLayers?:number}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
@@ -24,6 +24,7 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
   const isBone=!!boneSupport&&layer<boneLayers!;
   function mark(i:number){occupied[i]=1;if(isBone)boneSupport![i]=1;}
   lo.fill(Infinity);hi.fill(-Infinity);
+  const split=options?.splitSeedLayers?.has(layer)?new Map<number,number[]>():undefined;
   for(const i of group){
    const o=i*9,p=positions,ax=(p[o]-origin[0])/step,ay=(p[o+1]-origin[1])/step,az=(p[o+2]-origin[2])/step;
    const bx=(p[o+3]-origin[0])/step,by=(p[o+4]-origin[1])/step,bz=(p[o+5]-origin[2])/step,cx=(p[o+6]-origin[0])/step,cy=(p[o+7]-origin[1])/step,cz=(p[o+8]-origin[2])/step;
@@ -31,12 +32,24 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
    if(Math.abs(d)>1e-8)for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)));z<=Math.min(nz-1,Math.floor(Math.max(az,bz,cz)));z++)for(let y=Math.max(0,Math.ceil(Math.min(ay,by,cy)));y<=Math.min(ny-1,Math.floor(Math.max(ay,by,cy)));y++){
     const u=((y-ay)*(cz-az)-(z-az)*(cy-ay))/d,v=((by-ay)*(z-az)-(bz-az)*(y-ay))/d;
     if(u<-.000001||v<-.000001||u+v>1.000001)continue;
-    const x=ax+u*(bx-ax)+v*(cx-ax),k=z*ny+y;lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
+    const x=ax+u*(bx-ax)+v*(cx-ax),k=z*ny+y;
+    if(split){const hits=split.get(k);if(hits)hits.push(x);else split.set(k,[x]);}
+    else{lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);}
    }
    // Retain thin structures even if their triangles miss a scanline.
    for(const [x,y,z] of [[ax,ay,az],[bx,by,bz],[cx,cy,cz]])mark(at(Math.round(x),Math.round(y),Math.round(z)));
   }
-  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){const k=z*ny+y;if(!Number.isFinite(lo[k]))continue;for(let x=Math.max(0,Math.floor(lo[k]));x<=Math.min(nx-1,Math.ceil(hi[k]));x++)mark(at(x,y,z));}
+  if(split)for(const [k,hits] of split){
+   hits.sort((a,b)=>a-b);
+   const unique=hits.filter((x,i)=>i===0||x-hits[i-1]>1e-5);
+   const row=k*nx;
+   // A shared edge can hit twice. An unpaired/open row retains its
+   // sampled surface but must not invent a solid across separated digits.
+   if(unique.length%2)for(const x of unique)mark(row+Math.round(x));
+   else for(let i=0;i<unique.length;i+=2)
+    for(let x=Math.max(0,Math.floor(unique[i]));x<=Math.min(nx-1,Math.ceil(unique[i+1]));x++)mark(row+x);
+  }
+  else for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){const k=z*ny+y;if(!Number.isFinite(lo[k]))continue;for(let x=Math.max(0,Math.floor(lo[k]));x<=Math.min(nx-1,Math.ceil(hi[k]));x++)mark(at(x,y,z));}
  }
  let mask=occupied;
  for(let pass=0;pass<margin;pass++){
