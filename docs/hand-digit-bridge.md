@@ -19,3 +19,19 @@ one closed component, 218,632 triangles compared with 219,616 before,
 and tested source bone containment is maintained. Existing longitudinal
 digit-gap and flexion checks remain in the repository build. The fix makes
 no claim of clinical validation or a realistic whole-patient skin model.
+
+## Residual middle-of-finger band
+
+After the first repair a distinct, lower strip stayed visible. At native
+y=73.1 mm and z=−2.3 mm, the second packed layer `ta2-2487.l` has
+intersections at X = −2.23, −0.58, +4.49, +6.02, +35.12 and +36.35 mm.
+This is three occupied intervals, not a single continuous span. The
+Hand-only interval fill now covers both independently verified labels.
+
+Compared with the first repair, the new tube-eye and primary exposures
+show air at three more witnessed rays (columns/rows 105/41, 108/41 and
+108/42 on the 180×240 frame). The prior five remain clear, and the proximal
+continuous tissue is retained at 108/54. All native geometry is unchanged,
+the new shell remains one closed component (218,120 triangles), and the
+existing sampled bone containment, flexion and digit-gap checks pass.
+No change to the detector mask, wrist or clinical qualification.

@@ -237,17 +237,18 @@ for(const id of ['hand-pa','hand-oblique']){
  assert.ok(moved>5);
 }
 
-// Recreate the exact previous envelope (same seed geometry, resolution and
-// padding; only disable the opt-in linked to the label). Trace the visual
-// witness and detector primary in the same unshifted aperture.
-const previousMesh=withRegionalEnvelope({...mesh,registration:{...registration,
- muscles:registration.muscles.map(n=>n==='ta2-2491.l'?'legacy-unsplit-seed':n)}});
+// Recreate both earlier envelopes without modifying any source triangles.
+// The label opt-in alone is disabled for the measured seed(s).
+const noSplit=(labels:string[])=>withRegionalEnvelope({...mesh,registration:{...registration,
+ muscles:registration.muscles.map(n=>labels.includes(n)?'legacy-'+n:n)}});
+const previousMesh=noSplit(['ta2-2491.l','ta2-2487.l']);
+const firstBridgeFix=noSplit(['ta2-2487.l']);
 const oblique=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='hand-oblique')!;
 const [width,height]=regionalDetectorCm(oblique).map(v=>10*v),sid=10*oblique.exposure.sidCm;
 const supportGeometry={detectorWidthMm:width,detectorHeightMm:height,beam:oblique.beam};
 const opticalGeometry={...supportGeometry,sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:oblique.tubeAngleDeg,field:{x:0,y:0,width:100,height:100}};
 const bridgeSettings={view:'AP' as const,rotation:0,flexion:0,patientX:0,patientY:0,kVp:oblique.exposure.kVp,mAs:oblique.exposure.mAs,sidCm:sid/10,tubeAngleDeg:oblique.tubeAngleDeg,field:{x:0,y:0,width,height}};
-const [legacy,candidate]=[previousMesh,updated].map(m=>{
+const [legacy,first,candidate]=[previousMesh,firstBridgeFix,updated].map(m=>{
  const {pose,correctionMm}=supportHandAtTabletop(poseRegionalMesh(m,'Hand',oblique.projection,0,0,0),oblique.id,supportGeometry);
  const preview=renderRoomSurface(atlasTorsoDisplay(pose,m.registration!,true,1),opticalGeometry);
  const detector=projectElbow(dummy,bridgeSettings,pose,{width,height});
@@ -264,4 +265,15 @@ for(const [x,y] of [[108,31],[108,32],[110,32],[108,36],[110,36]]){
  assert.equal(candidate.preview.data[i*4+3],0);
  assert.equal(candidate.detector.lineIntegral[i],0);
 }
-console.log('Default oblique: five former skin-only bridge rays are now empty in both the tube-eye and primary exposure');
+assert.equal(candidate.correctionMm,first.correctionMm);
+for(const [x,y] of [[105,41],[108,41],[108,42]]){
+ const i=y*width+x;
+ assert.equal(first.preview.data[i*4+3],255,'First fix did not clear the second band');
+ assert.ok(first.detector.lineIntegral[i]>.01,'Expected prior skin attenuation in lower band');
+ assert.equal(candidate.preview.data[i*4+3],0);
+ assert.equal(candidate.detector.lineIntegral[i],0);
+}
+const proximal=54*width+108;
+assert.equal(first.preview.data[proximal*4+3],255);
+assert.equal(candidate.preview.data[proximal*4+3],255,'Retain the continuous proximal soft-tissue region');
+console.log('Default oblique: eight formerly artificial bridge rays are air, including three from the residual band');

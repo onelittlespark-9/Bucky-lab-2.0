@@ -4,7 +4,7 @@ import {fillProximalFootCalf,manifoldRegionalEnvelope,manifoldJointEnvelope} fro
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;splitSeedLayer?:number;facialBoneLayers?:number}){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;splitSeedLayers?:ReadonlySet<number>;facialBoneLayers?:number}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
@@ -24,7 +24,7 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
   const isBone=!!boneSupport&&layer<boneLayers!;
   function mark(i:number){occupied[i]=1;if(isBone)boneSupport![i]=1;}
   lo.fill(Infinity);hi.fill(-Infinity);
-  const split=layer===options?.splitSeedLayer?new Map<number,number[]>():undefined;
+  const split=options?.splitSeedLayers?.has(layer)?new Map<number,number[]>():undefined;
   for(const i of group){
    const o=i*9,p=positions,ax=(p[o]-origin[0])/step,ay=(p[o+1]-origin[1])/step,az=(p[o+2]-origin[2])/step;
    const bx=(p[o+3]-origin[0])/step,by=(p[o+4]-origin[1])/step,bz=(p[o+5]-origin[2])/step,cx=(p[o+6]-origin[0])/step,cy=(p[o+7]-origin[1])/step,cz=(p[o+8]-origin[2])/step;

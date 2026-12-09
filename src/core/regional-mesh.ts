@@ -131,10 +131,11 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  // Packed ligaments are trailing layers; enforce this contract.
  const firstConnective=reg.connective?.length?reg.muscles.length-reg.connective.length+mesh.boneCount:mesh.structures;
  const fineHandFrame=reg.region==='Hand'||reg.region==='Wrist';
- // The registered Hand bundle groups separate distal tendon runs under
- // one label. They seed individual intervals, not a span between fingers.
- const splitSeed=reg.region==='Hand'?reg.muscles.indexOf('ta2-2491.l'):-1;
- const splitSeedLayer=splitSeed<0?undefined:mesh.boneCount+splitSeed;
+ // Only these two Hand labels are known to group spatially separate
+ // distal/middle digit runs. Fill each crossing interval independently.
+ const splitSeedLayers=reg.region==='Hand'
+  ?new Set(reg.muscles.flatMap((name,i)=>name==='ta2-2491.l'||name==='ta2-2487.l'?[mesh.boneCount+i]:[]))
+  :undefined;
  const femur=reg.region==='Femur';
  const firstLigamentTriangle=(upperArm||fineHandFrame||femur||face)&&firstConnective<mesh.structures?mesh.layers.findIndex(l=>l>=firstConnective):-1;
  if(firstLigamentTriangle!==-1&&mesh.layers.subarray(firstLigamentTriangle).some(l=>l<firstConnective))throw Error('Unordered regional connective geometry');
@@ -142,7 +143,7 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
  // Knee, long lower-leg, foot, hand, wrist, forearm, femur and face use interpolated skin seeded from
  // their own registered geometry. The skin also contributes to attenuation.
- const options=face?{facialBoneLayers:mesh.boneCount}:reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame||femur?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,splitSeedLayer,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
+ const options=face?{facialBoneLayers:mesh.boneCount}:reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame||femur?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,splitSeedLayers,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,face?4:fineHandFrame?1.5:reg.region==='Foot'?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);

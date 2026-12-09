@@ -38,7 +38,7 @@ try{
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('[data-testid="registered-detector"] canvas')?.dataset.renderState==='positioning');
    const eye=await capture(canvas,id+'-eye');
-   const witness=projection==='Oblique'?await canvas.evaluate(c=>c.getContext('2d').getImageData(108,32,1,1).data[3]):null;
+   const witness=projection==='Oblique'?await canvas.evaluate(c=>[32,41,42,54].map(y=>c.getContext('2d').getImageData(108,y,1,1).data[3])):null;
    await openCollimation(page);
    await page.getByTestId('sim-expose').click();
    await page.waitForFunction(()=>document.querySelector('[data-testid="registered-detector"] canvas')?.dataset.renderState==='exposed');
@@ -50,12 +50,12 @@ try{
    const before=baseline?await run(baseline,'Hand',projection,id+'-before'):null;
    const after=await run(url,'Hand',projection,id+'-after');
    assert.equal(after.lift,correction);
-   if(projection==='Oblique')assert.equal(after.witness,0);
+   if(projection==='Oblique')assert.deepEqual(after.witness,[0,0,0,255]);
    if(before){
     assert.notEqual(after.room,before.room);
     assert.notEqual(after.eye,before.eye);
     assert.notEqual(after.exposure,before.exposure);
-    if(projection==='Oblique')assert.equal(before.witness,255);
+    if(projection==='Oblique')assert.deepEqual(before.witness,[0,255,255,255]);
    }
   }
   const wrist=await run(url,'Wrist','PA','wrist-control-after');
