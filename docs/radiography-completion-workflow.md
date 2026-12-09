@@ -344,3 +344,15 @@ The paper's positioning photos were reviewed, not republished.
 Its text does not specify a numeric tube angle; the schematic's
 horizontal line is illustrative, not a novel protocol. Articulated
 shoulder positioning and a matched generated X-ray remain open.
+
+### L1: Matched PA chest lower-field review
+
+[Draft #46](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/46)
+at `fa0b1b69ea7adaea373a11b7e658e5c6b81ca02b` adds a fifth knowledge
+check, about excessive inferior field rather than missed bases or
+rotation. Both generated PA exposures use the same source and pose.
+Only the lower beam edge moves, and both projected lung bounds are
+retained. Learners answer before the matched comparison and a link to
+a separate paired clinical breathing example appear. Both device
+layouts and unchanged retained primary rays were verified. No change
+to breathing geometry, clinical approval or the exposure census.
