@@ -1,0 +1,11 @@
+.wrist-noise-case{margin:1rem 0;padding:1rem;border:1px solid #526477;border-radius:.75rem}
+.wrist-noise-case fieldset{min-inline-size:0;border:0;margin:.8rem 0;padding:0}
+.wrist-noise-case legend{font-weight:600;padding:0;margin-bottom:.35rem}
+.wrist-noise-case label{display:flex;align-items:flex-start;gap:.5rem;padding:.35rem 0}
+.wrist-noise-case input{margin-top:.3em}
+.wrist-noise-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;max-width:34rem}
+.wrist-noise-images figure{min-width:0;margin:0}
+.wrist-noise-images canvas{display:block;width:100%;height:auto}
+.wrist-noise-images figcaption{padding-top:.35rem;overflow-wrap:anywhere}
+.wrist-noise-case a{color:#8cdcff}
+.wrist-noise-case [data-testid="wrist-noise-result"]>button{margin-top:.8rem}
