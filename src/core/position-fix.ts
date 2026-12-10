@@ -18,6 +18,7 @@ export const POSITION_FIX_CASES:readonly Case[]=[
  {id:'wrist-centring',exam:'wrist-lateral',name:'Lateral wrist: joint too close to field edge',problem:'The wrist is near the edge even though the image is approximately side-on.',watch:'Locate the distal radius, carpus and base of the metacarpals before deciding which way to move.',steps:'Move the entire wrist and forearm together towards the field centre. Do not change their rotation to solve a centring problem. Recheck that the required distal forearm and carpal anatomy are included.',control:'axial',fault:{axial:63},source:wrist},
  {id:'ankle-rotation',exam:'ankle-mortise',name:'Ankle mortise: joint space obscured',problem:'The starting view is closer to AP than the target mortise, with more lateral overlap.',watch:'Compare the tibiotalar and lateral joint spaces and the overlap of the distal tibia and fibula.',steps:'Rotate the whole lower limb medially towards a mortise view rather than twisting just the foot. Compare small adjustments: the aim is to see the joint space, not to force a universal angle or remove every trace of overlap.',control:'rotation',fault:{rotation:-16},source:ankle},
  {id:'ankle-centring',exam:'ankle-mortise',name:'Ankle mortise: joint off-centre',problem:'The mortise is angled sensibly but the joint is too close to one side of the field.',watch:'Locate the talar dome and both malleoli. See whether the joint moves together when you drag, without changing its shape.',steps:'Move the leg across the field until the ankle joint is centred. Keep rotation and tube angle still. Check both malleoli and the joint space after the move.',control:'across',fault:{across:62},source:ankle},
+ {id:'ankle-lateral-heel',exam:'ankle-lateral',name:'Lateral ankle: heel clipped',problem:'The ankle is side-on, but the lower edge of the field cuts through the heel and the base of the fifth metatarsal.',watch:'Find the back of the calcaneus and the bump at the base of the fifth metatarsal. Check where they meet the lower edge of the exposed area.',steps:'Move the whole lower leg towards the top of the image. Keep limb rotation and tube angle still. Compare how the heel and fifth-metatarsal base come back into the field. Also check the distal tibia and fibula and joint alignment before accepting an image.',control:'axial',fault:{axial:-66},source:'https://www.rcr.ac.uk/career-development/audit-quality-improvement/auditlive-radiology-templates/adequacy-of-ankle-radiographs-in-trauma/'},
 ];
 export const FIX_LIMITS:Record<Key,number>={rotation:35,across:75,axial:75,angle:24};
 export function clampAdjustment(key:Key,value:number){return Number.isFinite(value)?Math.round(Math.max(-FIX_LIMITS[key],Math.min(FIX_LIMITS[key],value))):0;}
@@ -41,8 +42,9 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
  const res=projectElbow(noElbow,{view:'AP',rotation:m.rotation,flexion,patientX:m.across,patientY:axial,tubeAngleDeg:m.angle,sidCm:p.exposure.sidCm,
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08},
   field},posed,{width:w,height:h});
- const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
- return {res,posed,points};
+ const heel=c.id==='ankle-lateral-heel'?ankleLateralCoverage(model,posed,m.angle,w,h,p.exposure.sidCm,field):undefined;
+ const points=heel?.points??(c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[]);
+ return {res,posed,points,coverage:heel?.coverage};
 }
 export type FixPoint={x:number;y:number;label:string;kind?:'target'};
 function projectFixPoint(x:number,y:number,z:number,angle:number,w:number,h:number,sidCm:number){
@@ -84,4 +86,31 @@ function kneeContourPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegion
   if(!previous||(edge==='posterior'?p.x>previous.x:p.y>previous.y))out[side]=p;
  }
  return out.filter((p):p is FixPoint=>!!p);
+}
+
+export type FixCoverage={label:string;outsideMm:number};
+function ankleLateralCoverage(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField){
+ const items=[{id:'ta2-1468.l',label:'Calcaneus'},{id:'ta2-1502.l',label:'Fifth-metatarsal base',base:true}];
+ const points:FixPoint[]=[],coverage:FixCoverage[]=[];
+ for(const item of items){
+  const layer=model.registration?.bones.indexOf(item.id)??-1;
+  if(layer<0)continue;
+  let minNativeZ=Infinity;
+  // The fifth metatarsal runs heel to toe along the packed ankle's Z.
+  // Sample its native proximal 12 mm, not a crop in detector coordinates.
+  if(item.base)for(let i=0;i<model.layers.length;i++)if(model.layers[i]===layer)
+   for(let j=i*9+2;j<i*9+9;j+=3)minNativeZ=Math.min(minNativeZ,model.positions[j]);
+  let loX=Infinity,loY=Infinity,hiX=-Infinity,hiY=-Infinity;
+  for(let i=0;i<posed.layers.length;i++)if(posed.layers[i]===layer)
+   for(let j=i*9;j<i*9+9;j+=3){
+    if(item.base&&model.positions[j+2]>minNativeZ+12)continue;
+    const {x,y}=projectFixPoint(posed.positions[j],posed.positions[j+1],posed.positions[j+2],angle,w,h,sidCm);
+    loX=Math.min(loX,x);loY=Math.min(loY,y);hiX=Math.max(hiX,x);hiY=Math.max(hiY,y);
+   }
+  if(![loX,loY,hiX,hiY].every(Number.isFinite))continue;
+  const outsideMm=Math.max(0,field.x-loX*w,hiX*w-field.x-field.width,field.y-loY*h,hiY*h-field.y-field.height);
+  coverage.push({label:item.label,outsideMm});
+  points.push({x:(loX+hiX)/2,y:(loY+hiY)/2,label:item.label+' model region'});
+ }
+ return {points,coverage};
 }

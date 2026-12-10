@@ -11,7 +11,7 @@ globalThis.onmessage=async ({data}:{data:{sequence:number;id:string;movement:Adj
   const p=fixPosition(c);let pending=models.get(p.region);
   if(!pending){pending=loadRegionalMesh(p.region as MeshRegion,p.projection).catch(e=>{models.delete(p.region);throw e;});models.set(p.region,pending);}
   const model=await pending;
-  const {res,points}=positionFixImage(c,model,movement);
-  port.postMessage({sequence,id,width:res.width,height:res.height,points,pixels:res.radiograph},[res.radiograph.buffer]);
+  const {res,points,coverage}=positionFixImage(c,model,movement);
+  port.postMessage({sequence,id,width:res.width,height:res.height,points,coverage,pixels:res.radiograph},[res.radiograph.buffer]);
  }catch(e){port.postMessage({sequence,id,error:e instanceof Error?e.message:String(e)});}
 };

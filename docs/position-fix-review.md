@@ -66,3 +66,23 @@ for all twelve fault/worked frames. The 390 px touch and 1280 px
 desktop checks verify hidden landmarks, registered marks on both
 images, a partial correction reducing the measured distance, reset and
 the same fresh handoff to Radiography across the six cases.
+
+## Lateral ankle: heel and fifth-metatarsal base cut off
+
+The seventh exercise starts with the left ankle too low in the fixed
+exposure field. The learner moves the same posed leg towards the top
+of the image, not the tube or the displayed pixels. Rotation, tube
+angle, collimation, detector response and the anatomy source are matched
+between fault and worked example. Trying the opposite direction makes
+the two structures more clipped.
+
+In worked comparison, the live and worked panels show the modeled
+calcaneus and fifth-metatarsal base and the maximum protrusion beyond
+the field edge in millimetres. The first uses the complete calcaneus
+mesh; the second samples the proximal 12 mm of the registered fifth
+metatarsal in native atlas coordinates. In the test case the estimates
+go from 34.24 and 28.14 mm outside to both within the field. This is a
+two-structure educational comparison, not clinical acceptance or a
+numeric repeat threshold. Also review the distal leg, ankle joint and
+overall alignment. See the [Royal College of Radiologists audit
+criteria](https://www.rcr.ac.uk/career-development/audit-quality-improvement/auditlive-radiology-templates/adequacy-of-ankle-radiographs-in-trauma/).
