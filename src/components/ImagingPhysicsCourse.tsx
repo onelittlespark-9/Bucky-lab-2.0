@@ -1,3 +1,4 @@
+import {ChestDisplayCase} from './ChestDisplayCase';
 import {WristNoiseCase} from './WristNoiseCase';
 import {AbdomenGridCase} from './AbdomenGridCase';
 import {PhysicsFigure} from './PhysicsFigures';
@@ -60,6 +61,7 @@ export default function ImagingPhysicsCourse() {
       <PhysicsFigure kind="interaction"/>
       <AbdomenGridCase/>
       <WristNoiseCase/>
+      <ChestDisplayCase/>
       <p><strong>Attenuation and scatter.</strong> Photons can be removed from the primary beam by absorption or scattering. In a photoelectric interaction the photon is absorbed and a bound electron is ejected. In a Compton interaction the photon transfers part of its energy to an electron and changes direction. Scattered photons reaching the detector can obscure differences in primary transmission. Collimation reduces the irradiated volume and generally reduces scatter reaching the image. A grid rejects some scatter and some primary photons, so maintaining detector exposure commonly requires more tube output.</p>
       <p><strong>A model and its limits.</strong> For a narrow, monoenergetic primary beam in uniform material, I = I₀ exp(−μx). Here x is thickness and μ is the linear attenuation coefficient, expressed in inverse length. Two half-value layers transmit one quarter of the primary intensity in this model. A clinical beam contains many energies. Preferential removal of softer photons hardens it, so successive half-value layers can differ. Scatter collected in broad-beam geometry also changes the measurement.</p>
       <p><strong>Detection and uncertainty.</strong> A scintillator detector converts X-rays into light and then electrical charge. A direct-conversion detector converts absorbed X-ray energy into charge without the light step. In an ideal photon-limited measurement with N independent detected photons, relative counting noise is approximately 1/√N. Increasing from 100 to 400 detected photons reduces relative noise from 10% to 5%. Digital processing can change displayed brightness but cannot recover anatomy outside the acquired field.</p>
