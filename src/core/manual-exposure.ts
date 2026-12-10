@@ -41,7 +41,7 @@ export function forearmTarget(position:RadiographicPosition,pose:PosedElbow,w:nu
   const l=pose.layers[i];
   if(!include.has(l)&&l!==humerus)continue;
   for(let j=i*9;j<i*9+9;j+=3){
-   if(l===humerus&&p[j+1]>distalHumerus+32)continue;
+   if(l===humerus&&(pose.forearmDistalHumerusVertices?!pose.forearmDistalHumerusVertices.has(j):p[j+1]>distalHumerus+32))continue;
    const [rx,ry]=receptorPoint([p[j],p[j+1],p[j+2]],g),x=w/2+rx,y=h/2-ry;
    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
   }

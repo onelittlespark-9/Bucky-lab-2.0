@@ -112,6 +112,14 @@ for(const region of MESH_REGIONS){
  const point=(key:string)=>{const l=index.landmarks[key];if(!l)throw Error('Missing joint landmark '+key);return new THREE.Vector3(...l.p as [number,number,number]);};
  let hinge:undefined|{pivot:number[];axis:number[];distalLayers:number[];distalDirection:number[]};
  const footAnkleZ=region==='Foot'?frame(point('1423').add(point('1440')).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000)).z:undefined;
+ // Rotate the humerus in the reverse direction so the forearm and
+ // wrist stay planted. Fit the axis origin to this source's joint surfaces.
+ const forearmHinge=region==='Forearm'?(()=>{
+  const medial=point('1207'),lateral=point('1209');
+  const pivot=medial.clone().add(lateral).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000);
+  pivot.add(new THREE.Vector3(0,4,-4));
+  return {pivot:pivot.toArray(),axis:lateral.sub(medial).normalize().toArray()};
+ })():undefined;
  const jointConfig=region==='Knee'?{a:'1398',b:'1409',pick:(id:string)=>leg(id)}:region==='Wrist'||region==='Hand'?{a:'1225',b:'1245',pick:hand}:region==='Ankle'?{a:'1423',b:'1440',pick:foot}:null;
  if(jointConfig){
   const a=point(jointConfig.a),b=point(jointConfig.b),pivot=a.clone().add(b).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000);
@@ -120,6 +128,6 @@ for(const region of MESH_REGIONS){
   const direction=frame(region==='Hand'||region==='Wrist'?longitudinal.clone():region==='Ankle'?new THREE.Vector3(0,-1,.5):new THREE.Vector3(0,-1,0)).normalize();
   hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers,distalDirection:direction.toArray()};
  }
- await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,hipMidlineX:region==='Hip'?-c.centre[0]*1000:undefined,footAnkleZ,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
+ await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,hipMidlineX:region==='Hip'?-c.centre[0]*1000:undefined,footAnkleZ,forearmHinge,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
  console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+connective.length+' / '+candidates.length+' connective structures, '+layers.length+' triangles');
 }

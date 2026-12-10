@@ -19,7 +19,8 @@ try{
   for(const [region,projection,rotation,w,h,minimum] of [
    ['Wrist','PA',-25,180,240,28],['Wrist','Lateral',-25,180,240,22],['Forearm','Lateral',45,300,400,26],
   ]){
-   await page.goto(url);
+   const research=process.env.FOREARM_REVIEW==='1'&&region==='Forearm';
+   await page.goto(research?url+'/?forearmReview=1':url);
    await activate(page.getByRole('button',{name:'Radiography',exact:true}));
    const selection=page.locator('.exam-selection');
    await activate(selection.locator('.area-card').filter({has:page.getByText(region,{exact:true})}));
@@ -28,6 +29,32 @@ try{
    const room=page.getByTestId('room-3d-canvas');
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
    await expectClosedCollimation(page);
+   if(research){
+    assert.ok(await page.getByText('Research only:',{exact:false}).first().isVisible());
+    const bend=page.getByRole('slider',{name:'Elbow bend',exact:true});
+    assert.equal(await bend.inputValue(),'90');
+    const bentRoom=await room.evaluate(c=>c.toDataURL());
+    if(process.env.ARM_SCREENSHOT)await room.screenshot({path:process.env.ARM_SCREENSHOT+'-'+width+'-bent-room.png'});
+    await activate(page.getByRole('button',{name:'Tube’s-eye only',exact:true}));
+    const bendCanvas=page.getByTestId('tube-eye-viewport').locator('canvas');
+    await openCollimation(page,w-20,h-20);
+    await activate(page.getByTestId('sim-expose'));
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+    assert.ok(Number(await bendCanvas.getAttribute('data-attenuating-pixels'))>100);
+    assert.equal(await page.getByRole('button',{name:'Accept image',exact:true}).count(),0);
+    const bentImage=await bendCanvas.evaluate(c=>c.toDataURL());
+    if(process.env.ARM_SCREENSHOT)await bendCanvas.screenshot({path:process.env.ARM_SCREENSHOT+'-'+width+'-bent-xray.png'});
+    await activate(page.getByRole('button',{name:'Repeat / reposition'}));
+    await bend.fill('0');
+    await activate(page.getByRole('button',{name:'Expose',exact:true}));
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+    assert.notEqual(await bendCanvas.evaluate(c=>c.toDataURL()),bentImage);
+    await activate(page.getByRole('button',{name:'Repeat / reposition'}));
+    await activate(page.getByRole('button',{name:'3D room',exact:true}));
+    await room.waitFor();
+    await page.waitForFunction(v=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==v,bentRoom);
+   }
+   if(region==='Forearm'&&!research)assert.equal(await page.getByRole('slider',{name:'Elbow bend',exact:true}).count(),0);
    assert.equal(await workspace.getAttribute('data-distal-arm-support-mm'),'0.000');
    const initial=await room.evaluate(c=>c.toDataURL());
    await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill(String(rotation));
