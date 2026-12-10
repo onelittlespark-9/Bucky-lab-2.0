@@ -20,7 +20,7 @@ try{
   const select=page.getByLabel('Choose a positioning problem'),live=page.getByTestId('position-fix-live'),work=page.getByTestId('position-fix-worked');
   const image=l=>l.evaluate(c=>c.toDataURL());
   const hasFrame=(test,seq=0)=>page.waitForFunction(([test,seq])=>Number(document.querySelector('[data-testid="'+test+'"]')?.dataset.render)>seq,[test,seq]);
-  for(const id of ['knee-rotation','knee-angle','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring']){
+  for(const id of ['knee-rotation','knee-angle','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring','ankle-lateral-heel']){
    await select.selectOption(id);await hasFrame('position-fix-live');
    const original=await image(live),old=Number(await live.getAttribute('data-render'));
    assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
@@ -45,6 +45,18 @@ try{
     await page.getByRole('button',{name:'Move distally',exact:true}).click();
     await hasFrame('position-fix-live',old);
     assert.ok((await values())[0]<d[0],'Actual rendered target moves towards the cross');
+   }
+   if(id==='ankle-lateral-heel'){
+    const liveCoverage=page.getByTestId('position-fix-ankle-live-coverage'),workedCoverage=page.getByTestId('position-fix-ankle-worked-coverage');
+    const distances=async()=> (await liveCoverage.innerText()).match(/\d+ mm beyond/g)?.map(x=>parseInt(x));
+    const before=await distances();
+    assert.ok(before?.length===2&&before.every(x=>x>=25));
+    assert.equal(await workedCoverage.getByText('within field',{exact:false}).count(),2);
+    await page.getByRole('button',{name:'Move caudally',exact:true}).click();await hasFrame('position-fix-live',old);
+    assert.ok((await distances()).every((x,i)=>x>before[i]));
+    const after=Number(await live.getAttribute('data-render'));
+    await page.getByRole('button',{name:'Move cranially',exact:true}).click();await hasFrame('position-fix-live',after);
+    if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/ankle-heel-phone.png'});
    }
    if(id==='knee-rotation'&&width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/knee-worked.png'});
    const preWorked=Number(await live.getAttribute('data-render'));
@@ -77,6 +89,6 @@ try{
   await page.getByTestId('regional-workspace').waitFor();
   assert.equal(await page.getByTestId('sim-expose').isDisabled(),true,'Do not carry training adjustments or exposure into the simulator');
   assert.deepEqual(errors,[]);
-  await page.close();console.log(width,'six live cases, corrections, keyboard, drag and fresh radiography verified');
+  await page.close();console.log(width,'seven live cases, corrections, keyboard, drag and fresh radiography verified');
  }
 }finally{await browser?.close();server.kill();}

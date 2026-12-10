@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type FixPoint} from '../core/position-fix';
+import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type FixCoverage,type FixPoint} from '../core/position-fix';
 import './PositionFixLab.css';
 
-type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];pixels:Uint8ClampedArray};
+type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];coverage?:FixCoverage[];pixels:Uint8ClampedArray};
 type Output=Frame|{sequence:number;id:string;error:string};
 type Key=keyof Adjustment;
 const OFF_AXIS:Record<Key,string>={rotation:'limb rotation',angle:'tube angle',across:'side-to-side centring',axial:'along-limb centring'};
@@ -62,6 +62,11 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  function check(){
   const target=caseAdjustment(exercise,true),key=exercise.control,tolerance=key==='rotation'||key==='angle'?4:9;
   const other=(Object.keys(target) as Key[]).find(k=>k!==key&&Math.abs(movement[k]-target[k])>(k==='rotation'||k==='angle'?5:12));
+  const clipped=image?.coverage?.filter(c=>c.outsideMm>0.001).map(c=>c.label);
+  if(exercise.id==='ankle-lateral-heel'&&!other&&clipped?.length){
+   setAnswer('Not yet near this model’s worked setup. Still cut off: '+clipped.join(' and ')+'. Move the leg towards the top of the image and recheck.');
+   return;
+  }
   setAnswer(other?'Compare the original error with the effect of moving '+OFF_AXIS[other]+'. One adjustment can introduce a second error.':
    Math.abs(movement[key]-target[key])<=tolerance?'Close to this model’s worked setup. Check the landmarks in both images before deciding whether you would repeat.':
    'Not yet near this model’s worked setup. Follow the named landmarks and try a small change in '+OFF_AXIS[key]+'.');
@@ -89,6 +94,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
    <div>
     <FixFrame frame={image} showPoints={reveal} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
+    {reveal&&exercise.id==='ankle-lateral-heel'&&<AnkleCoverage frame={status?undefined:image} testId="position-fix-ankle-live-coverage"/>}
     {reveal&&exercise.id==='wrist-centring'&&<p data-testid="position-fix-centring-distance">Midcarpal dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>{setError('');setStatus('Preparing simulated X-ray…');setMovement(v=>({...v}));}}>Retry image</button></>}
@@ -104,13 +110,14 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p className="subtle">Medial/lateral rotation turns the whole left limb relative to the selected view. Left/right centring is along the detector. In a side-on view that is not the same as moving anatomically medially/laterally.</p>
   <div className="learning-actions">
    <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise));setAnswer('');setStatus('Recalculating X-ray…');}} >Reset error</button>
-   <button type="button" disabled={!image} onClick={check}>Check my correction</button>
+   <button type="button" disabled={!image||!!status} onClick={check}>Check my correction</button>
    <button type="button" aria-expanded={reveal} onClick={()=>setReveal(v=>!v)}>{reveal?'Hide worked correction':'Show worked correction'}</button>
   </div>
   {answer&&<p role="status" className="position-fix-feedback">{answer}</p>}
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
+   {exercise.id==='ankle-lateral-heel'&&<><p>The dots locate the model’s heel and fifth-metatarsal base. The readout compares their projected edges with the fixed exposure field. These two checks alone do not establish a satisfactory lateral ankle X-ray.</p><AnkleCoverage frame={reference} testId="position-fix-ankle-worked-coverage"/></>}
    {exercise.exam==='knee-lateral'&&<p>The two dots mark the sampled edges of the model’s femoral condyles. Compare their sideways or vertical separation.</p>}
    <p><a href={exercise.source} target="_blank" rel="noopener noreferrer">Read the positioning evidence</a></p>
    <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise,true));setStatus('Recalculating X-ray…');setAnswer('');}}>Try the worked setup</button></div>
@@ -119,6 +126,13 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p className="subtle">Educational simulations, not clinical reference X-rays. The worked setup is specific to this model; appearance and positioning requirements vary. This activity does not count as manual exam practice.</p>
   <button type="button" onClick={()=>onPractise(exercise.exam)}>Practise this examination in Radiography</button>
  </section>;
+}
+function AnkleCoverage({frame,testId}:{frame?:Frame;testId:string}){
+ if(!frame)return <p data-testid={testId}>Checking model coverage…</p>;
+ if(!frame.coverage?.length)return <p data-testid={testId}>Model coverage unavailable.</p>;
+ return <ul data-testid={testId} aria-label="Two projected bone checks">
+  {frame.coverage.map(({label,outsideMm})=><li key={label}>{label}: {outsideMm<=0.001?'within field':`${Math.max(1,Math.round(outsideMm))} mm beyond field`}</li>)}
+ </ul>;
 }
 function centringDistance(frame?:Frame){
  const [point,target]=frame?.points??[];

@@ -9,7 +9,7 @@ assert.equal(clampAdjustment('rotation',42),35);
 assert.equal(clampAdjustment('axial',NaN),0);
 const meshes=new Map<string,RegionalMesh>();
 try{
- assert.equal(new Set(POSITION_FIX_CASES.map(c=>c.id)).size,6);
+ assert.equal(new Set(POSITION_FIX_CASES.map(c=>c.id)).size,7);
  for(const c of POSITION_FIX_CASES){
   const p=fixPosition(c),m=meshes.get(p.region)??await loadRegionalMesh(p.region as MeshRegion,p.projection);
   meshes.set(p.region,m);
@@ -42,6 +42,21 @@ try{
    const opposite=positionFixImage(c,m,{...b,axial:-a.axial});
    assert.ok(dy(old)>0&&dy(opposite)<0,'Wrong-direction correction can put the landmark on the opposite side of the beam');
    console.log(c.id,'midcarpal offset mm',distance(old).toFixed(2),'→',distance(fixed).toFixed(2));
+  }else if(c.id==='ankle-lateral-heel'){
+   const labels=['Calcaneus','Fifth-metatarsal base'];
+   assert.deepEqual(old.coverage?.map(x=>x.label),labels);
+   assert.deepEqual(fixed.coverage?.map(x=>x.outsideMm),[0,0]);
+   assert.ok(old.coverage?.every(x=>x.outsideMm>25));
+   assert.equal(old.points.length,2);
+   assert.equal(fixed.points.length,2);
+   assert.ok(old.points.every((v,i)=>v.x===fixed.points[i].x&&v.y-fixed.points[i].y>.27));
+   const partial=positionFixImage(c,m,{...a,axial:a.axial+10});
+   assert.ok(partial.coverage?.every((x,i)=>x.outsideMm<old.coverage![i].outsideMm-9));
+   const wrong=positionFixImage(c,m,{...a,axial:a.axial-8});
+   assert.ok(wrong.coverage?.every((x,i)=>x.outsideMm>old.coverage![i].outsideMm+7));
+   const lastRows=(image:typeof old)=>image.res.lineIntegral.subarray(195*image.res.width,220*image.res.width);
+   assert.ok(lastRows(old).some((v,i)=>v-lastRows(fixed)[i]>.1),'Wrong centring moves actual bone signal into the lower field boundary');
+   console.log(c.id,old.coverage,'→',fixed.coverage);
   }else if(c.exam!=='knee-lateral'){
    assert.deepEqual(old.points,[]);
    assert.deepEqual(fixed.points,[]);

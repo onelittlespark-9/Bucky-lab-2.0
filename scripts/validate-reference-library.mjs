@@ -43,7 +43,9 @@ try{
     await live.waitFor();
     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="position-fix-live"]')?.dataset.render)>0);
     assert.equal(await live.count(),1);
-    assert.equal(await hub.getByLabel('Choose a positioning problem').locator('option').count(),6);
+    const problems=hub.getByLabel('Choose a positioning problem');
+    assert.equal(await problems.locator('option').count(),7);
+    assert.equal(await problems.getByRole('option',{name:'Lateral ankle: heel clipped',exact:true}).count(),1);
     assert.equal(await hub.getByTestId('position-fix-worked').count(),0);
     assert.ok(await live.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>100)),'Position Fix must render actual visible detail');
    }else assert.equal(await hub.getByTestId('position-fix-live').count(),0);
