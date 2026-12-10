@@ -38,3 +38,5 @@ jobs:
           npm run validate:reference
           node scripts/validate-xray-browser.mjs
           BROWSER=webkit node scripts/validate-xray-browser.mjs
+          node scripts/validate-abdomen-grid-browser.mjs
+          BROWSER=webkit node scripts/validate-abdomen-grid-browser.mjs
