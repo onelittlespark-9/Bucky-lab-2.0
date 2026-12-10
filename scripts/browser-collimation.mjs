@@ -66,6 +66,24 @@ async function dragGrip(page,group,name,dx,dy,touch){
  }
 }
 
+// Reproduce a last sample arriving at pointerup after a coalesced move.
+// Do not relax the native touch assertions below.
+async function releaseGrip(group,name,dx,dy,type='pointerup'){
+ await group.locator('[data-collimation-grip="'+name+'"]').evaluate((grip,{dx,dy,type})=>{
+  const el=grip.closest('[data-testid="collimation-overlay"]'),rect=grip.getBoundingClientRect();
+  const x=rect.x+rect.width/2,y=rect.y+rect.height/2,capture=el.setPointerCapture;
+  const send=(target,event,clientX,clientY)=>target.dispatchEvent(new PointerEvent(event,
+   {bubbles:true,button:0,buttons:event==='pointerdown'||event==='pointermove'?1:0,
+    pointerId:41,pointerType:'touch',isPrimary:true,clientX,clientY}));
+  el.setPointerCapture=()=>{};
+  try{
+   send(grip,'pointerdown',x,y);
+   send(el,'pointermove',x+dx*.8,y+dy*.8);
+   send(el,type,x+dx,y+dy);
+  }finally{el.setPointerCapture=capture;}
+ },{dx,dy,type});
+}
+
 export async function verifyTouchCollimation(page,cdpTouch=false){
  const adjust=page.getByRole('button',{name:'Adjust collimation',exact:true});
  await adjust.click();
@@ -143,6 +161,17 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  await dragGrip(page,group,'bottom',0,-65,cdpTouch);
  await expectClosedCollimation(page);
  await cx.fill(centre[0]);await cy.fill(centre[1]);
+ await openCollimation(page,100,100);
+ const overlay=await group.boundingBox();
+ const pixelsPerMm=overlay.width/(Number(await x.getAttribute('max'))*scale);
+ await releaseGrip(group,'right',-104*pixelsPerMm,0,'pointercancel');
+ assert.ok(Math.abs(Number(await x.inputValue())-17)<=2,'A cancelled drag must retain the last move, not the cancellation coordinates');
+ await x.fill('100');await cx.fill(centre[0]);
+ await releaseGrip(group,'right',-104*pixelsPerMm,0);
+ assert.equal(await x.inputValue(),'0','The release sample must close the remaining gap');
+ assert.equal(await y.inputValue(),'100');
+ assert.ok(await expose.isDisabled());
+ await x.fill('0');await y.fill('0');await cx.fill(centre[0]);await cy.fill(centre[1]);
  await dragGrip(page,group,'corner',22,22,cdpTouch);
  assert.ok(Number(await x.inputValue())>0&&Number(await y.inputValue())>0,'Corner drag opens both jaws in one touch');
  assert.ok(await expose.isEnabled());
