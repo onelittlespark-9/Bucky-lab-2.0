@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {Fragment,useState} from 'react';
 import {PROJECTION_EXPOSURE_GUIDES,projectionExposure,type ProjectionExposureGuide} from '../core/projection-exposures';
 import reviewed from '../core/real-radiograph-manifest.json';
 import './ProjectionExposureGuide.css';
@@ -69,40 +69,57 @@ function UKDoseLearning({guide}:{guide:ProjectionExposureGuide}){
  </section>
 }
 
+type TechniqueAttempt={ratio:number;kv:number;mas:number;sid:number;time:number;grid:boolean;noise:number;output:number;blur:number;cast:boolean;scenario:string;decision?:'accepted'|'repeat'};
+const teachingScenarios=[
+ ['standard','Average adult'],['larger','Increased tissue thickness'],['smaller','Reduced tissue thickness'],
+ ['motion','Difficulty remaining still'],['cast','Additional immobilisation material'],
+] as const;
+
 function TechniquePractice({guide}:{guide:ProjectionExposureGuide}){
  const [kv,setKv]=useState(guide.preset.kVp),[mas,setMas]=useState(guide.preset.mAs),[ma,setMa]=useState(200),[sid,setSid]=useState(guide.preset.sidCm),[grid,setGrid]=useState(guide.preset.grid);
  const [scenario,setScenario]=useState('standard'),[thickness,setThickness]=useState(0),[motion,setMotion]=useState(false),[cast,setCast]=useState(false);
- const [attempts,setAttempts]=useState<{ratio:number;output:number;time:number;decision?:string}[]>([]);
- const [imageError,setImageError]=useState(false);
- const [result,setResult]=useState<{ratio:number;kv:number;time:number;grid:boolean;noise:number;output:number;blur:number;cast:boolean}|null>(null);
- const [decision,setDecision]=useState<'accepted'|'repeat'|null>(null);
+ const [attempts,setAttempts]=useState<TechniqueAttempt[]>([]);
+ const [imageState,setImageState]=useState<'loading'|'ready'|'error'>('loading'),[imageTry,setImageTry]=useState(0);
+ const [hasResult,setHasResult]=useState(false);
+ const result=hasResult?attempts.at(-1):undefined;
+ const decision=result?.decision;
  const record=radiographs[guide.id],chest=guide.id==='chest-pa-erect';
  const src=chest?'/clinical-reference/chest-pa-normal.jpg':record?'/clinical-reference/'+guide.id+'.jpg':null;
  const output=(mas/guide.preset.mAs)*Math.pow(kv/guide.preset.kVp,2)*Math.pow(guide.preset.sidCm/sid,2);
  const ratio=output*Math.exp(-0.12*thickness)*(cast?0.7:1)*(grid===guide.preset.grid?1:grid?0.4:2.5);
- function chooseScenario(next:string){setScenario(next);setThickness(next==='larger'?6:next==='smaller'?-4:0);setMotion(next==='motion');setCast(next==='cast');setResult(null);setDecision(null)}
- function decide(next:'accepted'|'repeat'){setDecision(next);setAttempts(old=>old.map((a,i)=>i===old.length-1?{...a,decision:next}:a))}
+ function chooseScenario(next:string){setScenario(next);setThickness(next==='larger'?6:next==='smaller'?-4:0);setMotion(next==='motion');setCast(next==='cast');setHasResult(false)}
+ function decide(next:'accepted'|'repeat'){setAttempts(old=>old.map((a,i)=>i===old.length-1?{...a,decision:next}:a))}
  const totalOutput=attempts.reduce((sum,a)=>sum+a.output,0);
- function expose(){const time=1000*mas/ma;setResult({ratio,kv,time,grid,output,blur:motion?Math.min(5,time/35):0,cast,noise:Math.min(0.55,0.08/Math.sqrt(Math.max(0.02,ratio)))});setAttempts(old=>[...old,{ratio,output,time}]);setDecision(null)}
- function reset(){setKv(guide.preset.kVp);setMas(guide.preset.mAs);setMa(200);setSid(guide.preset.sidCm);setGrid(guide.preset.grid);setResult(null);setDecision(null);setAttempts([]);chooseScenario('standard')}
+ function expose(){
+  if(!src||imageState!=='ready')return;
+  const time=1000*mas/ma;
+  const current:TechniqueAttempt={ratio,kv,mas,sid,time,grid,output,blur:motion?Math.min(5,time/35):0,cast,
+   noise:Math.min(0.55,0.08/Math.sqrt(Math.max(0.02,ratio))),scenario:teachingScenarios.find(([id])=>id===scenario)?.[1]??teachingScenarios[0][1]};
+  setAttempts(old=>[...old,current]);
+  setHasResult(true);
+ }
+ function retryImage(){setImageState('loading');setImageTry(old=>old+1);}
+ const technique=(attempt:TechniqueAttempt)=>attempt.kv+' kVp · '+attempt.mas+' mAs · '+attempt.sid+' cm · '+(attempt.grid?'Grid':'No grid');
+ function reset(){setKv(guide.preset.kVp);setMas(guide.preset.mAs);setMa(200);setSid(guide.preset.sidCm);setGrid(guide.preset.grid);setHasResult(false);setAttempts([]);chooseScenario('standard')}
  const controls=[{label:'Tube potential (kVp)',value:kv,min:40,max:150,step:1,set:setKv},{label:'Tube charge (mAs)',value:mas,min:0.1,max:Math.max(100,guide.preset.mAs*2),step:0.1,set:setMas},{label:'Source–image distance (cm)',value:sid,min:70,max:200,step:5,set:setSid}];
  return <section className="technique-practice" aria-label="Interactive technique practice" style={{border:'1px solid #365b74',borderRadius:12,padding:16,margin:'16px 0'}}>
  <h3>Technique simulator · {guide.title}</h3>
  <p>Manual exposure exercise. Adjust the technique, expose and evaluate the result. This is a reference-image demonstration, not a patient-specific physics simulation.</p>
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:16}}>
- <div className="technique-console" style={{display:'grid',gap:12,alignContent:'start',minWidth:0}}><h4>1. Patient scenario</h4><label>Scenario<select aria-label="Patient scenario" value={scenario} onChange={e=>chooseScenario(e.target.value)}><option value="standard">Average adult</option><option value="larger">Increased tissue thickness</option><option value="smaller">Reduced tissue thickness</option><option value="motion">Difficulty remaining still</option><option value="cast">Additional immobilisation material</option></select></label><label>Relative tissue thickness: {thickness>0?'+':''}{thickness} cm<input aria-label="Relative tissue thickness" type="range" min={-8} max={12} step={1} value={thickness} onChange={e=>setThickness(Number(e.target.value))}/></label><label><input type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/> Motion risk</label><label><input type="checkbox" checked={cast} onChange={e=>setCast(e.target.checked)}/> Additional attenuating material</label><h4>2. Acquisition console</h4>
+ <div className="technique-console" style={{display:'grid',gap:12,alignContent:'start',minWidth:0}}><h4>1. Patient scenario</h4><label>Scenario<select aria-label="Patient scenario" value={scenario} onChange={e=>chooseScenario(e.target.value)}>{teachingScenarios.map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label><label>Relative tissue thickness: {thickness>0?'+':''}{thickness} cm<input aria-label="Relative tissue thickness" type="range" min={-8} max={12} step={1} value={thickness} onChange={e=>setThickness(Number(e.target.value))}/></label><label><input type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/> Motion risk</label><label><input type="checkbox" checked={cast} onChange={e=>setCast(e.target.checked)}/> Additional attenuating material</label><h4>2. Acquisition console</h4>
  {controls.map(c=><label key={c.label} style={{display:'grid',gap:4,minWidth:0}}>{c.label}: <strong>{Number(c.value.toFixed(2))}</strong><input type="range" aria-label={c.label} min={c.min} max={c.max} step={c.step} value={c.value} onChange={e=>c.set(Number(e.target.value))} style={{width:'100%',minWidth:0}}/></label>)}
  <label><input type="checkbox" checked={grid} onChange={e=>setGrid(e.target.checked)}/> Anti-scatter grid</label>
  <details><summary>Advanced settings</summary><label>Tube current (mA): <strong>{ma}</strong><input type="range" aria-label="Tube current (mA)" min={25} max={800} step={25} value={ma} onChange={e=>setMa(Number(e.target.value))}/></label><p>Exposure time: {(1000*mas/ma).toFixed(1)} ms</p></details>
- <div className="projection-exposure-actions"><button type="button" onClick={expose} disabled={!src||imageError}>Expose teaching image</button><button type="button" onClick={reset}>Reset technique</button></div>
- {imageError&&<p role="alert">The clinical reference could not load. Try selecting the projection again.</p>}{!src&&<p>Clinical reference unavailable for this projection. Technique controls remain available; image exposure is disabled rather than showing unrelated anatomy.</p>}
+ <div className="projection-exposure-actions"><button type="button" onClick={expose} disabled={!src||imageState!=='ready'}>Expose teaching image</button><button type="button" onClick={reset}>Reset technique</button></div>
+ {src&&imageState==='error'&&<div><p role="alert">The clinical reference could not load. Your technique settings are unchanged.</p><button type="button" onClick={retryImage}>Retry reference image</button></div>}{!src&&<p>Clinical reference unavailable for this projection. Technique controls remain available; image exposure is disabled rather than showing unrelated anatomy.</p>}
  </div>
  <div style={{minWidth:0,background:'#050e19',padding:12,borderRadius:8}}>
  <h4>3. {result?'Review teaching exposure':'Reference radiograph'}</h4>
- {src&&!imageError&&<div style={{position:'relative',overflow:'hidden'}}><img src={src} onError={()=>setImageError(true)} alt={guide.title+' clinical reference'} style={{display:'block',width:'100%',height:'auto',filter:result?'contrast('+Math.max(0.65,Math.min(1.65,guide.preset.kVp/result.kv*(result.grid===guide.preset.grid?1:result.grid?1.1:0.85)))+') blur('+result.blur+'px)':'none'}}/>{result&&<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',opacity:result.noise,pointerEvents:'none',mixBlendMode:'soft-light'}}><filter id={'noise-'+guide.id}><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="42"/></filter><rect width="100" height="100" filter={'url(#noise-'+guide.id+')'}/></svg>}</div>}
- {result&&<div aria-live="polite"><p>Relative receptor exposure estimate: <strong>{result.ratio.toFixed(2)} × preset</strong></p><p>Illustrative deviation: {(10*Math.log10(result.ratio)).toFixed(1)}</p><p>Exposure time: {result.time.toFixed(1)} ms</p><p>Relative incident output: {result.output.toFixed(2)} × preset</p>{result.cast&&<p>Additional material reduces the illustrative receptor exposure; the source radiograph does not depict a cast.</p>}{result.blur>0&&<p>Motion blur is demonstrated; consider shorter exposure time.</p>}<p>{result.ratio<0.8?'Reduced receptor exposure may increase quantum noise.':result.ratio>1.25?'Increased receptor exposure may represent unnecessary radiation exposure.':'Relative exposure is near the teaching preset.'}</p><p>These are approximate relative teaching estimates, not calibrated EI, DI or patient dose. Digital brightness is not a reliable indicator of exposure.</p><div className="projection-exposure-actions"><button type="button" onClick={()=>decide('accepted')} aria-pressed={decision==='accepted'}>Accept</button><button type="button" onClick={()=>decide('repeat')} aria-pressed={decision==='repeat'}>Repeat</button></div>{decision&&<p>{decision==='accepted'?'Accepted for this exercise; review anatomical coverage and image quality before clinical acceptance.':'Adjust the settings and expose again.'}</p>}</div>}
+ {src&&imageState==='loading'&&<p role="status">Loading the projection reference…</p>}
+ {src&&imageState!=='error'&&<div style={{position:'relative',overflow:'hidden'}}><img key={imageTry} src={src} onLoad={()=>setImageState('ready')} onError={()=>setImageState('error')} alt={guide.title+' clinical reference'} style={{display:'block',width:'100%',height:'auto',filter:result?'contrast('+Math.max(0.65,Math.min(1.65,guide.preset.kVp/result.kv*(result.grid===guide.preset.grid?1:result.grid?1.1:0.85)))+') blur('+result.blur+'px)':'none'}}/>{result&&<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',opacity:result.noise,pointerEvents:'none',mixBlendMode:'soft-light'}}><filter id={'noise-'+guide.id}><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="42"/></filter><rect width="100" height="100" filter={'url(#noise-'+guide.id+')'}/></svg>}</div>}
+ {result&&<div aria-live="polite"><p data-testid="technique-acquired-settings"><strong>Acquired settings:</strong> {technique(result)}</p><p>Relative receptor exposure estimate: <strong>{result.ratio.toFixed(2)} × preset</strong></p><p>Illustrative deviation: {(10*Math.log10(result.ratio)).toFixed(1)}</p><p>Exposure time: {result.time.toFixed(1)} ms</p><p>Relative incident output: {result.output.toFixed(2)} × preset</p>{result.cast&&<p>Additional material reduces the illustrative receptor exposure; the source radiograph does not depict a cast.</p>}{result.blur>0&&<p>Motion blur is demonstrated; consider shorter exposure time.</p>}<p>{result.ratio<0.8?'Reduced receptor exposure may increase quantum noise.':result.ratio>1.25?'Increased receptor exposure may represent unnecessary radiation exposure.':'Relative exposure is near the teaching preset.'}</p><p>These are approximate relative teaching estimates, not calibrated EI, DI or patient dose. Digital brightness is not a reliable indicator of exposure.</p><div className="projection-exposure-actions"><button type="button" onClick={()=>decide('accepted')} aria-pressed={decision==='accepted'}>Accept</button><button type="button" onClick={()=>decide('repeat')} aria-pressed={decision==='repeat'}>Repeat</button></div>{decision&&<p>{decision==='accepted'?'Accepted for this exercise; review anatomical coverage and image quality before clinical acceptance.':'Adjust the settings and expose again.'}</p>}</div>}
  </div></div>
- <section aria-label="Exposure attempt history"><h4>4. Exposure history</h4><p>Attempts: {attempts.length} · Cumulative relative incident output: {totalOutput.toFixed(2)} × preset (not patient dose)</p>{attempts.length>0&&<ol>{attempts.map((a,i)=><li key={i}>Attempt {i+1}: {a.ratio.toFixed(2)} × receptor estimate · {a.time.toFixed(1)} ms · {a.decision??'Awaiting review'}</li>)}</ol>}</section>
+ <section aria-label="Exposure attempt history"><h4>4. Exposure history</h4><p>Attempts: {attempts.length} · Cumulative relative incident output: {totalOutput.toFixed(2)} × preset (not patient dose)</p>{attempts.length>0&&<ol>{attempts.map((a,i)=><li key={i}>Attempt {i+1}: {a.scenario} · {technique(a)} · {a.ratio.toFixed(2)} × receptor estimate · {a.time.toFixed(1)} ms · {a.decision??'Awaiting review'}</li>)}</ol>}</section>
  </section>;
 }
 
@@ -129,10 +146,12 @@ export function ProjectionExposureGuide({onReference,onPractise}:{onReference:(i
   </div>
   <div className="projection-exposure-selected" data-exposure-id={guide.id}>
    <h3>{guide.title}</h3>
-   <TechniquePractice key={guide.id} guide={guide}/>
-   <ProjectionExposureDetails key={guide.id} guide={guide}/>
-   <UKDoseLearning key={'dose-'+guide.id} guide={guide}/>
-   <div className="projection-exposure-example"><h3>Projection-specific radiograph</h3><ProjectionExample key={guide.id} guide={guide}/></div>
+   <Fragment key={guide.id}>
+    <TechniquePractice guide={guide}/>
+    <ProjectionExposureDetails guide={guide}/>
+    <UKDoseLearning guide={guide}/>
+    <div className="projection-exposure-example"><h3>Projection-specific radiograph</h3><ProjectionExample guide={guide}/></div>
+   </Fragment>
    <div className="projection-exposure-actions">
     <button type="button" onClick={()=>onReference(guide.id)}>View positioning reference for this projection</button>
     <button type="button" onClick={()=>onPractise(guide.id)}>Open this projection in the X-ray workspace</button>

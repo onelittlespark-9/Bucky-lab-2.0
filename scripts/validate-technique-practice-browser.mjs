@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright';
+const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({
+ executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox'],
+});
+try{
+ for(const width of [390,1280]){
+  const touch=width===390,errors=[];
+  const page=await browser.newPage({viewport:{width,height:844},hasTouch:touch,isMobile:touch});
+  const activate=target=>touch?target.tap():target.click();
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(/same key|unique "key"/i.test(m.text()))errors.push(m.text());});
+  let blocked=true,requests=0;
+  await page.route('**/clinical-reference/chest-pa-normal.jpg',route=>{
+   requests++;
+   return blocked?route.abort():route.continue();
+  });
+  await page.goto(process.env.BASE_URL??'http://127.0.0.1:4173');
+  await activate(page.getByRole('button',{name:'Learning',exact:true}));
+  await activate(page.locator('[data-learning-area="exposure"]'));
+  const practice=page.getByRole('region',{name:'Interactive technique practice'});
+  const history=practice.getByRole('region',{name:'Exposure attempt history'});
+  const expose=practice.getByRole('button',{name:'Expose teaching image'});
+  const kv=practice.getByRole('slider',{name:'Tube potential (kVp)'});
+  const mas=practice.getByRole('slider',{name:'Tube charge (mAs)'});
+  const scenario=practice.getByRole('combobox',{name:'Patient scenario'});
+  const ma=practice.getByRole('slider',{name:'Tube current (mA)'});
+  await practice.getByRole('alert').waitFor();
+  assert.ok(await expose.isDisabled());
+  assert.equal(await ma.count(),0);
+  assert.ok(await kv.isVisible()&&await mas.isVisible());
+  await kv.press('ArrowLeft');
+  assert.equal(await kv.inputValue(),'124');
+  await mas.press('ArrowRight');
+  assert.equal(await mas.inputValue(),'2.1');
+  await scenario.selectOption('motion');
+  const rejected=requests;
+  blocked=false;
+  await activate(practice.getByRole('button',{name:'Retry reference image'}));
+  await practice.getByRole('img',{name:/PA.*clinical reference/i}).waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.technique-practice button[disabled]'));
+  assert.ok(requests>rejected);
+  assert.equal(await kv.inputValue(),'124');
+  assert.equal(await mas.inputValue(),'2.1');
+  assert.equal(await scenario.inputValue(),'motion');
+  await activate(expose);
+  const firstSettings='124 kVp · 2.1 mAs · 180 cm · Grid';
+  assert.match(await practice.getByTestId("technique-acquired-settings").innerText(),new RegExp(firstSettings));
+  assert.match(await history.innerText(),/Attempt 1: Difficulty remaining still/);
+  await kv.press('ArrowLeft');
+  assert.equal(await kv.inputValue(),'123');
+  assert.ok((await practice.getByTestId("technique-acquired-settings").innerText()).includes(firstSettings));
+  await activate(practice.getByRole('button',{name:'Repeat',exact:true}));
+  assert.match(await history.getByRole('listitem').first().innerText(),/repeat$/);
+  await activate(expose);
+  assert.match(await practice.getByTestId("technique-acquired-settings").innerText(),/123 kVp/);
+  await activate(practice.getByRole('button',{name:'Accept',exact:true}));
+  assert.equal(await history.getByRole('listitem').count(),2);
+  assert.ok((await history.getByRole('listitem').first().innerText()).includes(firstSettings));
+  assert.match(await history.getByRole('listitem').last().innerText(),/123 kVp.*accepted$/);
+  if(process.env.TECHNIQUE_SHOT)await history.screenshot({path:process.env.TECHNIQUE_SHOT+'-'+width+'.png'});
+  await activate(practice.getByText('Advanced settings',{exact:true}));
+  assert.ok(await ma.isVisible());
+  const projection=page.getByLabel('Exposure projection');
+  await projection.selectOption('chest-ap');
+  assert.match(await practice.getByRole('heading',{level:3}).innerText(),/Chest.*AP/i);
+  assert.equal(await kv.inputValue(),'96');
+  assert.equal(await history.getByRole('listitem').count(),0);
+  assert.equal(await ma.count(),0);
+  await projection.selectOption('chest-pa-erect');
+  assert.equal(await kv.inputValue(),'125');
+  assert.match(await history.innerText(),/Attempts: 0/);
+  const hub=page.locator('.learning-hub');
+  await activate(hub.getByRole('button',{name:/All learning areas/}));
+  await activate(page.locator('[data-learning-area="physics-course"]'));
+  await activate(page.getByText('2 · From the electrical supply to the X-ray beam',{exact:true}));
+  assert.equal(await page.getByRole('img',{name:/X-ray tube.*numbered schematic/i}).count(),1);
+  assert.deepEqual(errors,[]);
+  console.log(width+'px technique practice passed: image retry, stored settings and per-projection reset');
+  await page.close();
+ }
+}finally{await browser.close();}
