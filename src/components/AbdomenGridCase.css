@@ -1,0 +1,13 @@
+.abdomen-grid-case{margin:1.1rem 0;padding:1rem;border:1px solid #526477;border-radius:.75rem}
+.abdomen-grid-case fieldset{min-inline-size:0;margin:.8rem 0;border:0;padding:0}
+.abdomen-grid-case legend{font-weight:600;padding:0;margin-bottom:.35rem}
+.abdomen-grid-case label{display:flex;align-items:flex-start;gap:.45rem;padding:.35rem 0;cursor:pointer}
+.abdomen-grid-case input{margin-top:.3em}
+.abdomen-grid-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.abdomen-grid-images figure{margin:0;min-width:0}
+.abdomen-grid-image{position:relative}
+.abdomen-grid-image::after{content:'';position:absolute;inset:39.535% auto auto 41.429%;width:17.143%;aspect-ratio:2/3;border:1px dashed #67defe;pointer-events:none;box-sizing:border-box}
+.abdomen-grid-images canvas{display:block;width:100%;height:auto;max-width:none;border:0}
+.abdomen-grid-images figcaption{padding-top:.4rem;font-size:.88rem;overflow-wrap:anywhere}
+.abdomen-grid-case a{color:#8cdcff}
+.abdomen-grid-case [data-testid="abdomen-grid-result"]>button{margin-top:.8rem}

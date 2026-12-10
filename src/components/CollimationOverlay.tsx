@@ -80,13 +80,22 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
    latest.current=next;onChange(next);
   }
  }
+ function up(e:PointerEvent<HTMLDivElement>){
+  // A browser may coalesce the last move before release. Commit the
+  // final coordinates for single-pointer edits, but do not reinterpret
+  // a lifted pinch finger or apply a cancellation as a movement.
+  const kind=gesture.current?.kind;
+  const last=fingers.current.get(e.pointerId);
+  if(last&&(kind==='resize'||kind==='pan')&&(e.clientX!==last.x||e.clientY!==last.y))move(e);
+  finish(e);
+ }
  function finish(e:PointerEvent<HTMLDivElement>){
   // A finger remaining after a pinch must not move the field.
   if(fingers.current.delete(e.pointerId))gesture.current=null;
  }
  return <div className="collimation-overlay" data-testid="collimation-overlay"
    role="group" aria-label="Collimation gesture area" aria-describedby="collimation-tip"
-   onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
+   onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={finish} onLostPointerCapture={finish}>
   {light&&open?<div className="light-field collimation-light-field" data-testid={testId} style={box}>
    <span className="field-glints" aria-hidden="true">{stars.map(([x,y],i)=><i key={i} style={{left:x+'%',top:y+'%',animationDuration:(1.5+(i%5)*.36)+'s',animationDelay:(-i*.47)+'s'}}/>)}</span>
    <span className="field-label">LIGHT FIELD</span></div>:open?<span className="collimation-unlit" style={box} aria-hidden="true"/>:null}
