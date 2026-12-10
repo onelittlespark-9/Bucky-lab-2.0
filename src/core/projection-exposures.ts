@@ -69,7 +69,7 @@ const VIEW_FOCUS:Record<string,string>={
   'ankle-ap':'Assess the malleoli and tibiotalar region, keeping collimation close to the intended anatomy.',
   'ankle-mortise':'Rotate the whole lower limb appropriately for the mortise; the angle is not a factor controlled through kVp.',
   'ankle-lateral':'Check talar dome alignment and clear demonstration of calcaneus and distal tibia/fibula.',
-  'foot-dp':'Check tarsal, metatarsal and phalangeal detail; field size and tube angle are separate from exposure factors.',
+  'foot-dp':'Aim towards the heel and centre at the base of the third metatarsal. Check the midfoot, metatarsals and toes; overlap remains at the hindfoot on this view.',
   'foot-oblique':'Appropriate obliquity is needed to show lateral tarsal anatomy; do not use exposure to mask poor positioning.',
   'foot-lateral':'Check midfoot and calcaneal demonstration and superimposition of metatarsals.'
 };

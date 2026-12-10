@@ -37,10 +37,26 @@ try{
    }
    if(process.env.FOOT_SCREENSHOT)await room.screenshot({path:process.env.FOOT_SCREENSHOT+'-'+width+'-'+projection+'-room.png'});
    await activate(page.getByRole('button',{name:'Tube’s-eye only',exact:true}));
+   const angle=page.getByRole('slider',{name:'Room tube angle',exact:true});
+   if(!previous)assert.equal(await angle.inputValue(),projection==='DP'?'-10':'0');
+   if(projection==='DP'&&!previous){
+    assert.ok(await page.getByText('10° heelward',{exact:true}).isVisible());
+    const aid=page.getByRole('switch',{name:'Show recommended area of interest'});
+    await activate(aid);
+    const mark=page.getByTestId('foot-dp-centring-guide');
+    assert.ok(await mark.isVisible());
+    const y=async()=>mark.evaluate(el=>Number.parseFloat(el.style.top));
+    const heelY=await y();
+    await angle.fill('0');
+    await page.waitForFunction(value=>Number.parseFloat(document.querySelector('[data-testid="foot-dp-centring-guide"]').style.top)<value-2,heelY);
+    await angle.fill('-10');
+    assert.equal(await y(),heelY);
+    await activate(aid);
+   }
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
    assert.ok(Number(await canvas.getAttribute('data-anatomy-pixels'))>100);
-   await openCollimation(page,220,260);
+   await openCollimation(page,220,projection==='DP'?280:260);
    await activate(page.getByTestId('sim-expose'));
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
    assert.ok(Number(await canvas.getAttribute('data-attenuating-pixels'))>100);
@@ -52,6 +68,14 @@ try{
    assert.deepEqual(image.slice(0,2),[240,300]);
    assert.ok(image[2]>30);
    if(process.env.FOOT_SCREENSHOT)await canvas.screenshot({path:process.env.FOOT_SCREENSHOT+'-'+width+'-'+projection+'-image.png'});
+   if(projection==='DP'&&!previous){
+    const angled=await canvas.evaluate(c=>c.toDataURL());
+    await activate(page.getByRole('button',{name:'Repeat / reposition'}));
+    await angle.fill('0');
+    await activate(page.getByTestId('sim-expose'));
+    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+    assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),angled);
+   }
    console.log(width,projection,(await shift()??'baseline')+' mm shared correction; actual exposure passed');
   }
   assert.deepEqual(errors,[]);
