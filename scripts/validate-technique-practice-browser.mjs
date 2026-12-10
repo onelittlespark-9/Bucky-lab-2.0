@@ -70,6 +70,31 @@ try{
   await projection.selectOption('chest-pa-erect');
   assert.equal(await kv.inputValue(),'125');
   assert.match(await history.innerText(),/Attempts: 0/);
+  // Hold the technique and preset label fixed. Change only a manual
+  // condition, then prove previous attempts and the review stay immutable.
+  const thickness=practice.getByRole('slider',{name:'Relative tissue thickness'});
+  const acquired=practice.getByTestId('technique-acquired-conditions');
+  const attempts=history.getByRole('listitem');
+  await activate(expose);
+  for(let i=0;i<6;i++) await thickness.press('ArrowRight');
+  assert.equal(await thickness.inputValue(),'6');
+  assert.match(await acquired.innerText(),/Thickness change: 0 cm/);
+  await activate(expose);
+  assert.match(await attempts.nth(0).innerText(),/Average adult[\s\S]*Thickness change: 0 cm[\s\S]*1.00 × receptor/);
+  assert.match(await attempts.nth(1).innerText(),/Average adult[\s\S]*Thickness change: \+6 cm[\s\S]*0.49 × receptor/);
+  await activate(practice.getByRole('checkbox',{name:'Motion risk'}));
+  await activate(practice.getByRole('checkbox',{name:'Additional attenuating material'}));
+  assert.match(await acquired.innerText(),/Motion off · No added material/);
+  await activate(practice.getByText('Advanced settings',{exact:true}));
+  await ma.press('ArrowRight');
+  assert.match(await practice.getByText(/Reviewed exposure used/).innerText(),/200 mA for 10.0 ms/);
+  await activate(expose);
+  assert.match(await acquired.innerText(),/Thickness change: \+6 cm · Motion on · Added material/);
+  assert.match(await attempts.nth(1).innerText(),/Motion off · No added material/);
+  assert.match(await attempts.nth(2).innerText(),/Motion on · Added material[\s\S]*0.34 × receptor/);
+  assert.match(await practice.getByText(/Reviewed exposure used/).innerText(),/225 mA for 8.9 ms/);
+  await activate(practice.getByText('Advanced settings',{exact:true}));
+  assert.equal(await practice.getByText(/Reviewed exposure used/).isVisible(),false);
   const hub=page.locator('.learning-hub');
   await activate(hub.getByRole('button',{name:/All learning areas/}));
   await activate(page.locator('[data-learning-area="physics-course"]'));
