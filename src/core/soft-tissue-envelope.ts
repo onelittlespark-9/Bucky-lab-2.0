@@ -4,7 +4,7 @@ import {fillProximalFootCalf,manifoldRegionalEnvelope,manifoldJointEnvelope} fro
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;facialBoneLayers?:number}){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;gridAnchorMin?:number[];fineHandFrame?:boolean;facialBoneLayers?:number}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
@@ -15,7 +15,13 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
  const maxCells=options?.fineHandFrame?240:hip!==undefined?144:options?.footAnkleZ!==undefined?176:options?.upperArmBoneLayers?128:112;
  const step=Math.max(minStep,Math.max(...max.map((v,i)=>v-min[i]))/maxCells);
  const margin=Math.max(1,Math.min(3,Math.round(paddingMm/step)));
- const origin=min.map(v=>v-(margin+3)*step),dims=max.map((v,i)=>Math.ceil((v-origin[i])/step)+margin+4);
+ // Expand the Foot grid by whole cells, rather than shifting the
+ // sampling lattice under the existing heel, joints and toe gaps.
+ const anchor=options?.gridAnchorMin;
+ const origin=min.map((v,i)=>{
+  const a=anchor?.[i];
+  return (a!==undefined&&Number.isFinite(a)?a-Math.max(0,Math.ceil((a-v)/step))*step:v)-(margin+3)*step;
+ }),dims=max.map((v,i)=>Math.ceil((v-origin[i])/step)+margin+4);
  const [nx,ny,nz]=dims,plane=nx*ny,at=(x:number,y:number,z:number)=>(z*ny+y)*nx+x;
  const occupied=new Uint8Array(nx*ny*nz),boneSupport=boneLayers?new Uint8Array(occupied.length):undefined,groups=new Map<number,number[]>();
  for(let i=0;i<layers.length;i++){const list=groups.get(layers[i]);if(list)list.push(i);else groups.set(layers[i],[i]);}

@@ -7,7 +7,7 @@ import {addChestVessels} from './chest-vessels';
 import type {PosedElbow} from './mesh-elbow';
 import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
-export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;footAnkleZ?:number;poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
+export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;footAnkleZ?:number;footLegacyGridMin?:number[];poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
 export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
@@ -138,7 +138,7 @@ export function withRegionalEnvelope(mesh:RegionalMesh):RegionalMesh{
  const seedLayers=firstLigamentTriangle<0?mesh.layers:mesh.layers.subarray(0,firstLigamentTriangle);
  // Knee, long lower-leg, foot, hand, wrist, forearm, femur and face use interpolated skin seeded from
  // their own registered geometry. The skin also contributes to attenuation.
- const options=face?{facialBoneLayers:mesh.boneCount}:reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame||femur?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined}:undefined;
+ const options=face?{facialBoneLayers:mesh.boneCount}:reg.region==='Hip'&&Number.isFinite(reg.hipMidlineX)?{hipMidlineX:reg.hipMidlineX}:upperArm?{upperArmBoneLayers:mesh.boneCount}:reg.region==='Knee'||reg.region==='Tibia/fibula'||reg.region==='Foot'||reg.region==='Forearm'||fineHandFrame||femur?{interpolatedLimbBoneLayers:mesh.boneCount,fineHandFrame,footAnkleZ:reg.region==='Foot'?reg.footAnkleZ:undefined,gridAnchorMin:reg.region==='Foot'?reg.footLegacyGridMin:undefined}:undefined;
  const skin=buildSoftTissueEnvelope(seedPositions,seedLayers,face?4:fineHandFrame?1.5:reg.region==='Foot'?3:6,
    reg.region==='Ankle'?reg.hinge?.pivot:undefined,options);
  const positions=new Float32Array(mesh.positions.length+skin.length);positions.set(mesh.positions);positions.set(skin,mesh.positions.length);
