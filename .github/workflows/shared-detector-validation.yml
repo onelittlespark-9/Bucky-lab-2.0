@@ -23,6 +23,8 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: node scripts/validate-elbow-browser.mjs
       - run: BROWSER=webkit node scripts/validate-elbow-browser.mjs
+      - run: node scripts/validate-elbow-marker-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-elbow-marker-browser.mjs
       - run: node scripts/validate-adapted-hip-browser.mjs
       - run: node scripts/validate-adapted-shoulder-browser.mjs
       - run: BROWSER=webkit node scripts/validate-adapted-shoulder-browser.mjs
