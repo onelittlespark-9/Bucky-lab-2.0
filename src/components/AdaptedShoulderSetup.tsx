@@ -50,7 +50,7 @@ const fields:Record<'Patient'|'Tube'|'Bucky',Field[]>={
  Tube:[['caudal','Tube caudal angle',0,65,1,'°'],['tubeX','Tube left / right',-290,290,1,'mm'],['tubeY','Tube height',1050,2260,1,'mm']],
  Bucky:[['buckyX','Bucky left / right',-265,265,1,'mm'],['buckyY','Bucky height',780,1560,1,'mm']],
 };
-export function AdaptedShoulderSetup({onBack}:{onBack:()=>void}){
+export function AdaptedShoulderSetup({onBack,onAxillary}:{onBack:()=>void;onAxillary:()=>void}){
  const [side,setSide]=useState<ShoulderSide>('Left'),[posture,setPosture]=useState<ShoulderPosture>('Standing');
  const [settings,setSettings]=useState(initialShoulderSetup),[tab,setTab]=useState<keyof typeof fields>('Patient');
  const heading=useRef<HTMLHeadingElement>(null);
@@ -77,6 +77,7 @@ export function AdaptedShoulderSetup({onBack}:{onBack:()=>void}){
   <dl className="adapted-hip-readouts"><div><dt>Beam miss at joint</dt><dd data-testid="garth-target-miss">{num(g.beamMiss)}</dd></div><div><dt>Beam miss at Bucky centre</dt><dd data-testid="garth-bucky-miss">{num(g.detectorMiss)}</dd></div><div><dt>Nearest patient-to-Bucky gap</dt><dd>{num(g.posterior)}</dd></div></dl>
   <Diagrams g={g} posture={posture} caudal={settings.caudal}/>
   <p className="garth-key"><span>Coral: examined joint</span><span>Gold: central ray</span><span>Blue: upright Bucky</span></p>
+  <p><button type="button" onClick={onAxillary}>Compare with the supine axillary setup</button></p>
   <p><a href="https://pubmed.ncbi.nlm.nih.gov/3495969/" target="_blank" rel="noreferrer">Reference: apical oblique shoulder geometry</a></p>
  </section>;
 }
