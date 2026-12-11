@@ -2,9 +2,11 @@ import {useEffect, useRef, useState} from 'react';
 import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
 import {ADAPTED_HIP_ID,ADAPTED_HIP_TITLE} from '../core/adapted-hip';
 import {ADAPTED_SHOULDER_ID,ADAPTED_SHOULDER_TITLE} from '../core/adapted-shoulder';
+import {SEATED_TILTED_SHOULDER_ID,SEATED_TILTED_SHOULDER_TITLE} from '../core/seated-tilted-shoulder';
 import {meshRegion} from '../core/mesh-regions';
 
 const ADAPTED_EXAMS=[
+ {id:SEATED_TILTED_SHOULDER_ID,title:SEATED_TILTED_SHOULDER_TITLE,region:'Shoulder',keywords:'adapted backless chair tilt angled panel tube 45 caudal Bucky',summary:'Adjust the beam and receptor tilt independently'},
  {id:ADAPTED_HIP_ID,title:ADAPTED_HIP_TITLE,region:'Hip',keywords:'cross-table Danelius–Miller trolley adapted',summary:'Practise the trolley, tube and upright detector setup'},
  {id:ADAPTED_SHOULDER_ID,title:ADAPTED_SHOULDER_TITLE,region:'Shoulder',keywords:'adapted standing seated backless chair upright 45 caudal Bucky',summary:'Practise standing or seated with the vertical Bucky'},
 ];
