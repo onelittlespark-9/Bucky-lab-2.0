@@ -1,3 +1,4 @@
+import {supportRegisteredFrontalChest} from '../core/frontal-chest-support';
 import {seatFootOnTable,supportMeshOnTable} from '../core/mesh-table-support';
 import {isRigidLateralSpine,supportRigidLateralSpine} from '../core/rigid-spine-support';
 import {CollimationOverlay} from './CollimationOverlay';
@@ -56,6 +57,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   if(rigidLateralSpine)return supportRigidLateralSpine(pose,supportGeometry);
   if(region==='Knee'||region==='Wrist'||position.id==='forearm-lateral')return supportMeshOnTable(pose,supportGeometry);
   if(region==='Foot')return seatFootOnTable(pose,supportGeometry);
+  if(region==='Chest'&&frontalChest(region,position.projection))return supportRegisteredFrontalChest(pose,supportGeometry,position.projection,model.registration?.sourceKind);
   return reviewPose?correctLateralReviewContact(pose,supportGeometry):{pose,correctionMm:0};
  },[model,region,position.id,position.projection,rotation,x,y,flexion,headExtension,faceClearance,reviewPose,w,h,rigidLateralSpine,position.beam]);
  const posed=resolvedPose?.pose??null;
@@ -120,7 +122,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   change(()=>{setFemurPart(part);setY(femurStartingY(part));setField(closedField(100,100));setReviewed(false);});
  }
  function updateField(f:Field){change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
- return <section className="sim-workspace" data-testid="regional-workspace" data-distal-arm-support-mm={(region==='Wrist'||position.id==='forearm-lateral')&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-foot-support-mm={region==='Foot'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-knee-support-mm={region==='Knee'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
+ return <section className="sim-workspace" data-testid="regional-workspace" data-distal-arm-support-mm={(region==='Wrist'||position.id==='forearm-lateral')&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-foot-support-mm={region==='Foot'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-knee-support-mm={region==='Knee'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-chest-support-mm={resolvedPose&&model?.registration?.sourceKind==='radregistry-credited-candidate'&&frontalChest(region,position.projection)?resolvedPose.correctionMm.toFixed(3):undefined} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
  {error?<div role="alert">{error}<button onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></div>:!model?<p role="status">Loading regional anatomy…</p>:null}
  {position.id==='chest-lateral-erect'&&!reviewPose&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the model does not yet raise the arms or reproduce the diagnostic lateral chest anatomy.</p>}
  {reviewPose&&<p data-testid="lateral-review-pose" className="subtle">Research preview: {reviewPose.angleDegrees===165?'arms raised (165°)':'arms down (0°)'}. Fixed imported pose; not a clinically validated lateral chest. {reviewHasForearms?" Both forearms include the radius and ulna. Elbow flexion, forearm rotation and hand bones are not modelled.":raisedRoom&&" The fitted skin shows the raised arms, but the source does not include forearm or hand bones."}</p>}
