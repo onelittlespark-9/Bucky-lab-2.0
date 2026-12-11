@@ -33,3 +33,22 @@ Run `node --import tsx scripts/validate-elbow-marker.ts` on the
 generated source, and `node scripts/validate-elbow-marker-browser.mjs`
 against the built app. The browser comparison covers both elbow
 views in Chromium and WebKit at phone and desktop widths.
+
+## Keep the marker inside a tight elbow field
+
+The original positions near the detector edge are still available for
+practice. At the app’s 216 × 172.8 mm centred teaching window their
+recorded samples are 60/60/39/39, so neither edge row produces a
+complete L. The two **inboard** choices are farther from the edge but
+still attached to the same detector plane. They each record all 72
+samples at that exact field and are clear of the neutral source
+anatomy in both AP and lateral. The learner still checks for overlap
+when positioning or centring changes. The window is a simulator
+fixture, not an anatomical or clinical collimation prescription.
+
+In the built app, moving from upper-left edge to upper-left inboard
+at the same manually entered 216 × 173 mm display-precision field
+takes the actual detector mark from 60 to 72 samples. Nothing moves
+the jaws for you. The manual workflow still asks the learner to
+review the image before showing feedback, with no automatic marker
+grade. No changes to the source anatomy, ray physics or technique.

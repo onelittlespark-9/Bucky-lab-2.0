@@ -5,7 +5,7 @@ import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,elbowEnvelopeDisplay,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
-import {RECEPTOR_MARKER_PLACES,receptorMarkerStrokes,type ReceptorMarkerPlace} from '../core/receptor-marker';
+import {INBOARD_RECEPTOR_MARKER_PLACES,RECEPTOR_MARKER_PLACES,receptorMarkerStrokes,type ReceptorMarkerPlace} from '../core/receptor-marker';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -52,8 +52,9 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  </div>}</RegionalXrayRoom>
  {!exposed&&model&&<label>Left (L) marker on receptor<select aria-label="Left (L) marker on receptor" value={settings.receptorMarker??''} onChange={e=>update({receptorMarker:(e.target.value||undefined) as ReceptorMarkerPlace|undefined})}>
   <option value="">No marker placed</option>
-  {RECEPTOR_MARKER_PLACES.map(place=><option value={place} key={place}>{place[0].toUpperCase()+place.slice(1).replace('-',' ')}</option>)}
- </select><small>Check the tube’s-eye view. Only the part inside the exposure field is recorded. Keep it clear of the anatomy.</small></label>}
+  <optgroup label="Farther from the detector edge">{INBOARD_RECEPTOR_MARKER_PLACES.map(place=><option value={place} key={place}>{place.startsWith('upper-left')?'Upper left, inboard':'Upper right, inboard'}</option>)}</optgroup>
+  <optgroup label="Near the detector edge">{RECEPTOR_MARKER_PLACES.map(place=><option value={place} key={place}>{place[0].toUpperCase()+place.slice(1).replace('-',' ')}</option>)}</optgroup>
+ </select><small>Check placement in the tube’s-eye view. If the field clips the marker, move the marker rather than opening the field just to include it. Keep it clear of the anatomy.</small></label>}
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={f=>update({field:f})}/>}
  {mode==='manual'&&!usedAid&&exposed&&result&&target&&<ExposureCritique position={position} settings={settings} target={target.field} basis={target.basis} w={w} h={h} result={result} reviewed={reviewed} onReview={()=>setReviewed(true)}/>}
  <p>Left · tabletop image receptor 30 × 24 cm · approximate musculoskeletal divergent-beam projection</p>

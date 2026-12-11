@@ -59,7 +59,38 @@ try{
    }
    await page.getByRole('button',{name:'← Change examination'}).click();
   }
-  console.log(width,view,'absent, outside field, partly clipped and fully recorded marker verified');
+  // Match the exact guide to UI precision, without switching on assistance.
+  await enter(view);
+  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
+  await openCollimation(page,216,173);
+  await select.selectOption('upper-left');
+  await page.getByTestId('sim-expose').click();
+  await image.waitFor();assert.equal(await image.getAttribute('data-receptor-marker-samples'),'60');
+  await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+  if(width===1280&&!web){
+   await select.focus();
+   await page.keyboard.press('Home');await page.keyboard.press('ArrowDown');
+   assert.equal(await select.inputValue(),'upper-left-inboard','Native keyboard can choose the inboard placement');
+  }else await select.selectOption('upper-left-inboard');
+  await preview.waitFor();
+  const x=page.getByLabel('Collimation width (mm)',{exact:true}),y=page.getByLabel('Collimation height (mm)',{exact:true});
+  assert.deepEqual([await x.inputValue(),await y.inputValue()],['216','173'],'Moving the marker must not widen the field');
+  await page.getByTestId('sim-expose').click();
+  await image.waitFor();assert.equal(await image.getAttribute('data-receptor-marker-samples'),'72');
+  const check=await image.evaluate(c=>c.getContext('2d').getImageData(64,49,1,1).data[0]);
+  assert.ok(check>175);
+  if(width===390)await image.screenshot({path:`${out}/elbow-${view}-marker-inboard-${web?'webkit':'chromium'}.png`});
+  assert.equal(await preview.count(),0);
+  const review=page.getByRole('region',{name:'Independent PLATECAANN review'});
+  await review.waitFor();
+  assert.equal(await page.getByTestId('manual-exposure-critique').count(),0,'No automated feedback before independent review');
+  assert.ok(await review.getByRole('button',{name:'Submit independent review'}).isDisabled());
+  await review.getByLabel('Image evidence and rationale').fill('The full L is visible inside the field, separate from the elbow.');
+  await review.getByLabel('Acquisition decision').selectOption({label:'Accept'});
+  await review.getByRole('button',{name:'Submit independent review'}).click();
+  assert.match(await page.getByTestId('manual-exposure-critique').innerText(),/Your decision: Accept/);
+  await page.getByRole('button',{name:'← Change examination'}).click();
+  console.log(width,view,'full, clipped, excluded and inboard at fixed field verified, independent manual review retained');
  }
  assert.deepEqual(errors,[]);
  await page.close();

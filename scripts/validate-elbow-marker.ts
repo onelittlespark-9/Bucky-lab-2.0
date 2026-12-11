@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {decodePackedElbow,poseElbowWithEnvelope,projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
-import {exposedReceptorMarker,MARKER_TRANSMISSION,receptorMarkerOrigin} from '../src/core/receptor-marker';
+import {INBOARD_RECEPTOR_MARKER_PLACES,RECEPTOR_MARKER_PLACES,exposedReceptorMarker,MARKER_TRANSMISSION,receptorMarkerOrigin} from '../src/core/receptor-marker';
+import {teachingTarget} from '../src/core/manual-exposure';
+import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 const bytes=readFileSync('public/anatomy/regional/elbow-left.bin');
 const model=decodePackedElbow(Uint8Array.from(bytes).buffer);
 const w=300,h=240,full={x:20,y:20,width:260,height:200};
@@ -38,5 +40,19 @@ for(const [view,flexion] of [['AP',0],['Lateral',90]] as const){
  const output=projectElbow(model,{...s,receptorMarker:marker},moved,{width:w,height:h});
  assert.equal('markerSamples' in output&&output.markerSamples,72);
  assert.deepEqual(exposedReceptorMarker(marker,w,h,output.fieldMask),mask);
+ // The existing teaching window is narrower than the earlier fixture.
+ const projection=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='elbow-'+view.toLowerCase())!;
+ const field=teachingTarget(projection,pose,w,h,s)!.field,guide=run({...s,field});
+ assert.deepEqual(RECEPTOR_MARKER_PLACES.map(p=>exposedReceptorMarker(p,w,h,guide.fieldMask)?.samples),[60,60,39,39]);
+ for(const receptorMarker of INBOARD_RECEPTOR_MARKER_PLACES){
+  const reference=exposedReceptorMarker(receptorMarker,w,h,guide.fieldMask)!;
+  assert.equal(reference.samples,72);
+  const marked=run({...s,field,receptorMarker});
+  assert.deepEqual(guide.fieldMask,marked.fieldMask);assert.deepEqual(guide.lineIntegral,marked.lineIntegral);
+  assert.equal('markerSamples' in marked&&marked.markerSamples,72);
+  assert.ok(reference.mask.every((v,i)=>!v||guide.lineIntegral[i]===0),'Inboard glyph is clear of the actual neutral source anatomy');
+  assert.equal(marked.radiograph.filter((g,i)=>i%4===0&&reference.mask[i/4]&&g>175).length,72);
+ }
+ console.log(view,'exact guide: edge 60/60/39/39, both inboard 72 and clear of neutral tissue');
  console.log(view,'72 full / 57 clipped / 0 outside; marker independent of patient pose, anatomy and jaws');
 }

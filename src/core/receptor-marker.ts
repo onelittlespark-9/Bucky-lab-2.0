@@ -1,13 +1,18 @@
 /** Positions refer to the receptor as seen from the tube, not patient laterality. */
 export const RECEPTOR_MARKER_PLACES=['upper-left','upper-right','lower-left','lower-right'] as const;
-export type ReceptorMarkerPlace=typeof RECEPTOR_MARKER_PLACES[number];
+export const INBOARD_RECEPTOR_MARKER_PLACES=['upper-left-inboard','upper-right-inboard'] as const;
+export type ReceptorMarkerPlace=typeof RECEPTOR_MARKER_PLACES[number]|typeof INBOARD_RECEPTOR_MARKER_PLACES[number];
 export const MARKER_TRANSMISSION=.006;
 export const MARKER_STROKE=3;
 export const MARKER_WIDTH=11;
 export const MARKER_HEIGHT=16;
 export function receptorMarkerOrigin(place:ReceptorMarkerPlace,w:number,h:number){
- return {x:Math.round(w*(place.endsWith('left')?.17:.83)-MARKER_WIDTH/2),
-         y:Math.round(h*(place.startsWith('upper')?.16:.84)-MARKER_HEIGHT/2)};
+ // The additional placements are fixed in receptor coordinates. They do
+ // not follow the field or centre on the anatomy automatically.
+ const inboard=place.endsWith('-inboard'),left=place.includes('-left');
+ const x=inboard?(left?.23:.77):(left?.17:.83);
+ const y=inboard?.22:place.startsWith('upper')?.16:.84;
+ return {x:Math.round(w*x-MARKER_WIDTH/2),y:Math.round(h*y-MARKER_HEIGHT/2)};
 }
 // Left is fixed by the current registered elbow. No right-side anatomy is
 // generated. The radiopaque glyph lies directly in the receptor plane.
