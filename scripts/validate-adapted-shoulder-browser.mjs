@@ -4,7 +4,8 @@ import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
 import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
 const useWebKit=process.env.BROWSER==='webkit',dev=process.env.BUCKY_DEV==='1';
-const address='http://127.0.0.1:4182',server=spawn(process.execPath,['node_modules/vite/bin/vite.js',...(dev?[]:['preview']),'--host','127.0.0.1','--port','4182','--strictPort'],{stdio:'inherit'});
+const width=Number(process.env.SHOULDER_VIEWPORT_WIDTH??390),port=process.env.SHOULDER_BROWSER_PORT??'4182';
+const address='http://127.0.0.1:'+port,server=spawn(process.execPath,['node_modules/vite/bin/vite.js',...(dev?[]:['preview']),'--host','127.0.0.1','--port',port,'--strictPort','--bypass-lock',...(dev?[]:['--outDir',process.env.SHOULDER_BROWSER_DIST??'dist'])],{stdio:'inherit'});
 let browser;
 try{
  let ready=false;
@@ -12,7 +13,7 @@ try{
  assert.ok(ready,'Preview server did not start');
  browser=useWebKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-webgl','--disable-gpu','--no-sandbox']});
  await mkdir('browser-artifacts',{recursive:true});
- const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'}),errors=[];
+ const page=await browser.newPage({viewport:{width,height:844},isMobile:width===390,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'}),errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(address);
  const practice=()=>page.evaluate(()=>localStorage.getItem('bucky-lab-practice-v1'));
@@ -38,6 +39,7 @@ try{
   assert.match(await status.innerText(),/^Geometry aligned/);
  }
  await align();await zero();
+ assert.equal(await work.getByRole('slider',{name:'Backless chair height'}).count(),0);
  const oldJoint=Number(await joint.getAttribute('cy')),oldRay=await ray.getAttribute('y1'),oldBucky=await plane.getAttribute('y1');
  await work.getByRole('button',{name:'Seated on backless chair',exact:true}).tap();
  assert.equal(await work.getByTestId('garth-chair').count(),1);
@@ -46,6 +48,20 @@ try{
  assert.equal(await plane.getAttribute('y1'),oldBucky);
  assert.ok(parseFloat(await work.getByTestId('garth-target-miss').innerText())>200);
  await align();await zero();
+ const chair=work.getByRole('slider',{name:'Backless chair height'}),seat=work.getByTestId('garth-seat');
+ assert.equal(await chair.inputValue(),'455');
+ const centred={joint:Number(await joint.getAttribute('cy')),source:await ray.getAttribute('y1'),bucky:await plane.getAttribute('y1'),seat:Number(await seat.getAttribute('y1'))};
+ await chair.fill('520');
+ assert.equal(Number(await seat.getAttribute('y1'))-centred.seat,-65);
+ assert.equal(Number(await joint.getAttribute('cy'))-centred.joint,-65);
+ assert.equal(await ray.getAttribute('y1'),centred.source);
+ assert.equal(await plane.getAttribute('y1'),centred.bucky);
+ assert.equal(await work.getByTestId('garth-bucky-miss').innerText(),'0.0 mm');
+ assert.equal(await work.getByTestId('garth-target-miss').innerText(),'46.0 mm');
+ await align();await zero();assert.equal(await chair.inputValue(),'520');
+ assert.equal(Number(await ray.getAttribute('y1'))-Number(centred.source),-65);
+ assert.equal(Number(await plane.getAttribute('y1'))-Number(centred.bucky),-65);
+ await chair.fill('455');await align();await zero();
  const left=Number(await work.getByTestId('garth-plan-joint').getAttribute('cx'));
  await work.getByRole('button',{name:'Right shoulder',exact:true}).tap();
  await align();await zero();
@@ -66,7 +82,7 @@ try{
  assert.equal(await practice(),initial);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
- await page.screenshot({path:`browser-artifacts/adapted-shoulder-seated-${useWebKit?'webkit':'chromium'}.png`,fullPage:true});
+ await page.screenshot({path:`browser-artifacts/adapted-shoulder-seated-${width}-${useWebKit?'webkit':'chromium'}.png`,fullPage:true});
  await work.getByRole('button',{name:'Change examination'}).tap();
  await page.getByRole('button',{name:/^Shoulder\s+AP/}).tap();
  assert.equal(await view.getByRole('button',{name:/Garth shoulder/}).count(),1);
@@ -77,5 +93,5 @@ try{
  await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
  assert.equal(await page.getByRole('button',{name:'Accept image'}).count(),1);
  assert.deepEqual(errors,[]);
- console.log('Garth mobile: both sides, chair, independent room controls, no assessment, AP shoulder exposure control.');
+ console.log(width,'Garth: both sides, adjustable chair, independent room controls, no assessment, AP shoulder exposure control.');
 }finally{await browser?.close();server.kill();}

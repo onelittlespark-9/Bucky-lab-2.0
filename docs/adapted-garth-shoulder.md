@@ -35,3 +35,21 @@ The next gate is to use actual pose-linked bilateral scapula, clavicle,
 humerus and soft tissues in room and detector geometry, validate patient
 support and source/detector coverage, and check representative images
 against a permitted reference. The standard AP shoulder is unchanged.
+
+## Adjustable backless chair
+
+In **Seated on backless chair → Patient**, the chair height moves the
+seated figure and both joint centres together. The detector and tube
+do not move until you adjust them. The 380–540 mm slider range and the
+fixed shoulder-to-seat distance describe this schematic, not a clinical
+prescription or an implied patient size. Standing geometry ignores the
+chair setting. **Show aligned geometry** retains the selected chair
+height and moves the equipment back to the worked setup.
+
+For example, raise the seat from 455 to 520 mm in the aligned schematic.
+The shoulder rises 65 mm, the beam misses it by 46.0 mm, and the ray
+still reaches the detector centre. This lets a learner see why aligning
+the beam to the Bucky does not guarantee centring at the joint. Realign
+without lowering the chair; both values return to zero, with tube and
+Bucky raised 65 mm. The standard AP shoulder, true axial status and the
+positioning-only boundary are unchanged.

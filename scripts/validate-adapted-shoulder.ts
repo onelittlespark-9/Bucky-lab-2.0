@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {ADAPTED_SHOULDER_ID,initialShoulderSetup,referenceShoulderSetup,shoulderGeometry} from '../src/core/adapted-shoulder';
+import {ADAPTED_SHOULDER_ID,initialShoulderSetup,referenceShoulderSetup,shoulderGeometry,SHOULDER_CHAIR} from '../src/core/adapted-shoulder';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 
 assert.ok(!RADIOGRAPHIC_POSITIONS.some(p=>p.id===ADAPTED_SHOULDER_ID),'Do not add an exposure route before shared anatomy and image validation');
@@ -27,6 +27,19 @@ for(const side of ['Left','Right'] as const){
   assert.deepEqual(patient.source,p.source);assert.deepEqual(patient.receiver,p.receiver);
   assert.ok(patient.posterior<0&&!patient.aligned);
  }
+ const seated=referenceShoulderSetup(side,'Seated'),low=shoulderGeometry(seated,side,'Seated');
+ const changed={...seated,seatHeight:520},high=shoulderGeometry(changed,side,'Seated');
+ for(const [a,b] of [[low.target,high.target],[low.far,high.far],[low.body,high.body]]){
+  approx(b[1]-a[1],65);approx(b[0],a[0]);approx(b[2],a[2]);
+ }
+ assert.deepEqual(high.source,low.source);assert.deepEqual(high.receiver,low.receiver);assert.deepEqual(high.impact,low.impact);
+ approx(high.beamMiss,65/Math.sqrt(2));approx(high.detectorMiss,0);assert.ok(!high.aligned);
+ const re=referenceShoulderSetup(side,'Seated',520),back=shoulderGeometry(re,side,'Seated');
+ assert.equal(back.seatHeight,520);approx(re.tubeY-seated.tubeY,65);approx(re.buckyY-seated.buckyY,65);
+ assert.ok(back.aligned);approx(back.beamMiss,0);approx(back.detectorMiss,0);
+ assert.equal(shoulderGeometry({...changed,seatHeight:-500},side,'Seated').seatHeight,SHOULDER_CHAIR.minMm);
+ assert.equal(shoulderGeometry({...changed,seatHeight:NaN},side,'Seated').seatHeight,SHOULDER_CHAIR.defaultMm);
+ assert.deepEqual(shoulderGeometry(seated,side,'Standing'),shoulderGeometry(changed,side,'Standing'));
  const up=shoulderGeometry(standing,side,'Standing'),chair=shoulderGeometry(standing,side,'Seated');
  assert.deepEqual(chair.impact,up.impact);assert.deepEqual(chair.receiver,up.receiver);
  approx(up.target[1]-chair.target[1],310);
