@@ -5,6 +5,7 @@ import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,elbowEnvelopeDisplay,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
+import {RECEPTOR_MARKER_PLACES,receptorMarkerStrokes,type ReceptorMarkerPlace} from '../core/receptor-marker';
 import {renderRoomSurface} from '../core/room-surface-projection';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
@@ -40,12 +41,19 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  ['Elbow flexion (°)','flexion',0,130,1],['Axial rotation relative to projection (°)','rotation',-45,45,1],['Patient horizontal translation (mm)','patientX',-100,100,1],['Patient vertical translation (mm)','patientY',-100,100,1]];
  return <section className="sim-workspace"><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model}/><div className="sim-workspace-grid"><div><p>Articulated left humerus, radius, ulna and 27 source muscle structures. Educational musculoskeletal projection: muscle deformation and attenuation are approximate; synthetic skin/fat-equivalent envelope, approximate material attenuation and divergent rays; approximate scatter and quantum noise; clinical pose validation remains outstanding.</p>
  {error?<div role="alert"><p>{error}</p><button onClick={()=>setRetry(v=>v+1)}>Retry anatomy loading</button></div>:!model?<p role="status">Loading regional anatomical model…</p>:null}
- <AcquisitionMode assisted={usedAid} onFresh={()=>{setSettings(s=>({...s,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,tubeAngleDeg:position.tubeAngleDeg}));switchMode('manual',true)}} mode={mode} showAOI={showAOI} onMode={switchMode} onAOI={v=>{setExposed(false);if(v)setUsedAid(true);setShowAOI(v)}}/>
+ <AcquisitionMode assisted={usedAid} onFresh={()=>{setSettings(s=>({...s,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,tubeAngleDeg:position.tubeAngleDeg,receptorMarker:undefined}));switchMode('manual',true)}} mode={mode} showAOI={showAOI} onMode={switchMode} onAOI={v=>{setExposed(false);if(v)setUsedAid(true);setShowAOI(v)}}/>
  <RegionalXrayRoom region={position.region} projection={position.projection} available={!!model&&!exposed} exposed={exposed} anatomy={anatomy} onAngle={v=>update({tubeAngleDeg:v})} onSid={v=>update({sidCm:v})} lockSid={mode==='preset'} geometry={{sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}}}>{light=><div className={exposed?'exposure-result-frame':undefined} style={{position:'relative',width:'100%',maxWidth:exposed?`min(540px, max(160px, calc(${100*w/h}dvh - ${260*w/h}px)))`:540,aspectRatio:'30/24',background:'#101d29',margin:'auto',overflow:'hidden',border:'1px solid #73879b'}}>
- <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>
+ <canvas ref={canvas} width={w} height={h} data-receptor-marker-samples={exposed&&result&&'markerSamples' in result?result.markerSamples:undefined} aria-label={exposed?'Simulated skeletal radiograph':'Articulated elbow skeletal surface'} style={{width:'100%',height:'100%',display:'block'}}/>
+ {!exposed&&settings.receptorMarker&&<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Left marker on the receptor" data-testid="elbow-receptor-marker" style={{position:'absolute',inset:0,width:'100%',height:'100%',zIndex:9,pointerEvents:'none'}}>
+  {receptorMarkerStrokes(settings.receptorMarker,w,h).map((r,i)=><rect key={i} {...r} fill="#fbe780" stroke="#13283a" strokeWidth=".7"/>)}
+ </svg>}
  {showAOI&&!exposed&&target&&<RecommendedAOI field={target.field} w={w} h={h} basis={target.basis} position={position}/>}
  {!exposed&&model&&<CollimationOverlay field={settings.field} display={geometry.field} w={w} h={h} light={light} testId="elbow-light-field" onChange={f=>update({field:f})}/> }
  </div>}</RegionalXrayRoom>
+ {!exposed&&model&&<label>Left (L) marker on receptor<select aria-label="Left (L) marker on receptor" value={settings.receptorMarker??''} onChange={e=>update({receptorMarker:(e.target.value||undefined) as ReceptorMarkerPlace|undefined})}>
+  <option value="">No marker placed</option>
+  {RECEPTOR_MARKER_PLACES.map(place=><option value={place} key={place}>{place[0].toUpperCase()+place.slice(1).replace('-',' ')}</option>)}
+ </select><small>Check the tube’s-eye view. Only the part inside the exposure field is recorded. Keep it clear of the anatomy.</small></label>}
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={f=>update({field:f})}/>}
  {mode==='manual'&&!usedAid&&exposed&&result&&target&&<ExposureCritique position={position} settings={settings} target={target.field} basis={target.basis} w={w} h={h} result={result} reviewed={reviewed} onReview={()=>setReviewed(true)}/>}
  <p>Left · tabletop image receptor 30 × 24 cm · approximate musculoskeletal divergent-beam projection</p>
