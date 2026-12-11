@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {ADAPTED_SHOULDER_TITLE,initialShoulderSetup,referenceShoulderSetup,shoulderGeometry,SHOULDER_DETECTOR,type RoomPoint,type ShoulderGeometry,type ShoulderSetup,type ShoulderPosture,type ShoulderSide} from '../core/adapted-shoulder';
+import {ADAPTED_SHOULDER_TITLE,initialShoulderSetup,referenceShoulderSetup,shoulderGeometry,SHOULDER_CHAIR,SHOULDER_DETECTOR,type RoomPoint,type ShoulderGeometry,type ShoulderSetup,type ShoulderPosture,type ShoulderSide} from '../core/adapted-shoulder';
 import './AdaptedHipSetup.css';
 import './AdaptedShoulderSetup.css';
 
@@ -8,15 +8,18 @@ const num=(n:number)=>Number.isFinite(n)?n.toFixed(1)+' mm':'—';
 function Figure({title,name,children,viewBox}: {title:string;name:string;children:ReactNode;viewBox:string}){
  return <figure><figcaption>{title}</figcaption><svg role="img" aria-label={name} viewBox={viewBox}>{children}</svg></figure>;
 }
-function Diagrams({g,posture,caudal}: {g:ShoulderGeometry;posture:ShoulderPosture;caudal:number}){
+function Diagrams({g,caudal}: {g:ShoulderGeometry;caudal:number}){
  const {body,target,far,source,receiver,impact,rotation,hits}=g,w=SHOULDER_DETECTOR.width,h=SHOULDER_DETECTOR.height;
  const project=(p:RoomPoint)=>[p[2],-p[1]] as const;
  const [tz,ty]=project(source),[jz,jy]=project(target),[bz,by]=project(receiver),[,iy]=project(impact??receiver);
- const [patientZ,patientY]=project(body),seated=posture==='Seated',seatY=-455;
+ const [patientZ,patientY]=project(body),seated=g.seatHeight!==null,seatY=-(g.seatHeight??0);
  return <div className="adapted-hip-grid garth-figures">
   <Figure title="Side · Beam angle and Bucky height" name="Side view showing the angled ray and the vertical Bucky" viewBox="-115 -2360 935 2440">
    <line x1="-60" y1="0" x2="805" y2="0" stroke="#8197a6" strokeWidth="6"/>
-   {seated&&<g data-testid="garth-chair" stroke="#a4afbc" strokeWidth="16"><path d={`M${patientZ-88} ${seatY} h240 m-206 0 V0 m165 ${seatY} V0`}/></g>}
+   {seated&&<g data-testid="garth-chair" stroke="#a4afbc" strokeWidth="16">
+    <line data-testid="garth-seat" x1={patientZ-88} x2={patientZ+152} y1={seatY} y2={seatY}/>
+    <path d={`M${patientZ-54} ${seatY} V0 M${patientZ+111} ${seatY} V0`}/>
+   </g>}
    <path d={seated?`M${patientZ} ${patientY} V${seatY-40} H${patientZ+152} V-34`:`M${patientZ} ${patientY} V-40`} stroke={colours.patient} strokeWidth="86" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
    <circle cx={patientZ+8} cy={patientY-144} r="65" fill={colours.patient}/>
    <line data-testid="garth-bucky-plane" x1={bz} x2={bz} y1={by-h/2} y2={by+h/2} stroke={colours.bucky} strokeWidth="21"/>
@@ -56,6 +59,8 @@ export function AdaptedShoulderSetup({onBack}:{onBack:()=>void}){
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();window.scrollTo(0,0);},[]);
  const g=shoulderGeometry(settings,side,posture);
+ const seatField:Field=['seatHeight','Backless chair height',SHOULDER_CHAIR.minMm,SHOULDER_CHAIR.maxMm,1,'mm'];
+ const activeFields=tab==='Patient'&&posture==='Seated'?[...fields.Patient,seatField]:fields[tab];
  return <section className="learning-hub adapted-hip garth" data-testid="garth-workspace">
   <button type="button" onClick={onBack}>← Change examination</button>
   <p className="eyebrow">ADAPTED VIEWS · POSITIONING ONLY</p>
@@ -69,13 +74,14 @@ export function AdaptedShoulderSetup({onBack}:{onBack:()=>void}){
   <div className="adapted-hip-controls">
    <fieldset><legend>Adjust the room</legend>
     <div role="group" aria-label="Equipment or patient">{(Object.keys(fields) as (keyof typeof fields)[]).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}
-    <button onClick={()=>setSettings(referenceShoulderSetup(side,posture))}>Show aligned geometry</button></div>
-    {fields[tab].map(([id,label,min,max,step,unit])=><label key={id}><span>{label}</span><output aria-hidden="true">{Math.round(settings[id])} {unit}</output><input aria-label={label} type="range" min={min} max={max} step={step} value={Math.round(settings[id])} onChange={e=>setSettings(s=>({...s,[id]:Number(e.target.value)}))}/></label>)}
+    <button onClick={()=>setSettings(referenceShoulderSetup(side,posture,settings.seatHeight))}>Show aligned geometry</button></div>
+    {activeFields.map(([id,label,min,max,step,unit])=><label key={id}><span>{label}</span><output aria-hidden="true">{Math.round(settings[id])} {unit}</output><input aria-label={label} type="range" min={min} max={max} step={step} value={Math.round(settings[id])} onChange={e=>setSettings(s=>({...s,[id]:Number(e.target.value)}))}/></label>)}
    </fieldset>
   </div>
+  {posture==='Seated'&&tab==='Patient'&&<p className="subtle">Changing chair height raises or lowers the seated shoulder. It does not move the tube or Bucky.</p>}
   <p data-testid="garth-geometry-status" role="status">{g.aligned?'Geometry aligned for this exercise.':g.posterior<0?'The patient outline crosses the Bucky plane. Move the patient forward.':'Adjust patient angle, joint centring and Bucky height.'}</p>
   <dl className="adapted-hip-readouts"><div><dt>Beam miss at joint</dt><dd data-testid="garth-target-miss">{num(g.beamMiss)}</dd></div><div><dt>Beam miss at Bucky centre</dt><dd data-testid="garth-bucky-miss">{num(g.detectorMiss)}</dd></div><div><dt>Nearest patient-to-Bucky gap</dt><dd>{num(g.posterior)}</dd></div></dl>
-  <Diagrams g={g} posture={posture} caudal={settings.caudal}/>
+  <Diagrams g={g} caudal={settings.caudal}/>
   <p className="garth-key"><span>Coral: examined joint</span><span>Gold: central ray</span><span>Blue: upright Bucky</span></p>
   <p><a href="https://pubmed.ncbi.nlm.nih.gov/3495969/" target="_blank" rel="noreferrer">Reference: apical oblique shoulder geometry</a></p>
  </section>;
