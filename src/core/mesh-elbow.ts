@@ -173,7 +173,10 @@ export function poseElbowWithEnvelope(model:ElbowModel,settings:ElbowSettings):P
  let full=elbowEnvelopeCache.get(model);
  if(!full){
   const neutral=poseElbow(model,{...settings,view:'AP',rotation:0,patientX:0,patientY:0,flexion:0,showMuscles:true});
-  const skin=buildSoftTissueEnvelope(neutral.positions,neutral.layers,5),pivot=model.medial.map((v,i)=>(v+model.lateral[i])/2);
+  // Interpolate the same registered bone/muscle field instead of surfacing
+  // grid faces that can meet four-to-an-edge. This changes only the outer
+  // tissue shell, not the underlying source structures or articulation.
+  const skin=buildSoftTissueEnvelope(neutral.positions,neutral.layers,5,undefined,{interpolatedLimbBoneLayers:3}),pivot=model.medial.map((v,i)=>(v+model.lateral[i])/2);
   const triangles=model.triangles.slice(),layer=Math.max(...new Set(model.triangles.map(t=>t.bone)))+1;
   for(let i=0;i<skin.length;i+=9){
    const point=(j:number):Point=>[pivot[0]-skin[j+1]/1000,pivot[1]+skin[j]/1000,pivot[2]+(skin[j+2]-ELBOW_RECEPTOR_OFFSET_MM)/1000];
