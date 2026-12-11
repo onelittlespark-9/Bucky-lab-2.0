@@ -44,10 +44,16 @@ for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Ankle')){
   }
   checked++;
  }
- assert.ok(corrections>0);
  const lateral=p.id==='ankle-lateral',rotation=lateral?-30:-45,flexion=-35,x=lateral?-100:0,y=-100;
  const input=raw(rotation,flexion,x,y),{pose,correctionMm}=supportMeshOnTable(input,geometry);
- assert.ok(gaps(input)[0]<-.2&&Math.abs(gaps(pose)[0]-MESH_TABLE_MARGIN_MM)<.001);
+ // The smoother lateral surface clears the housing here without translation.
+ if(lateral){
+  assert.ok(gaps(input)[0]>1);
+  assert.equal(pose,input);
+ }else{
+  assert.ok(gaps(input)[0]<-.2&&Math.abs(gaps(pose)[0]-MESH_TABLE_MARGIN_MM)<.001);
+  assert.ok(corrections>0);
+ }
  assert.deepEqual(atlasTorsoDisplay(pose,mesh.registration!,true,1).skin.positions,pose.positions.subarray(skinFrom));
  const {kVp,mAs,sidCm,grid}=p.exposure;
  const settings:ElbowSettings={view:'AP',rotation,flexion,patientX:x,patientY:y,kVp,mAs,sidCm,tubeAngleDeg:p.tubeAngleDeg,
@@ -55,7 +61,8 @@ for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Ankle')){
  const [before,after]=[input,pose].map(q=>projectElbow(empty,settings,q,{width,height}));
  assert.deepEqual(before.fieldMask,after.fieldMask);
  const changed=after.lineIntegral.reduce((n,v,i)=>n+Number(Math.abs(v-before.lineIntegral[i])>.005),0);
- assert.ok(changed>150);
+ if(lateral)assert.equal(changed,0);
+ else assert.ok(changed>150);
  console.log(p.id,{before:gaps(input),after:gaps(pose),correctionMm,changed,corrections});
 }
 console.log('Checked '+checked+' ankle/table poses');

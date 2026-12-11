@@ -19,7 +19,7 @@ try{
  browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({
   executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox'],
  });
- for(const width of [390,1280])for(const [projection,movement] of [['AP',1.863],['Mortise',1.118],['Lateral',.536]]){
+ for(const width of [390,1280])for(const [projection,movement] of [['AP',2.072],['Mortise',.798],['Lateral',0]]){
   const touch=width===390;
   const page=await browser.newPage({viewport:{width,height:840},hasTouch:touch,isMobile:touch,deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

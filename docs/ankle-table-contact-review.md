@@ -26,3 +26,7 @@ browser tests keep the collimators closed while moving the anatomy, open them
 explicitly, expose the corrected pose and check that a fresh attempt resets.
 The underlying ankle surface, visible clipping in a deliberately shifted
 acquisition, fine radiographic detail and clinical qualification are unchanged.
+
+The measurements above describe the original detector-support milestone.
+[The follow-on calf envelope change](ankle-calf-surface-review.md) reports the
+updated clearances for the same poses and retains the finite-geometry gate.
