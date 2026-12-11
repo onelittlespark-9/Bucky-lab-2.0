@@ -56,3 +56,15 @@ export function occupiedPath(intervals: readonly DepthInterval[], exclusions: re
  if(hi>lo)length+=surviving(lo,hi);
  return Math.max(0,length);
 }
+
+/** Partition registered airway attenuation by actual depth, not coincident
+ * 2D outlines. Union overlapping airway pieces and leave the heart out of
+ * the aerated lung volume. All paths are clipped to the exterior chord. */
+export function airwayMaterialPaths(air:readonly DepthInterval[],lungs:readonly DepthInterval[],heart:readonly DepthInterval[],entry:number,exit:number){
+ const overlap:DepthInterval[]=[];
+ for(const [a,b] of air)for(const [c,d] of lungs){
+  const lo=Math.max(a,c),hi=Math.min(b,d);
+  if(hi>lo)overlap.push([lo,hi]);
+ }
+ return {total:occupiedPath(air,[],entry,exit),inLung:occupiedPath(overlap,heart,entry,exit)};
+}
