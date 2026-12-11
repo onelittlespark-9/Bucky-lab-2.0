@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdir} from 'node:fs/promises';
+import {chromium,webkit} from 'playwright';
+import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+const web=process.env.BROWSER==='webkit',port=web?'4211':'4212',url='http://127.0.0.1:'+port;
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',port,'--strictPort','--bypass-lock','--outDir',process.env.TILTED_SHOULDER_DIST??'dist'],{stdio:'inherit'});
+const out=process.env.TILTED_SHOULDER_EVIDENCE??'browser-artifacts';
+let browser;
+try{
+ await mkdir(out,{recursive:true});
+ let ready=false;for(let i=0;i<80&&!ready;i++){try{ready=(await fetch(url)).ok;}catch{}if(!ready)await new Promise(r=>setTimeout(r,200));}
+ assert.ok(ready);
+ browser=web?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-webgl','--disable-gpu','--no-sandbox']});
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,deviceScaleFactor:1,reducedMotion:'reduce'}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(()=>localStorage.getItem("bucky-lab-practice-v1")!==null);
+  const practice=()=>page.evaluate(()=>localStorage.getItem("bucky-lab-practice-v1"));
+  const before=await practice();
+  await page.getByRole('button',{name:'Radiography',exact:true}).click();
+  await page.getByRole('searchbox').fill('seated tilted receptor');
+  const group=page.getByRole('region',{name:'Adapted views'});
+  await group.getByRole('button',{name:/Seated shoulder · Tilted receptor/}).click();
+  const lab=page.getByTestId('tilted-shoulder-workspace');
+  const worked=()=>lab.getByRole('button',{name:'Show the 45° geometry example'}).click();
+  const checks=async expected=>assert.deepEqual(await Promise.all(['joint-miss','panel-miss','incidence'].map(s=>lab.getByTestId('tilted-'+s).innerText())),expected);
+  await worked();await checks(['0.0 mm','0.0 mm','0.0°']);
+  const coords=()=>lab.getByTestId('tilted-panel-side').evaluate(el=>[el.getAttribute('x1'),el.getAttribute('x2')]);
+  const [first,last]=await coords();assert.notEqual(first,last);
+  await lab.getByRole('button',{name:'Receptor',exact:true}).click();
+  const pitch=lab.getByRole('slider',{name:'Receptor tilt'});
+  await pitch.fill('0');await checks(['0.0 mm','0.0 mm','45.0°']);
+  const [a,b]=await coords();assert.equal(a,b);
+  await pitch.press('ArrowRight');assert.equal(await pitch.inputValue(),'1');
+  await worked();
+  await lab.getByRole('slider',{name:'Receptor centre height'}).fill('1055');
+  await checks(['0.0 mm','127.3 mm','0.0°']);await lab.getByTestId('tilted-landing').waitFor();
+  await pitch.fill('0');await checks(['0.0 mm','180.0 mm','45.0°']);
+  assert.equal(await lab.getByTestId('tilted-landing').count(),0);
+  await worked();
+  await lab.getByRole('button',{name:'Patient',exact:true}).click();
+  const seat=lab.getByRole('slider',{name:'Backless chair height'});
+  await seat.fill('520');await checks(['46.0 mm','0.0 mm','0.0°']);
+  await worked();await checks(['0.0 mm','0.0 mm','0.0°']);assert.equal(await seat.inputValue(),'520');
+  await lab.getByRole('slider',{name:'Patient depth in the room'}).fill('115');await worked();
+  assert.match(await lab.getByTestId('tilted-status').innerText(),/crosses the model torso/);
+  await lab.getByRole('slider',{name:'Patient depth in the room'}).fill('205');await worked();
+  assert.equal(await page.getByTestId('sim-expose').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Accept image'}).count(),0);
+  assert.equal(await practice(),before);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  if(width===390)await page.screenshot({path:`${out}/seated-tilted-shoulder-${web?'webkit':'chromium'}.png`,fullPage:true});
+  await lab.getByRole('button',{name:'Change examination'}).click();
+  await page.getByRole('button',{name:/^Shoulder\s+AP/}).click();
+  await page.getByRole('button',{name:/Garth shoulder/}).waitFor();
+  await page.getByRole('button',{name:/Seated shoulder · Tilted receptor/}).waitFor();
+  await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready');
+  await expectClosedCollimation(page);await openCollimation(page);await page.getByTestId('sim-expose').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+  assert.deepEqual(errors,[]);await page.close();
+  console.log(width,'seated tilt, finite panel, chair, no exposure credit, fresh AP exposure control');
+ }
+}finally{await browser?.close();server.kill();}

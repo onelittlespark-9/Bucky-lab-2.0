@@ -26,6 +26,8 @@ jobs:
       - run: node scripts/validate-adapted-hip-browser.mjs
       - run: node scripts/validate-adapted-shoulder-browser.mjs
       - run: BROWSER=webkit node scripts/validate-adapted-shoulder-browser.mjs
+      - run: node scripts/validate-seated-tilted-shoulder-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-seated-tilted-shoulder-browser.mjs
       - run: node scripts/validate-knee-table-browser.mjs
       - run: node scripts/validate-foot-table-browser.mjs
       - run: node scripts/validate-distal-arm-table-browser.mjs
