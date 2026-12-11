@@ -66,3 +66,21 @@ for all twelve fault/worked frames. The 390 px touch and 1280 px
 desktop checks verify hidden landmarks, registered marks on both
 images, a partial correction reducing the measured distance, reset and
 the same fresh handoff to Radiography across the six cases.
+
+## Lateral knee: separate the two measured gaps
+
+After the worked correction is revealed, compare the live gap and the
+worked gap in detector-plane millimetres. In the rotation case, two
+vertical dashed guides isolate the side-to-side (posterior) offset. In
+the tube-angle case, two horizontal guides isolate the height
+(inferior) offset. The image and guide positions come from the same
+worker response. On the nominal field the original 16.0 mm horizontal
+and 11.6 mm vertical gaps become 0.6 mm and 0.5 mm in the respective
+worked images. The measurements are model comparisons, not patient
+distances or criteria for repeating an examination.
+
+The comparison remains hidden before reveal. While an updated live
+image is rendering the measurement shows “updating…” and Check my
+correction is disabled. The same image still supports dragging and
+keyboard adjustment; no changes were made to detector physics, source
+geometry, grading tolerance or the Radiography handoff.

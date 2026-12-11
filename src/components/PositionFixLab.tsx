@@ -5,6 +5,7 @@ import './PositionFixLab.css';
 type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];pixels:Uint8ClampedArray};
 type Output=Frame|{sequence:number;id:string;error:string};
 type Key=keyof Adjustment;
+type GapAxis='horizontal'|'vertical';
 const OFF_AXIS:Record<Key,string>={rotation:'limb rotation',angle:'tube angle',across:'side-to-side centring',axial:'along-limb centring'};
 
 export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>void}){
@@ -15,6 +16,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  const worker=useRef<Worker|undefined>(undefined),current=useRef(0),comparison=useRef(0),serial=useRef(0);
  const drag=useRef<{x:number;y:number;across:number;axial:number;width:number;height:number}|null>(null);
  const p=fixPosition(exercise),wrist=p.region==='Wrist',axialSign=axialDirection(p.region);
+ const gapAxis:GapAxis|undefined=exercise.exam==='knee-lateral'?(exercise.control==='angle'?'vertical':'horizontal'):undefined;
  useEffect(()=>{
   const w=new Worker(new URL('../workers/position-fix.worker.ts',import.meta.url),{type:'module'});
   worker.current=w;
@@ -44,8 +46,13 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   setId(c.id);setMovement(caseAdjustment(c));setImage(undefined);setReference(undefined);
   setAnswer('');setReveal(false);setError('');setStatus('Preparing simulated X-ray…');
  }
+ function requestMovement(next:Adjustment,message='Recalculating X-ray…'){
+  // Stop any older frame being delivered between this action and the effect.
+  current.current=0;
+  setMovement(next);setAnswer('');setError('');setStatus(message);
+ }
  function adjust(k:Key,v:number){
-  setMovement(s=>({...s,[k]:clampAdjustment(k,v)}));setAnswer('');setStatus('Recalculating X-ray…');
+  requestMovement({...movement,[k]:clampAdjustment(k,v)});
  }
  function startDrag(e:PointerEvent<HTMLCanvasElement>){
   if(!image||e.button!==0)return;
@@ -57,7 +64,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   const d=drag.current;if(!d||!image||!e.currentTarget.hasPointerCapture(e.pointerId))return;
   const across=clampAdjustment('across',d.across+(e.clientX-d.x)*image.width/d.width);
   const axial=clampAdjustment('axial',d.axial-(e.clientY-d.y)*image.height/d.height*axialSign);
-  setMovement(m=>({...m,across,axial}));setAnswer('');setStatus('Recalculating X-ray…');
+  requestMovement({...movement,across,axial});
  }
  function check(){
   const target=caseAdjustment(exercise,true),key=exercise.control,tolerance=key==='rotation'||key==='angle'?4:9;
@@ -87,11 +94,12 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p><strong>What to look for:</strong> {exercise.watch}</p>
   <div className="position-fix-layout">
    <div>
-    <FixFrame frame={image} showPoints={reveal} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
+    <FixFrame frame={image} showPoints={reveal} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
+    {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':condyleGap(image,gapAxis)}</strong> now; <strong>{condyleGap(reference,gapAxis)}</strong> worked.</p>}
     {reveal&&exercise.id==='wrist-centring'&&<p data-testid="position-fix-centring-distance">Midcarpal dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
-    {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>{setError('');setStatus('Preparing simulated X-ray…');setMovement(v=>({...v}));}}>Retry image</button></>}
+    {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>requestMovement({...movement},'Preparing simulated X-ray…')}>Retry image</button></>}
    </div>
    <div className="position-fix-controls">
     {controls.map(({key,label,down,up,step})=><div key={key} className="position-fix-control">
@@ -103,18 +111,18 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   </div>
   <p className="subtle">Medial/lateral rotation turns the whole left limb relative to the selected view. Left/right centring is along the detector. In a side-on view that is not the same as moving anatomically medially/laterally.</p>
   <div className="learning-actions">
-   <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise));setAnswer('');setStatus('Recalculating X-ray…');}} >Reset error</button>
-   <button type="button" disabled={!image} onClick={check}>Check my correction</button>
+   <button type="button" onClick={()=>requestMovement(caseAdjustment(exercise))} >Reset error</button>
+   <button type="button" disabled={!image||!!status||!!error} onClick={check}>Check my correction</button>
    <button type="button" aria-expanded={reveal} onClick={()=>setReveal(v=>!v)}>{reveal?'Hide worked correction':'Show worked correction'}</button>
   </div>
   {answer&&<p role="status" className="position-fix-feedback">{answer}</p>}
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
-   {exercise.exam==='knee-lateral'&&<p>The two dots mark the sampled edges of the model’s femoral condyles. Compare their sideways or vertical separation.</p>}
+   {gapAxis&&<p>The two dots mark the sampled edges of the model’s femoral condyles. The dashed lines compare their {gapAxis==='horizontal'?'side-to-side positions, not their heights':'heights, not their side-to-side positions'}. The gap is measured on the simulated detector, not on the patient, and isn’t a clinical repeat threshold.</p>}
    <p><a href={exercise.source} target="_blank" rel="noopener noreferrer">Read the positioning evidence</a></p>
-   <button type="button" onClick={()=>{setMovement(caseAdjustment(exercise,true));setStatus('Recalculating X-ray…');setAnswer('');}}>Try the worked setup</button></div>
-   <FixFrame frame={reference} showPoints label="Worked simulated X-ray"/>
+   <button type="button" onClick={()=>requestMovement(caseAdjustment(exercise,true))}>Try the worked setup</button></div>
+   <FixFrame frame={reference} showPoints gapAxis={gapAxis} label="Worked simulated X-ray"/>
   </section>}
   <p className="subtle">Educational simulations, not clinical reference X-rays. The worked setup is specific to this model; appearance and positioning requirements vary. This activity does not count as manual exam practice.</p>
   <button type="button" onClick={()=>onPractise(exercise.exam)}>Practise this examination in Radiography</button>
@@ -125,7 +133,30 @@ function centringDistance(frame?:Frame){
  if(!frame||!point||target?.kind!=='target')return 'not available';
  return Math.round(Math.hypot((point.x-target.x)*frame.width,(point.y-target.y)*frame.height))+' mm';
 }
-function FixFrame({frame,label,pointer,showPoints}:{frame?:Frame;label:string;showPoints?:boolean;pointer?:React.ComponentProps<'canvas'>}){
+function condylePair(frame?:Frame){
+ const [a,b]=frame?.points??[];
+ return a&&b&&[a,b].every(p=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)?[a,b] as const:undefined;
+}
+function condyleGap(frame:Frame|undefined,axis:GapAxis){
+ const pair=condylePair(frame);
+ if(!frame||!pair)return 'not available';
+ const [a,b]=pair;
+ return (axis==='horizontal'?Math.abs(a.x-b.x)*frame.width:Math.abs(a.y-b.y)*frame.height).toFixed(1)+' mm';
+}
+function CondyleGuides({frame,axis}:{frame?:Frame;axis:GapAxis}){
+ const pair=condylePair(frame);if(!pair)return null;
+ const [a,b]=pair,horizontal=axis==='horizontal',guideLength=.055;
+ return <svg className="position-fix-gap-guides" data-testid="position-fix-gap-guides" data-axis={axis}
+  aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+  {pair.map(({x,y},i)=><line key={i}
+   x1={100*(horizontal?x:Math.max(0,Math.min(a.x,b.x)-guideLength))}
+   x2={100*(horizontal?x:Math.min(1,Math.max(a.x,b.x)+guideLength))}
+   y1={100*(horizontal?Math.max(0,Math.min(a.y,b.y)-guideLength):y)}
+   y2={100*(horizontal?Math.min(1,Math.max(a.y,b.y)+guideLength):y)}
+   vectorEffect="non-scaling-stroke"/>)}
+ </svg>;
+}
+function FixFrame({frame,label,pointer,showPoints,gapAxis}:{frame?:Frame;label:string;showPoints?:boolean;gapAxis?:GapAxis;pointer?:React.ComponentProps<'canvas'>}){
  const el=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
   const canvas=el.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx||!frame)return;
@@ -134,6 +165,7 @@ function FixFrame({frame,label,pointer,showPoints}:{frame?:Frame;label:string;sh
  },[frame]);
  return <figure className="position-fix-image"><figcaption>{label}</figcaption>
   <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} aria-label={label} className={pointer?'position-fix-draggable':''}/>
+  {gapAxis&&<CondyleGuides frame={frame} axis={gapAxis}/>}
   {showPoints&&frame?.points.map((p,i)=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&<span key={i} data-testid="position-fix-landmark" className={'position-fix-landmark '+(p.kind==='target'?'marker-target':'marker-'+i)} aria-label={p.label} style={{left:p.x*100+'%',top:p.y*100+'%'}}/>)}
   </div></figure>;
 }
