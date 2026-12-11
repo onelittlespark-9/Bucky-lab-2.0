@@ -41,7 +41,14 @@
         "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
         "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "aeaf7bb96efcc8efad0ee0c118d01689ee0fd757",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/74",
+          "checks": "Actual AP same-source attenuation corrected; independent mixed-tissue phantom, both browser engines, all hosted checks green. No clinical bowel, psoas or pubic coverage sign-off."
+        }
+      ]
     },
     {
       "id": "pelvis-ap",
@@ -197,13 +204,37 @@
       "id": "elbow-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify extended shared pose, joint space and epicondylar alignment."
+      "nextGate": "Verify extended shared pose, joint space and epicondylar alignment.",
+      "heldEvidence": [
+        {
+          "revision": "d37d56e3fd0ac17a65c479be4812dca1c5f1bc47",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/73",
+          "checks": "One shared interpolated closed shell; same bone and hinge, matched AP and lateral 390/1280 px Chromium/WebKit; extreme flexion and joint validity remain open."
+        },
+        {
+          "revision": "841a550919f62eeb94638087bf5401471cbce29b",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/75",
+          "checks": "Optional left marker on the receptor recorded by acquisition; 72 full, 57 clipped, zero outside; both browser engines and viewport sizes. No automated marker judgement."
+        }
+      ]
     },
     {
       "id": "elbow-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify the shared 90-degree elbow pose, epicondylar superimposition, joint profile and no bone crossings."
+      "nextGate": "Verify the shared 90-degree elbow pose, epicondylar superimposition, joint profile and no bone crossings.",
+      "heldEvidence": [
+        {
+          "revision": "d37d56e3fd0ac17a65c479be4812dca1c5f1bc47",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/73",
+          "checks": "One shared interpolated closed shell; same bone and hinge, matched AP and lateral 390/1280 px Chromium/WebKit; extreme flexion and joint validity remain open."
+        },
+        {
+          "revision": "841a550919f62eeb94638087bf5401471cbce29b",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/75",
+          "checks": "Optional left marker on the receptor recorded by acquisition; 72 full, 57 clipped, zero outside; both browser engines and viewport sizes. No automated marker judgement."
+        }
+      ]
     },
     {
       "id": "forearm-ap",
