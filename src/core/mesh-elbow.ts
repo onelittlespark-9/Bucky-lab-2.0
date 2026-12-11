@@ -2,7 +2,7 @@ import type {FacialContact} from './facial-contact';
 import type {PosedFacialGuide} from './facial-guidance';
 import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
 import {processRegionalImage,REGION_PROFILES,type RadiographRegion} from './regional-image';
-import {occupiedPath,orientedMaterialIntervals,pairedMaterialPath,type DepthInterval} from './projection-material-path';
+import {airwayMaterialPaths,occupiedPath,orientedMaterialIntervals,pairedMaterialPath,type DepthInterval} from './projection-material-path';
 import {projectAbdomenDensity,type AbdomenPose} from './abdomen-density';
 import {chestRay,chestSpectrum,relativeDetectorFluence,regionalRay} from './chest-physics';
 import {simulateDetector,type DetectorOptions} from './detector-physics';
@@ -49,7 +49,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {facialGuide?:PosedFacialGuide;facialContact?:FacialContact;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array;abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;forearmBoneNames?:readonly string[];materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {facialGuide?:PosedFacialGuide;facialContact?:FacialContact;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array;abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;forearmBoneNames?:readonly string[];materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chestAirwayDepth?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -78,7 +78,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const heartWeight=posed.heartChordLayer===undefined?0:posed.materialWeights?.[posed.heartChordLayer]??0;
  const lungChordLayers=posed.lungChordLayers??[];
  const axialBoneLayers=chestNames?.flatMap((n,i)=>i<boneCount&&/spine|vertebra/.test(n)?[i]:[])??[];
- const organHits=chestNames?Array.from({length:layerCount},(_,l)=>lungChordLayers.includes(l)||l===posed.heartChordLayer?new Map<number,number[]>():null):[];
+ const organHits=chestNames?Array.from({length:layerCount},(_,l)=>lungChordLayers.includes(l)||l===posed.heartChordLayer||posed.chestAirwayDepth&&airwayLayers.includes(l)?new Map<number,number[]>():null):[];
  const organIntervals=(l:number,i:number):DepthInterval[]=>{
   const hits=organHits[l]?.get(i),ch=chords[l];
   if(!ch||ch.exit[i]<=ch.entry[i])return [];
@@ -145,11 +145,30 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    // Retain a compact shell contribution on wide vertebral chords without
    // treating the whole vertebral body as solid, uniformly dense bone.
    const trabecular=axialBoneLayers.reduce((sum,l)=>sum+Math.max(0,length(l)-4),0);
-   const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0),airway=airwayLayers.reduce((sum,l)=>sum+length(l),0);
+   const vessel=vesselLayers.reduce((sum,l)=>sum+length(l),0);
+   let airway=airwayLayers.reduce((sum,l)=>sum+length(l),0),airwayInLung:number|undefined;
+   if(posed.chestAirwayDepth&&skin&&envelope&&airway>0){
+    const air:DepthInterval[]=[];
+    let closed=true;
+    for(const l of airwayLayers){
+     if(!enabled(l))continue;
+     const hits=organHits[l]?.get(i);
+     if(!hits)continue;
+     const spans=orientedMaterialIntervals(hits);
+     if(!spans){closed=false;break;}
+     air.push(...spans);
+    }
+    // If a source ray has a non-closing surface, keep its previous budget.
+    if(closed&&air.length){
+     const paths=airwayMaterialPaths(air,lungs,heart,skin.entry[i],skin.exit[i]);
+     airway=paths.total;
+     airwayInLung=paths.inLung;
+    }
+   }
    const obliquity=sid?Math.hypot(1,(x+.5-w/2)/sid,(h/2-y-.5)/sid+angleTan):1/Math.cos((settings.tubeAngleDeg??0)*Math.PI/180);
    const fatLayer=chestNames?.indexOf('ct_hu_fat')??-1,fat=fatLayer>=0?length(fatLayer):0;
    const intermediateLayer=chestNames?.indexOf('ct_lung_intermediate')??-1,denseLayer=chestNames?.indexOf('ct_lung_dense')??-1;
-   lineIntegral[i]=chestRay({envelope,lung,bone,trabecular,vessel,airway,fat,lungIntermediate:intermediateLayer>=0?length(intermediateLayer):0,lungDense:denseLayer>=0?length(denseLayer):0},spectrum,obliquity);
+   lineIntegral[i]=chestRay({envelope,lung,bone,trabecular,vessel,airway,airwayInLung,fat,lungIntermediate:intermediateLayer>=0?length(intermediateLayer):0,lungDense:denseLayer>=0?length(denseLayer):0},spectrum,obliquity);
   }
   if(inside)detectorSignal[i]=relativeDetectorFluence(lineIntegral[i],settings.mAs,settings.sidCm??180);
   if(inside&&spectrum&&regionalLayer!==undefined){
