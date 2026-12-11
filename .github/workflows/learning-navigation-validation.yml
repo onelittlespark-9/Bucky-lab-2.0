@@ -42,3 +42,5 @@ jobs:
           BROWSER=webkit node scripts/validate-abdomen-grid-browser.mjs
           node scripts/validate-wrist-noise-browser.mjs
           BROWSER=webkit node scripts/validate-wrist-noise-browser.mjs
+          node scripts/validate-position-fix-browser.mjs
+          BROWSER=webkit node scripts/validate-position-fix-browser.mjs

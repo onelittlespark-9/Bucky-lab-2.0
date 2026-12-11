@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
+const isWebKit=process.env.BROWSER==='webkit';
 const target=process.env.POSITION_FIX_DIST??'dist',out=process.env.POSITION_FIX_EVIDENCE??'/tmp/position-fix-browser';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4199','--strictPort','--bypass-lock','--outDir',target],{stdio:'inherit'});
 const url='http://127.0.0.1:4199';
@@ -10,7 +11,7 @@ try{
  await mkdir(out,{recursive:true});
  let ready=false;for(let n=0;n<100&&!ready;n++){try{ready=(await fetch(url)).ok}catch{}if(!ready)await new Promise(r=>setTimeout(r,200));}
  assert.ok(ready);
- browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--disable-webgl','--no-sandbox']});
+ browser=await (isWebKit?webkit:chromium).launch(isWebKit?{headless:true}:{headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--disable-webgl','--no-sandbox']});
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,isMobile:width===390,deviceScaleFactor:1,reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -24,11 +25,45 @@ try{
    await select.selectOption(id);await hasFrame('position-fix-live');
    const original=await image(live),old=Number(await live.getAttribute('data-render'));
    assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
+   assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
+   assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
    await page.getByText(/Not yet near this model/).waitFor();
    await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
    assert.notEqual(await image(work),original);
-   if(id.startsWith('knee-'))assert.equal(await page.getByTestId('position-fix-landmark').count(),4);
+   if(id.startsWith('knee-')){
+    const rotation=id==='knee-rotation',axis=rotation?'horizontal':'vertical';
+    assert.equal(await page.getByTestId('position-fix-landmark').count(),4);
+    const guides=page.getByTestId('position-fix-gap-guides');
+    assert.deepEqual(await guides.evaluateAll(items=>items.map(x=>x.dataset.axis)),[axis,axis]);
+    for(const guide of await guides.all()){
+     for(const line of await guide.locator('line').all()){
+      const parallel=rotation?'x':'y',other=rotation?'y':'x';
+      assert.equal(await line.getAttribute(parallel+'1'),await line.getAttribute(parallel+'2'));
+      assert.notEqual(await line.getAttribute(other+'1'),await line.getAttribute(other+'2'));
+     }
+    }
+    const gap=page.getByTestId('position-fix-knee-gap');
+    const values=async()=> (await gap.innerText()).match(/\d+\.\d mm/g)?.map(parseFloat);
+    const before=await values();assert.deepEqual(before,rotation?[16,.6]:[11.6,.5]);
+    const check=page.getByRole('button',{name:'Check my correction',exact:true});
+    await page.getByRole('button',{name:rotation?'Turn medially':'Angle towards detector bottom',exact:true}).click();
+    await page.getByText('Recalculating X-ray…',{exact:true}).waitFor();
+    assert.ok(await check.isDisabled(),'Do not check controls against a stale image');
+    assert.match(await gap.innerText(),/updating/);
+    await hasFrame('position-fix-live',old);await check.waitFor();
+    const wrong=await values();assert.ok(wrong?.[0]>before[0]&&wrong[1]===before[1]);
+    const wrongSeq=Number(await live.getAttribute('data-render'));
+    await page.getByRole('button',{name:'Reset error',exact:true}).click();await hasFrame('position-fix-live',wrongSeq);
+    const resetSeq=Number(await live.getAttribute('data-render'));
+    await page.getByRole('button',{name:rotation?'Turn laterally':'Angle towards detector top',exact:true}).click();
+    await hasFrame('position-fix-live',resetSeq);
+    const partial=await values();assert.ok(partial?.[0]<before[0]&&partial[1]===before[1]);
+    console.log(width,id,'gap (mm) start/wrong/partial/worked',before[0],wrong[0],partial[0],before[1]);
+   }else{
+    assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
+    assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
+   }
    if(id==='wrist-centring'){
     const liveLandmarks=page.locator('.position-fix-layout').getByTestId('position-fix-landmark');
     const workedLandmarks=page.getByRole('region',{name:'Worked correction'}).getByTestId('position-fix-landmark');
@@ -59,7 +94,7 @@ try{
   await live.scrollIntoViewIfNeeded();
   const b=await live.boundingBox(),x=b.x+b.width*.55,y=b.y+b.height*.55;
   const old=Number(await live.getAttribute('data-render')),original=await image(live);
-  if(width===390){
+  if(width===390&&!isWebKit){
    const cdp=await page.context().newCDPSession(page);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-28,y:y+24}]});
