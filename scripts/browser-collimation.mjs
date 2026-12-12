@@ -9,6 +9,18 @@ export async function expectClosedCollimation(page){
  assert.equal(await room.locator('[data-testid$="light-field"]').count(),0);
 }
 
+// Historical before/after comparators must measure with identical lamp
+// footprints even when the two builds start with different apertures.
+export async function closeCollimationForComparison(page){
+ await page.getByLabel('Collimation width (mm)',{exact:true}).fill('0');
+ await page.getByLabel('Collimation height (mm)',{exact:true}).fill('0');
+ await expectClosedCollimation(page);
+ await page.waitForFunction(()=>{
+  const canvas=document.querySelector('[data-testid="room-3d-canvas"]');
+  return !canvas||canvas.dataset.illuminatedPixels==='0';
+ });
+}
+
 export async function expectStarterCollimation(page){
  const room=page.getByTestId('regional-xray-room');
  assert.equal(await room.getAttribute('data-collimation'),'open');
