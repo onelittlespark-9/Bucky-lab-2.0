@@ -133,10 +133,14 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
  await expectStarterCollimation(page);
  if(await page.getByTestId('chest-source-panel').count())throw Error('Source model panel is visible');
- await openCollimation(page);
  const litCanvas=chest.getByTestId('room-3d-canvas');
  const litCount=()=>litCanvas.evaluate(canvas=>Number(canvas.dataset.illuminatedPixels));
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)>0);
+ const starterLit=await litCount();
+ await openCollimation(page);
+ // The starter lamp was already on. Wait for the larger aperture's
+ // rendered footprint, not simply any lit pixels left from the starter.
+ await page.waitForFunction(previous=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)>previous,starterLit);
  const initialLit=await litCount();
  await chest.getByRole('button',{name:'Light on',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels==='0');
