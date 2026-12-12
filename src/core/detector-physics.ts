@@ -6,9 +6,11 @@ export type DetectorOptions={grid:boolean;seed:number;incidentCounts:number;scat
 export function regionalScatterModel(region:string,projection='',sourceKind?:string):DetectorOptions['scatterModel']{
  const registeredFrontal=region==='Chest'&&sourceKind==='radregistry-credited-candidate'&&/^(AP|PA)\b/i.test(projection);
  const registeredSupineAbdomen=region==='Abdomen'&&projection==='AP supine'&&sourceKind==='registered-regional-density';
- const supportedLateralSpine=sourceKind==='registered-regional-density'&&isRigidLateralSpine(region,projection);
+ const supportedLateralSpine=sourceKind==='registered-regional-density'&&(
+  isRigidLateralSpine(region,projection)||(region==='Cervical spine'&&projection==='Lateral erect'));
  return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen||supportedLateralSpine?'transmitted-single-scatter':undefined;
 }
+export const detectorPrimaryTransmission=(grid:boolean)=>grid?.72:1;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function rng(seed:number){let x=(seed|0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)+.5)/4294967296;};}
 function normal(r:()=>number){return Math.sqrt(-2*Math.log(r()))*Math.cos(2*Math.PI*r());}
@@ -30,7 +32,7 @@ export function simulateDetector(line:Float32Array,mask:Uint8Array,w:number,h:nu
  }sum[j]=sum[j-stride]+row;}}
  const primary=new Float32Array(n),scatter=new Float32Array(n),measured=new Float32Array(n),displayLine=new Float32Array(n),expectedLine=new Float32Array(n);
  const random=rng(o.seed),radius=Math.max(4,Math.round(Math.min(w,h)*.09));
- const pt=o.grid?.72:1,st=o.grid?.18:1,strength=clamp(o.scatterStrength??.16,0,.5)*Math.sqrt(fieldCount/n);
+ const pt=detectorPrimaryTransmission(o.grid),st=o.grid?.18:1,strength=clamp(o.scatterStrength??.16,0,.5)*Math.sqrt(fieldCount/n);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x;if(!mask[i])continue;
   const a=Math.max(0,x-radius),b=Math.min(w,x+radius+1),c=Math.max(0,y-radius),d=Math.min(h,y+radius+1);

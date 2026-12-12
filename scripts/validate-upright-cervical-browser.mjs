@@ -8,6 +8,7 @@ import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs
 const wk=process.env.BROWSER==='webkit',port=wk?4212:4210;
 const output=process.env.CERVICAL_EVIDENCE??'browser-artifacts';
 const ref=process.env.CERVICAL_REFERENCE_DIST;
+const compareDetector=process.env.CERVICAL_COMPARE_DETECTOR==='1';
 const sites=[[port,process.env.CERVICAL_DIST??'dist'],...(ref?[[port+1,ref]]:[])];
 const servers=sites.map(([p,dist])=>spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(p),'--strictPort','--bypass-lock','--outDir',dist],{stdio:'inherit'}));
 let browser;
@@ -42,10 +43,10 @@ try{
    }
    await expectClosedCollimation(page);
    const shift=()=>ws.getAttribute('data-cervical-lateral-support-mm');
-   assert.equal(await shift(),active&&id==='lateral'?'105.500':null);
+   assert.equal(await shift(),(active||compareDetector)&&id==='lateral'?'105.500':null);
    const signature=loc=>loc.evaluate(c=>c.toDataURL()).then(s=>createHash('sha256').update(s).digest('hex'));
    const initialRoom=await signature(room);
-   const path=output+'/cervical-'+id+'-'+(wk?'webkit':'chromium')+'-'+width+'-'+(active?'fixed':'main');
+   const path=output+'/cervical-'+id+'-'+(wk?'webkit':'chromium')+'-'+width+'-'+(active?'candidate':'reference');
    if(id==='lateral')await room.screenshot({path:path+'-room.png'});
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const live=page.getByTestId('tube-eye-viewport');
@@ -62,7 +63,18 @@ try{
     return signature(image);
    };
    const neutral=await expose();
-   let moved=null;
+   let moved=null,movedEye=null,c4=null;
+   if(id==='lateral'){
+    // The neutral C4 source box projects to receptor centre on this
+    // exact registered source and 180 cm focal geometry.
+    c4=await image.evaluate(c=>{
+     const data=c.getContext('2d').getImageData(0,0,240,300).data,roi=[];
+     for(let y=142;y<=158;y++)for(let x=110;x<=130;x++)roi.push(data[(y*240+x)*4]);
+     roi.sort((a,b)=>a-b);
+     return roi[Math.floor(.9*roi.length)]-roi[Math.floor(.1*roi.length)];
+    });
+    if(active)assert.ok(c4>=8,'Actual exposed C4 window should retain grayscale structure: '+c4);
+   }
    if(id==='lateral'){
     await image.screenshot({path:path+'-exposure.png'});
     await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
@@ -70,21 +82,28 @@ try{
     await page.getByRole('slider',{name:/^Rotation/}).fill('18');
     await page.getByRole('slider',{name:/^Horizontal position/}).fill('42');
     await page.getByRole('slider',{name:/^Vertical position/}).fill('64');
-    assert.equal(await shift(),active?'118.071':null);
-    assert.notEqual(await signature(eye),initialEye);
+    assert.equal(await shift(),(active||compareDetector)?'118.071':null);
+    await eye.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    movedEye=await signature(eye);
+    assert.notEqual(movedEye,initialEye);
     moved=await expose();
     assert.notEqual(moved,neutral);
    }
    if(id==='odontoid')assert.equal(await page.getByRole('button',{name:'Accept image',exact:true}).count(),0);
    assert.ok(!requests.some(p=>p.startsWith('/cases/')),'Do not request an independent CT case');
    assert.deepEqual(errors,[]);
-   matches.push({initialRoom,initialEye,neutral,moved});
+   matches.push({initialRoom,initialEye,neutral,movedEye,moved,c4});
    await page.close();
   }
   if(ref){
-   if(id==='lateral')for(const k of Object.keys(matches[0]))assert.notEqual(matches[0][k],matches[1][k],k);
-   else assert.deepEqual(matches[0],matches[1],'Do not change the neighbouring projection');
+   if(id==='lateral'){
+    const [candidate,baseline]=matches;
+    for(const k of ['initialRoom','initialEye','movedEye'])
+     if(compareDetector)assert.equal(candidate[k],baseline[k],k);else assert.notEqual(candidate[k],baseline[k],k);
+    for(const k of ['neutral','moved'])assert.notEqual(candidate[k],baseline[k],k);
+    if(compareDetector)assert.ok(candidate.c4>baseline.c4+5,'Actual C4 detector contrast did not improve');
+   }else assert.deepEqual(matches[0],matches[1],'Do not change the neighbouring projection');
   }
-  console.log(wk?'WebKit':'Chromium',width,id,ref?'matched main comparison passed':'passed');
+  console.log(wk?'WebKit':'Chromium',width,id,ref?'matched reference comparison passed':'passed',matches.map(x=>x.c4));
  }
 }finally{await browser?.close();for(const s of servers)s.kill();}
