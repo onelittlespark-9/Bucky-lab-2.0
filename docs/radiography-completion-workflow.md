@@ -373,4 +373,5 @@ a one-row/column error seen with odd-width or fractional jaw positions.
 Actual exposures verified shifted and receptor-clipped fields for AP elbow,
 AP supine abdomen and PA erect chest on both browser engines and both
 layouts. The continuous room light geometry and anatomy are unchanged.
+The PA lung guide now measures the same captured lower detector edge.
 This is bounded detector evidence, not a clinical image review.
