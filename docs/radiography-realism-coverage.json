@@ -442,7 +442,14 @@
       "id": "foot-oblique",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify distinct tarsal/metatarsal separation compared with DP."
+      "nextGate": "Verify distinct tarsal/metatarsal separation compared with DP.",
+      "heldEvidence": [
+        {
+          "revision": "2975817116484ed0930f4d2689bcb6d7f122f834",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/83",
+          "checks": "Actual posed third metatarsal centring and toe-to-heel coverage; detected heel 8 mm beyond the receptor despite former 100% rectangle coverage. Independent review separates centred from adequately collimated. Chromium and WebKit 390/1280; no clinical qualification."
+        }
+      ]
     },
     {
       "id": "foot-lateral",

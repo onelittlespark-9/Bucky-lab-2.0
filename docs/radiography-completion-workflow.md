@@ -34,7 +34,7 @@ tracks. No clinical-use or dosimetry claim is implied.
 | R1 | Chest: PA erect, AP, lateral erect. PA/AP have a registered baseline and show the complete shared exterior in the 3D room; lateral is positioning-only. | Correct displayed laterality; lung markings extend plausibly, both apices/costophrenic regions stay visible when appropriately centred, mediastinal and cardiac boundaries are distinct, and diaphragm, retrocardiac and posterior detail are visible in the appropriate views. Raised arms and patient motion affect the actual lateral exposure. Compare against permitted projection-specific references and document mismatches. |
 | R2 | Abdomen, pelvis and spine. Registered region sources are a baseline; odontoid and AP pelvis are positioning-only in draft #38. AP pelvis has an inferior source coverage gap. | Appropriate abdominal soft-tissue/gas and psoas visibility, pelvis symmetry, sacral and hip joint visibility, spine coverage and projection-specific bony landmarks. An open-mouth view requires jaw alignment and an unobscured odontoid rather than a generic neck image. |
 | R3 | Upper limb, lower limb and facial bones. Existing views render; individual clinical-style fidelity remains open. | Per view verify joint profile, overlap, cortical/trabecular detail, soft-tissue outline, positioning, rotation response, centring, markers and plausible collimation. Include hand/wrist, forearm/elbow, shoulder/humerus, hip/femur, knee/tibia-fibula, ankle/foot and facial views. Check only clinically meaningful visible landmarks for each projection. |
-| R4 | Room/physics/technique. Closed defaults are live; drag + brighter lamp is separate draft PR #35. Hidden preset mA and remaining physics/usability work are open. | Runtime controls move the actual ray/detector, light and acquisition together; lamp is visual only. Both jaws close at new exam. kVp and mAs are visible and editable, altering exposure in the expected directions; preset mA only appears under Advanced. Verify mAs/quantum noise, kVp/contrast, SID, grid and DAP units and plausible educational ranges. Check keyboard, touch, responsiveness, memory/performance, recovery and safe exposure gating. |
+| R4 | Room/physics/technique. The drag controls are live; draft #82 starts with a small lit square and makes its whole interior draggable. Remaining physics and release work are open. | Runtime controls move the actual ray/detector, light and acquisition together; lamp is visual only. A new exam starts with a small lit square without a setup tap in draft #82; manually closing a jaw blocks exposure. kVp and mAs are visible and editable, altering exposure in the expected directions; preset mA only appears under Advanced. Verify mAs/quantum noise, kVp/contrast, SID, grid and DAP units and plausible educational ranges. Check keyboard, touch, responsiveness, memory/performance, recovery and safe exposure gating. |
 | T1 | Adapted hip: independent trolley geometry and central-ray obstruction feedback tested in draft #38; no adapted exposure. | Supine patient on a movable and angle-adjustable trolley; horizontal-beam lateral hip with separate receptor placement/orientation. Table and patient moves update the same pose and registration used in the resulting exposure. Confirm adapted positioning and limitations against permitted guidance and validate appropriate lateral hip landmarks/contact. |
 | T2 | Standing and seated upright-Bucky Garth geometry tested in draft #38; a true axial remains separate and open. | Keep the requested true axial shoulder distinct from apical oblique Garth. The 45° caudal vertical-Bucky adaptation is a seated or standing Garth setup, subject to the geometry and image checks below; a tabletop Wallace setup is separate. Further adapted views enter the ledger only once defined. |
 | L1 | Learner workflow and exam links. Four image-review cases in draft #38, including a matched AP abdomen field correction with first-attempt scoring; further coverage is open. | Separate Anatomy, Pathology, Positioning, Exposure/Physics and Room Setup. For each worked item provide teaching explanation, projection-specific examples, and an independent test with feedback; avoid curriculum-facing copy. For PLATECAANN require a judgement before reveal; rotate scenarios, show evidence/corrections and compare to a worked answer. |
@@ -394,3 +394,24 @@ comparisons verify the grid and mAs response, and chest display brightness
 does not affect the reading. The preset AP elbow also uses this readout.
 Independent manual review opens the evidence only after submission.
 This is an uncalibrated teaching quantity, not an exposure index or dose.
+
+
+### R4: Ready-to-drag collimation
+
+[Draft #82](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/82)
+starts with a 64 × 64 mm lit square and shows the tube-eye controls without
+a setup tap. The whole interior moves with one finger, while each edge
+resizes the aperture independently. Closing a jaw still blocks exposure.
+Exact Chromium, WebKit, build and hosted checks passed; it is not live.
+
+### R3: Oblique foot centring and whole-foot bounds
+
+[Draft #83](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/83) projects the
+posed third metatarsal base and foot-bone bounds onto the actual receptor.
+One matched case left the heel 8 mm beyond the receptor, although the
+old generic target claimed full coverage. The guide now identifies that
+repositioning, not a wider field, is needed. In a separate centred 70 mm
+square exposure, the guide records 14.1% rectangular coverage only after
+independent review. Both device sizes and both engines passed. DP and
+lateral are unchanged. This is positioning evidence, not confirmation of
+clinical joint-space appearance.
