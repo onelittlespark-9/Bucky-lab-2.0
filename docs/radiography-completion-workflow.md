@@ -441,3 +441,13 @@ matched browser exposures, C4-area grey variation increases 6 to 20/255
 with the room and tube’s-eye geometries unchanged from #84. AP and the
 non-credit odontoid control are unchanged. The fixed source posture, C6
 detail and C7–T1 adequacy are not qualified.
+
+### R3: Shared upper-arm detector and table clearance
+
+[Draft #86](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/86) fixes a physical overlap in the AP and
+lateral Humerus workspace. The neutral lateral model previously reached
+97.45 mm behind the detector top. One shared rigid depth correction now
+prevents the overlap in the room, tube’s-eye view and acquisition. At
+neutral AP nothing moves. The native humerus still fits the full receptor
+at both neutral projections. This does not add shoulder or elbow
+articulation and leaves the comparative qualification census unchanged.

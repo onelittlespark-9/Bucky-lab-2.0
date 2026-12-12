@@ -226,13 +226,27 @@
       "id": "humerus-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check full shaft coverage, cortical edge and shoulder/elbow inclusion."
+      "nextGate": "Check cortical detail and adjacent-joint inclusion against a matched AP reference. The shared support fix keeps the neutral native humerus inside the full receptor but does not qualify the image.",
+      "heldEvidence": [
+        {
+          "revision": "df9e907a601f736be03fe34672ea059f07e1eb1b",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/86",
+          "checks": "126 combined AP/lateral pose checks. AP neutral stays bit-identical and an adjusted pose moves from −54.43 mm overlap to +0.25 mm clearance; the field is unchanged."
+        }
+      ]
     },
     {
       "id": "humerus-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check shaft and end-joint coverage with a demonstrably distinct lateral pose."
+      "nextGate": "Verify the comparative lateral projection, articulated elbow and shoulder geometry, and joint inclusion. The released rigid source is not an articulated positioning model.",
+      "heldEvidence": [
+        {
+          "revision": "df9e907a601f736be03fe34672ea059f07e1eb1b",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/86",
+          "checks": "Neutral lateral clearance improves from −97.45 mm to +0.25 mm. The same whole mesh drives the room, tube’s-eye and X-ray; full-receptor native humerus extent checked. No comparative qualification."
+        }
+      ]
     },
     {
       "id": "elbow-ap",
