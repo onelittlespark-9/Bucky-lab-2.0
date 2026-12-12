@@ -47,8 +47,12 @@ export async function openCollimation(page,width,height){
 // in its engine, plus the browser's native mouse path separately.
 async function stretch(page,group,{dx=0,dy=0,cdpTouch,shrink=false}){
  await group.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
- const {x,y,width,height}=await group.boundingBox(),cx=x+width/2,cy=y+Math.min(height/2,200);
- const startX=shrink?Math.abs(dx)/2+9:9,startY=shrink?Math.abs(dy)/2+9:9;
+ const rect=await group.locator('[data-collimation-gesture-surface]').boundingBox();
+ assert.ok(rect);
+ const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+ const startX=shrink&&dx!==0?rect.width/2-5:9,startY=shrink&&dy!==0?rect.height/2-5:9;
+ if(shrink&&dx!==0)dx=2*(3-startX);
+ if(shrink&&dy!==0)dy=2*(3-startY);
  const points=t=>[{id:1,x:cx-startX-dx*t/2,y:cy-startY-dy*t/2},{id:2,x:cx+startX+dx*t/2,y:cy+startY+dy*t/2}];
  if(cdpTouch){
   const cdp=await page.context().newCDPSession(page);
@@ -122,6 +126,25 @@ export async function verifyStarterDrag(page,cdpTouch=false){
   return light.boundingBox();
  };
  let r=await box();
+ const overlay=page.getByTestId('collimation-overlay'),outer=await overlay.boundingBox();
+ assert.ok(outer);
+ const sx=outer.x+outer.width*.16,sy=r.y+r.height/2;
+ assert.equal(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.collimation-overlay'),[sx,sy]),false,'Blank detector space must not catch touch');
+ if(cdpTouch){
+  const top=await page.evaluate(()=>scrollY);
+  const cdp=await page.context().newCDPSession(page);
+  try{
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:sx,y:sy}]});
+   for(let i=1;i<=10;i++){
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:sx,y:sy-11*i}]});
+    await new Promise(r=>setTimeout(r,20));
+   }
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }finally{await cdp.detach();}
+  await page.waitForFunction(y=>scrollY>y+25,top);
+  assert.deepEqual([await cx.inputValue(),await cy.inputValue(),await x.inputValue(),await y.inputValue()],['0','0','64','64']);
+  r=await box();
+ }
  await dragPoint(page,r.x+r.width*.61,r.y+r.height*.57,27,19,cdpTouch);
  assert.ok(Number(await cx.inputValue())>0&&Number(await cy.inputValue())>0,'One finger inside the starter must move down/right');
  r=await box();

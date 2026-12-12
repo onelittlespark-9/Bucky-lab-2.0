@@ -27,6 +27,12 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
  const fingers=useRef(new Map<number,Point>()),gesture=useRef<Gesture|null>(null),latest=useRef(field);
  const c=fieldCentre(display),open=collimationOpen(field);
  const box={left:display.x+'%',top:display.y+'%',width:display.width+'%',height:display.height+'%'};
+ // Only the light field and jaw controls take over native touch. The
+ // surrounding room remains a place to scroll, including on a phone.
+ const slop=open?14:22;
+ const hitEdge=(v:number)=>`max(0px, calc(${v}% - ${slop}px))`;
+ const hit={left:hitEdge(display.x),top:hitEdge(display.y),
+   right:hitEdge(100-display.x-display.width),bottom:hitEdge(100-display.y-display.height)};
 
  function down(e:PointerEvent<HTMLDivElement>){
   const points=fingers.current,touch=e.pointerType==='touch';
@@ -103,6 +109,7 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
  return <div className="collimation-overlay" data-testid="collimation-overlay"
    role="group" aria-label="Collimation gesture area" aria-describedby="collimation-tip"
    onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={finish} onLostPointerCapture={finish}>
+  <span data-collimation-gesture-surface className="collimation-gesture-surface" style={hit} aria-hidden="true"/>
   {light&&open?<div className="light-field collimation-light-field" data-testid={testId} style={box}>
    <span className="field-glints" aria-hidden="true">{stars.map(([x,y],i)=><i key={i} style={{left:x+'%',top:y+'%',animationDuration:(1.5+(i%5)*.36)+'s',animationDelay:(-i*.47)+'s'}}/>)}</span>
    <span className="field-label" hidden={field.width<100||field.height<100}>LIGHT FIELD</span></div>:open?<span className="collimation-unlit" style={box} aria-hidden="true"/>:null}
