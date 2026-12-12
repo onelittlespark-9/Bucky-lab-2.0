@@ -462,3 +462,14 @@ dens and 104/669 lateral-mass target samples obscured. No tested setup
 cleared both regions. This rules out promoting the candidate by checking
 only the mouth opening or equipment contact. The lab remains non-credit.
 A registered oral opening and verified cranio-cervical fit are still needed.
+
+### R4: Scroll around the ready-to-drag light field
+
+[Draft #88](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/88) includes
+exact #82. The blank detector area no longer claims touch; the lit field
+and jaw targets still do. Native injected 390 px Chromium touch now scrolls
+without moving the jaws when starting on blank detector space. A diagonal
+drag within the starter preserves its 64 × 64 mm aperture, and all four edge
+resizes, lamp controls and fully closed exposure lock remain in the browser
+gate. WebKit and desktop have matched browser checks, not physical iPhone
+verification. This is one held candidate with #82 already included.
