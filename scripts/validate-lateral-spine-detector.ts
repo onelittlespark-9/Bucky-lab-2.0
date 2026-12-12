@@ -14,7 +14,7 @@ const q=(v:number[],f:number)=>v[Math.floor(v.length*f)]!;
 const spread=(v:number[])=>{v.sort((a,b)=>a-b);return q(v,.9)-q(v,.1);};
 for(const [region,projection,kind] of [
  ['Lumbar spine','AP','registered-regional-density'],['Thoracic spine','AP','registered-regional-density'],
- ['Cervical spine','Lateral erect','registered-regional-density'],['Lumbar spine','Lateral','atlas'],
+ ['Cervical spine','AP','registered-regional-density'],['Lumbar spine','Lateral','atlas'],
  ['Thoracic spine','Lateral',undefined],['Chest','Lateral erect','radregistry-credited-candidate']
 ])assert.equal(regionalScatterModel(region!,projection,kind),undefined);
 try{

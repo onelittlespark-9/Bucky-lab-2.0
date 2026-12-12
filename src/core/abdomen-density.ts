@@ -1,9 +1,10 @@
+import {smoothLateralCervicalDisplay} from './cervical-detector-display';
 import {parseAbdomenLandmarks,type AbdomenLandmark} from './abdomen-field-guide';
 import type {RegionalMesh} from './regional-mesh';
 import {densityRegionSlug,type RegisteredDensityRegion} from './registered-density-regions';
 import type {ElbowSettings} from './mesh-elbow';
 import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
-import {simulateDetector} from './detector-physics';
+import {detectorPrimaryTransmission,simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
 import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
 import {DENSITY_ROOM_CONTEXT_DIR,DENSITY_ROOM_CONTEXT_FRAME,densitySourcePoint} from './density-source-frame';
@@ -126,7 +127,12 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   }
   signal[i]=relativeDetectorFluence(line[i],s.mAs,s.sidCm??110);
  }
- const response=s.detector?simulateDetector(line,mask,w,h,{...s.detector,incidentCounts:Math.max(1,14000*s.mAs/3*Math.pow(180/(s.sidCm??110),2)*Math.pow(s.kVp/100,1.5))}):null;
+ const incidentCounts=Math.max(1,14000*s.mAs/3*Math.pow(180/(s.sidCm??110),2)*Math.pow(s.kVp/100,1.5));
+ const response=s.detector?simulateDetector(line,mask,w,h,{...s.detector,incidentCounts}):null;
  const displayLine=response?.displayLine??line;
- return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage(d.region??'Abdomen',displayLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
+ // Only the registered lateral cervical route opts into transmitted
+ // scatter. AP and any other density route keep their exact display path.
+ const imageLine=d.region==='Cervical spine'&&response&&s.detector?.scatterModel==='transmitted-single-scatter'&&s.detector.quantumNoise!==false
+  ?smoothLateralCervicalDisplay(response,line,mask,w,h,incidentCounts*detectorPrimaryTransmission(s.detector.grid)):displayLine;
+ return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage(d.region??'Abdomen',imageLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
 }
