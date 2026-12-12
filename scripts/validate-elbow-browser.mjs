@@ -137,15 +137,21 @@ try{
  const litCount=()=>litCanvas.evaluate(canvas=>Number(canvas.dataset.illuminatedPixels));
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)>0);
  const starterLit=await litCount();
+ const lampOff=async()=>{
+  await chest.getByRole('button',{name:'Light on',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels==='0');
+ };
+ const lampOn=()=>chest.getByRole('button',{name:'Light off',exact:true}).click();
+ // Expand with the lamp off so neither incremental jaw edit can be
+ // mistaken for the rendered footprint of the fully opened field.
+ await lampOff();
  await openCollimation(page);
- // The starter lamp was already on. Wait for the larger aperture's
- // rendered footprint, not simply any lit pixels left from the starter.
+ await lampOn();
  await page.waitForFunction(previous=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)>previous,starterLit);
- const initialLit=await litCount();
- await chest.getByRole('button',{name:'Light on',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels==='0');
- await chest.getByRole('button',{name:'Light off',exact:true}).click();
- await page.waitForFunction(expected=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)===expected,initialLit);
+ const fullLit=await litCount();
+ await lampOff();
+ await lampOn();
+ await page.waitForFunction(expected=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)===expected,fullLit);
  await page.getByTestId('registered-detector').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
  await page.getByTestId('physical-receptor').waitFor();
