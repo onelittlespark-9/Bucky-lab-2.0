@@ -11,7 +11,7 @@ excluding the tibia and fibula, with an 8 mm teaching margin. Use the focal poin
 SID, tube angle and existing tabletop support from the actual acquisition. The
 cross is a model estimate of the base, not a segmented articular landmark.
 The guide only appears on request in positioning; independent manual practice
-reveals its measured offset and coverage only after the learner submits a review.
+reveals its measured offset, coverage and off-receptor warning only after the learner submits a review.
 
 A physically reachable malposition (+15° rotation adjustment, patient +24 mm
 horizontal and −28 mm vertical, 125 cm SID, −10° tube angle) puts the bone outline
