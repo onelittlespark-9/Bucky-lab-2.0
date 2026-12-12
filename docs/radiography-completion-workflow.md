@@ -415,3 +415,16 @@ square exposure, the guide records 14.1% rectangular coverage only after
 independent review. Both device sizes and both engines passed. DP and
 lateral are unchanged. This is positioning evidence, not confirmation of
 clinical joint-space appearance.
+
+
+### R2: Upright lateral cervical detector clearance
+
+[Draft #84](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/84) corrects
+the lateral cervical depth registration. The old neutral surface reached
+101 mm behind the upright detector; it now clears the housing by 4.5 mm.
+The regional skin, wider source-matched exterior, bones and density rays
+move together. The same field retained 46,371 changed primary ray samples,
+with AP and positioning-only odontoid byte-identical in matched browser
+controls. A native-source check covers 46 poses. Head/shoulder movement,
+vertebral contrast and C7–T1 adequacy remain open; no projection status
+or release changed.

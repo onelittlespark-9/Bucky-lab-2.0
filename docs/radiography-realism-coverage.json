@@ -106,13 +106,20 @@
       "id": "cspine-lateral",
       "milestone": "R2",
       "status": "functional baseline",
-      "nextGate": "Confirm cervical body alignment and evaluate coverage through the cervicothoracic junction. Rigid support clearance and projection-specific articulation still require validation.",
+      "nextGate": "Confirm vertebral alignment and distinct bony landmarks, comparative cervicothoracic junction coverage and projection-specific head and shoulder posture. The rigid support fix is held, not clinical validation.",
       "opticalEvidence": {
         "revision": "c0708c16fb94a364789ded90bf18a40e97d54e89",
         "pose": "Registered s1397 3D exterior; neutral and translated/rotated matches",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0708c16fb94a364789ded90bf18a40e97d54e89/docs/density-room-depth-registration.md",
         "checks": "Corrected signed source depth. Old and new tube-eye and interior canvases match; actual exposures match, including the non-credit pelvis review. Optical-only, not clinical qualification."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "922e8f35edb63e5169df352ceb012cb03407d2a9",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/84",
+          "checks": "Same-source room and acquisition rigid depth correction. Neutral exterior raises −101.0 to +4.5 mm at the upright housing; 46 real source poses, matched rays and Chromium/WebKit. AP and odontoid unchanged. Clinically comparative contrast and coverage remain open."
+        }
+      ]
     },
     {
       "id": "cspine-odontoid",
