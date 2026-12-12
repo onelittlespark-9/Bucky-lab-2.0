@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {closeCollimationForComparison,openCollimation} from './browser-collimation.mjs';
 const prior=process.env.LATERAL_DETECTOR_BASELINE;
 assert.ok(prior,'Set LATERAL_DETECTOR_BASELINE to the exact parent production build');
 const sites=[[4181,prior],[4199,process.env.LATERAL_DETECTOR_DIST??'dist']];
@@ -32,7 +32,7 @@ try{
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
    assert.equal(await workspace.getAttribute('data-room-context'),'same-source-exterior');
    assert.equal(await workspace.getAttribute('data-anatomy-source'),'registered-regional-density');
-   await expectClosedCollimation(page);
+   await closeCollimationForComparison(page);
    const canvas=loc=>loc.evaluate(c=>c.toDataURL()),room=page.getByTestId('room-3d-canvas');
    const path=`${out}/${width}-${region.toLowerCase().split(' ')[0]}-${port}`;
    const roomInitial=await canvas(room);
@@ -60,7 +60,7 @@ try{
     moved=await canvas(eye);
     assert.notEqual(image,moved,'Patient movement must change the exposure too');
     await page.getByRole('button',{name:'Start fresh manual attempt',exact:true}).click();
-    await expectClosedCollimation(page);
+    await closeCollimationForComparison(page);
     await openCollimation(page,240,360);
     await page.getByTestId('sim-expose').click();
     await wait('exposed');

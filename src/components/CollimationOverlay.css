@@ -1,10 +1,12 @@
-.collimation-overlay{position:absolute;inset:0;z-index:8;touch-action:none;user-select:none;cursor:crosshair}
+.collimation-overlay{position:absolute;inset:0;z-index:8;pointer-events:none;user-select:none}
 .collimation-overlay>*{pointer-events:none}
+.collimation-overlay>.collimation-gesture-surface{position:absolute;pointer-events:auto;touch-action:none;cursor:crosshair}
 .collimation-overlay .collimation-light-field{min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
  background:radial-gradient(ellipse at 50% 45%,#fff5,#f5fbff25 75%,#f9fcff58);
  border-color:#f8fbff;box-shadow:0 0 0 1px #10273e,0 0 10px #d4ecffad,inset 0 0 10px #edf6ff8a}
 .collimation-light-field:before,.collimation-light-field:after{background:#eff8ffa0}
 .collimation-light-field .field-label{color:#fff}
+.collimation-light-field .field-label[hidden]{display:none}
 .collimation-unlit{position:absolute;border:1px dashed #c4d7eb8a}
 .collimation-overlay>.collimation-grip{position:absolute;width:44px;height:44px;z-index:1;
  display:grid;place-items:center;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);}

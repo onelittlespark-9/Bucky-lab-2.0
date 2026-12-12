@@ -1,3 +1,4 @@
+import {expectStarterCollimation} from './browser-collimation.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -110,7 +111,8 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'Practise this examination in Radiography'}).click();
   await page.getByTestId('regional-workspace').waitFor();
-  assert.equal(await page.getByTestId('sim-expose').isDisabled(),true,'Do not carry training adjustments or exposure into the simulator');
+  await expectStarterCollimation(page);
+  assert.equal(await page.locator('canvas[data-render-state=exposed]').count(),0,'Do not carry the training exposure into the simulator');
   assert.deepEqual(errors,[]);
   await page.close();console.log(width,'six live cases, corrections, keyboard, drag and fresh radiography verified');
  }

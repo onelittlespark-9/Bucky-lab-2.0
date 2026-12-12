@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {closeCollimationForComparison,openCollimation} from './browser-collimation.mjs';
 const prior=process.env.DENSITY_CONTEXT_BASELINE;
 assert.ok(prior,'Set DENSITY_CONTEXT_BASELINE to the exact parent production build with its original v1 pack');
 const sites=[[4181,prior],[4199,process.env.DENSITY_CONTEXT_DIST??'dist']];
@@ -31,7 +31,7 @@ try{
    const room=page.getByTestId('room-3d-canvas'),isDensity=region!=='Chest';
    const canvas=loc=>loc.evaluate(c=>c.toDataURL());
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
-   await expectClosedCollimation(page);
+   await closeCollimationForComparison(page);
    if(isDensity){
     assert.equal(await page.getByTestId('regional-workspace').getAttribute('data-room-context'),'same-source-exterior');
     const asset=port===4199?'/registered-room-context-v2/exterior.i16':'/registered-room-context/exterior.i16';

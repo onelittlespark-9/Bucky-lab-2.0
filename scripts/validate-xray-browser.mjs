@@ -1,4 +1,4 @@
-import {expectClosedCollimation,openCollimation,verifyTouchCollimation} from './browser-collimation.mjs';
+import {expectClosedCollimation,expectStarterCollimation,openCollimation,verifyTouchCollimation,verifyStarterDrag} from './browser-collimation.mjs';
 // Functional smoke test of the current registered mesh-based X-ray engine.
 // Clinical accuracy is a separate review.
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ try{
  assert.equal(await workspace.locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
  const expose=page.getByTestId('sim-expose');
  await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready',null,{timeout:90000});
- await expectClosedCollimation(page);
+ await verifyStarterDrag(page,mobile&&!useWebKit);
  assert.ok(requests.includes('/anatomy/radregistry-chest/chest.meshpack.bin'),'PA chest must load its registered mesh');
  assert.ok(requests.includes('/anatomy/radregistry-chest/chest.json'),'Missing anatomical registration');
  assert.equal(await page.getByTestId('regional-workspace').getAttribute('data-anatomy-source'),'radregistry-credited-candidate');
@@ -40,6 +40,7 @@ try{
  await page.getByTestId('recommended-aoi').waitFor({state:'attached'});
  const paField=page.getByTestId('pa-chest-field-review');
  const vertical=page.getByLabel('Vertical centring (mm)',{exact:true}),width=page.getByLabel('Collimation width (mm)',{exact:true}),height=page.getByLabel('Collimation height (mm)',{exact:true});
+ await width.fill('0');await height.fill('0');
  assert.match(await paField.innerText(),/No field on the receptor/);
  assert.equal(await expose.isDisabled(),true);
  await width.fill('350');await height.fill('430');
@@ -125,7 +126,7 @@ try{
  await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
  assert.ok(await page.getByRole('slider',{name:'Technique kVp',exact:true}).isEnabled());
  assert.ok(await page.getByRole('slider',{name:'Technique mAs',exact:true}).isEnabled());
- await expectClosedCollimation(page);
+ await expectStarterCollimation(page);
  await openCollimation(page,180,200);
  await expose.click();
  assert.equal(await page.getByLabel('Independent PLATECAANN review').count(),0);
@@ -184,7 +185,7 @@ try{
   await page.unroute('**/anatomy/radregistry-chest/chest.meshpack.bin');
   await page.getByRole('button',{name:'Retry anatomy'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready',null,{timeout:90000});
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
  }
  assert.deepEqual(errors,[],'Browser error during acquisition');
  console.log('PA chest registered anatomy, room and receptor image passed',stats);

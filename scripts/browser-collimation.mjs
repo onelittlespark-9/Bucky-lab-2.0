@@ -9,6 +9,30 @@ export async function expectClosedCollimation(page){
  assert.equal(await room.locator('[data-testid$="light-field"]').count(),0);
 }
 
+// Historical before/after comparators must measure with identical lamp
+// footprints even when the two builds start with different apertures.
+export async function closeCollimationForComparison(page){
+ await page.getByLabel('Collimation width (mm)',{exact:true}).fill('0');
+ await page.getByLabel('Collimation height (mm)',{exact:true}).fill('0');
+ await expectClosedCollimation(page);
+ await page.waitForFunction(()=>{
+  const canvas=document.querySelector('[data-testid="room-3d-canvas"]');
+  return !canvas||canvas.dataset.illuminatedPixels==='0';
+ });
+}
+
+export async function expectStarterCollimation(page){
+ const room=page.getByTestId('regional-xray-room');
+ assert.equal(await room.getAttribute('data-collimation'),'open');
+ for(const axis of ['width','height']){
+  assert.equal(await page.getByLabel('Collimation '+axis+' (mm)',{exact:true}).inputValue(),'64');
+ }
+ for(const axis of ['Horizontal','Vertical']){
+  assert.equal(await page.getByLabel(axis+' centring (mm)',{exact:true}).inputValue(),'0');
+ }
+ await page.getByTestId('collimation-overlay').waitFor({state:'visible'});
+}
+
 export async function openCollimation(page,width,height){
  const x=page.getByLabel('Collimation width (mm)',{exact:true});
  const y=page.getByLabel('Collimation height (mm)',{exact:true});
@@ -23,8 +47,12 @@ export async function openCollimation(page,width,height){
 // in its engine, plus the browser's native mouse path separately.
 async function stretch(page,group,{dx=0,dy=0,cdpTouch,shrink=false}){
  await group.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
- const {x,y,width,height}=await group.boundingBox(),cx=x+width/2,cy=y+Math.min(height/2,200);
- const startX=shrink?Math.abs(dx)/2+9:9,startY=shrink?Math.abs(dy)/2+9:9;
+ const rect=await group.locator('[data-collimation-gesture-surface]').boundingBox();
+ assert.ok(rect);
+ const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+ const startX=shrink&&dx!==0?rect.width/2-5:9,startY=shrink&&dy!==0?rect.height/2-5:9;
+ if(shrink&&dx!==0)dx=2*(3-startX);
+ if(shrink&&dy!==0)dy=2*(3-startY);
  const points=t=>[{id:1,x:cx-startX-dx*t/2,y:cy-startY-dy*t/2},{id:2,x:cx+startX+dx*t/2,y:cy+startY+dy*t/2}];
  if(cdpTouch){
   const cdp=await page.context().newCDPSession(page);
@@ -38,7 +66,8 @@ async function stretch(page,group,{dx=0,dy=0,cdpTouch,shrink=false}){
    const capture=el.setPointerCapture;
    el.setPointerCapture=()=>{}; // Synthetic pointers do not have native capture.
    try{
-    const dispatch=(type,pts)=>pts.forEach(({id,x,y})=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerup'?0:1,pointerType:'touch',isPrimary:id===1,pointerId:id,clientX:x,clientY:y})));
+    const surface=el.querySelector('[data-collimation-gesture-surface]');
+    const dispatch=(type,pts)=>pts.forEach(({id,x,y})=>(type==='pointerdown'?surface:el).dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerup'?0:1,pointerType:'touch',isPrimary:id===1,pointerId:70+id,clientX:x,clientY:y})));
     dispatch('pointerdown',start);dispatch('pointermove',end);dispatch('pointerup',end.slice(1));
     // A surviving finger must not translate the aperture.
     dispatch('pointermove',[{...end[0],x:end[0].x+20}]);dispatch('pointerup',end.slice(0,1));
@@ -53,6 +82,9 @@ async function dragGrip(page,group,name,dx,dy,touch){
  const box=await target.boundingBox();
  assert.ok(box&&box.width>=42&&box.height>=42,'Each jaw and centre grip has a generous target');
  const x=box.x+box.width/2,y=box.y+box.height/2;
+ await dragPoint(page,x,y,dx,dy,touch);
+}
+async function dragPoint(page,x,y,dx,dy,touch){
  if(touch){
   const cdp=await page.context().newCDPSession(page);
   try{
@@ -84,10 +116,67 @@ async function releaseGrip(group,name,dx,dy,type='pointerup'){
  },{dx,dy,type});
 }
 
+export async function verifyStarterDrag(page,cdpTouch=false){
+ await expectStarterCollimation(page);
+ const room=page.getByTestId('regional-xray-room'),light=room.locator('[data-testid$="light-field"]');
+ assert.ok(await light.isVisible(),'The lamp is already on, no setup button required');
+ const x=page.getByLabel('Collimation width (mm)',{exact:true}),y=page.getByLabel('Collimation height (mm)',{exact:true});
+ const cx=page.getByLabel('Horizontal centring (mm)',{exact:true}),cy=page.getByLabel('Vertical centring (mm)',{exact:true});
+ const box=async()=>{
+  await light.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  return light.boundingBox();
+ };
+ let r=await box();
+ const overlay=page.getByTestId('collimation-overlay'),outer=await overlay.boundingBox();
+ assert.ok(outer);
+ const sx=outer.x+outer.width*.16,sy=r.y+r.height/2;
+ assert.equal(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.collimation-overlay'),[sx,sy]),false,'Blank detector space must not catch touch');
+ if(cdpTouch){
+  const top=await page.evaluate(()=>scrollY);
+  const cdp=await page.context().newCDPSession(page);
+  try{
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:sx,y:sy}]});
+   for(let i=1;i<=10;i++){
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:sx,y:sy-11*i}]});
+    await new Promise(r=>setTimeout(r,20));
+   }
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }finally{await cdp.detach();}
+  await page.waitForFunction(y=>scrollY>y+25,top);
+  assert.deepEqual([await cx.inputValue(),await cy.inputValue(),await x.inputValue(),await y.inputValue()],['0','0','64','64']);
+  r=await box();
+ }
+ await dragPoint(page,r.x+r.width*.61,r.y+r.height*.57,27,19,cdpTouch);
+ assert.ok(Number(await cx.inputValue())>0&&Number(await cy.inputValue())>0,'One finger inside the starter must move down/right');
+ r=await box();
+ const before=[Number(await cx.inputValue()),Number(await cy.inputValue())];
+ await dragPoint(page,r.x+r.width*.38,r.y+r.height*.41,-42,-32,cdpTouch);
+ assert.ok(Number(await cx.inputValue())<0&&Number(await cy.inputValue())<0,'The same field moves up/left');
+ assert.ok(before.every(v=>v>0));
+ assert.deepEqual([await x.inputValue(),await y.inputValue()],['64','64'],'Moving from the interior keeps both jaw dimensions');
+
+ // Verify actual borders (not only the centre of the grab targets).
+ for(const [axis,sign] of [['x',-1],['x',1],['y',-1],['y',1]]){
+  r=await box();
+  const previous=[Number(await x.inputValue()),Number(await y.inputValue())];
+  await dragPoint(page,r.x+r.width*(axis==='x'?(sign<0?.01:.99):.5),r.y+r.height*(axis==='y'?(sign<0?.01:.99):.5),axis==='x'?sign*12:0,axis==='y'?sign*12:0,cdpTouch);
+  const next=[Number(await x.inputValue()),Number(await y.inputValue())],i=axis==='x'?0:1;
+  assert.ok(next[i]>previous[i],axis+' '+sign+' border must resize');
+  assert.equal(next[1-i],previous[1-i],'Edge drag must leave the other axis alone');
+ }
+ // Enlarged field: explicitly drag clear of the crosshair, not only its hit target.
+ r=await box();
+ const oldCentre=[Number(await cx.inputValue()),Number(await cy.inputValue())],oldSize=[await x.inputValue(),await y.inputValue()];
+ await dragPoint(page,r.x+r.width*.21,r.y+r.height*.27,18,13,cdpTouch);
+ assert.ok(Number(await cx.inputValue())>oldCentre[0]&&Number(await cy.inputValue())>oldCentre[1]);
+ assert.deepEqual([await x.inputValue(),await y.inputValue()],oldSize);
+ await cx.fill('0');await cy.fill('0');await x.fill('0');await y.fill('0');
+ await expectClosedCollimation(page);
+}
+
 export async function verifyTouchCollimation(page,cdpTouch=false){
- const adjust=page.getByRole('button',{name:'Adjust collimation',exact:true});
- await adjust.click();
  const group=page.getByTestId('collimation-overlay');
+ await group.waitFor({state:'visible'});
  assert.equal(await group.getByRole('button').count(),0,'No visible jaw arrows');
  const x=page.getByLabel('Collimation width (mm)',{exact:true}),y=page.getByLabel('Collimation height (mm)',{exact:true});
  const cx=page.getByLabel('Horizontal centring (mm)',{exact:true}),cy=page.getByLabel('Vertical centring (mm)',{exact:true});
@@ -155,10 +244,22 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  assert.notEqual(await cx.inputValue(),centre[0],'The marked centre translates the field');
  assert.notEqual(await cy.inputValue(),centre[1],'The centre can move on both axes');
  assert.deepEqual([await x.inputValue(),await y.inputValue()],size,'Centre drag must not resize the field');
- await dragGrip(page,group,'right',-65,0,cdpTouch);
+ // Close past the opposite blade, not by an assumed number of screen
+ // pixels. The actual viewport, detector aspect and physical span vary
+ // by engine; a short movement is still a valid partially open field.
+ const jaws=async(axis,name,value)=>{
+  const overlay=await group.boundingBox();
+  assert.ok(overlay);
+  const pixelSpan=Number(await value.inputValue())/(Number(await value.getAttribute('max'))*scale)*(axis==='x'?overlay.width:overlay.height);
+  const overshoot= -(Math.ceil(pixelSpan)+16);
+  await dragGrip(page,group,name,axis==='x'?overshoot:0,axis==='y'?overshoot:0,cdpTouch);
+  await page.waitForFunction(dim=>document.querySelector('input[aria-label="Collimation '+dim+' (mm)"]')?.value==='0',
+   axis==='x'?'width':'height',{timeout:2000});
+ };
+ await jaws('x','right',x);
  assert.equal(await x.inputValue(),'0','An edge drag can close its jaws completely');
  assert.equal(await y.inputValue(),size[1]);assert.ok(await expose.isDisabled());
- await dragGrip(page,group,'bottom',0,-65,cdpTouch);
+ await jaws('y','bottom',y);
  await expectClosedCollimation(page);
  await cx.fill(centre[0]);await cy.fill(centre[1]);
  await openCollimation(page,100,100);
