@@ -46,7 +46,7 @@ try{
  assert.match(await paField.innerText(),/9\.4 cm below/);
  await width.fill('315');await height.fill('315');await vertical.fill('-30');
  assert.equal((await paField.innerText()).match(/projected bounds within the field/g)?.length,2);
- assert.match(await paField.innerText(),/0\.7 cm below/);
+ assert.match(await paField.innerText(),/0\.6 cm below/);
  await vertical.fill('-75');
  assert.match(await paField.innerText(),/base \(check the costophrenic angle\) outside/);
  await vertical.fill('25');

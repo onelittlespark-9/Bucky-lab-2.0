@@ -1,3 +1,4 @@
+import {detectorSampleBounds} from './detector-aperture';
 import type {FacialContact} from './facial-contact';
 import type {PosedFacialGuide} from './facial-guidance';
 import {type RegionalMaterial,type MaterialLengths} from './regional-materials';
@@ -65,6 +66,7 @@ export function chordOverlap(a0:number,a1:number,b0:number,b1:number){
 export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseElbow(model,settings),detector=ELBOW_PIXELS){
  const {width:w,height:h}=detector,n=w*h;
  if(posed.abdomenPose)return projectAbdomenDensity(posed.abdomenPose,settings,w,h);
+ const {x0,y0,x1,y1}=detectorSampleBounds(settings.field,w,h);
  const layerCount=Math.max(3,...new Set(Array.from(posed.layers,n=>n+1))),boneCount=posed.boneOnly?layerCount:posed.boneCount??3;
  const layers=Array.from({length:layerCount},()=>new Float32Array(n));
  // Atlas torso surfaces can have inconsistent winding. For the skin and solid
@@ -108,10 +110,10 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
    if(u<0||v<0||u+v>1)continue;
    const z=sid?sid-1/((1-u-v)/(sid-a[2])+u/(sid-b[2])+v/(sid-c[2])):a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]),i=y*w+x;
    layers[bone][i]+=Math.sign(det)*z;
-   const hits=intervalHits[bone],f=settings.field;
-   if(hits&&x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height){const previous=hits.get(i);if(previous)previous.push(z);else hits.set(i,[z]);}
+   const hits=intervalHits[bone],inField=x>=x0&&x<x1&&y>=y0&&y<y1;
+   if(hits&&inField){const previous=hits.get(i);if(previous)previous.push(z);else hits.set(i,[z]);}
    const organ=organHits[bone];
-   if(organ&&x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height){const previous=organ.get(i);if(previous)previous.push(z,Math.sign(det));else organ.set(i,[z,Math.sign(det)]);}
+   if(organ&&inField){const previous=organ.get(i);if(previous)previous.push(z,Math.sign(det));else organ.set(i,[z,Math.sign(det)]);}
    const chord=chords[bone];if(chord){chord.entry[i]=Math.min(chord.entry[i],z);chord.exit[i]=Math.max(chord.exit[i],z);}
    if(z>depth[i]){depth[i]=z;shading[i]=light;isMuscle[i]=bone>=boneCount?1:0;}
   }
@@ -120,7 +122,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const surface=new Uint8ClampedArray(n*4),radiograph=new Uint8ClampedArray(n*4),lineIntegral=new Float32Array(n),fieldMask=new Uint8Array(n),detectorSignal=new Float32Array(n);
  for(let i=0;i<n;i++){
   if(Number.isFinite(depth[i]))surface.set((isMuscle[i]?[194,105,93]:[242,226,194]).map(c=>c*shading[i]).concat(255),i*4);
-  const x=i%w,y=Math.floor(i/w),f=settings.field,inside=x>=f.x&&x<f.x+f.width&&y>=f.y&&y<f.y+f.height;
+  const x=i%w,y=Math.floor(i/w),inside=x>=x0&&x<x1&&y>=y0&&y<y1;
   let weighted=layers.reduce((sum,layer,index)=>sum+(chords[index]?Math.max(0,chords[index]!.exit[i]-chords[index]!.entry[i]):Math.abs(layer[i]))*(posed.materialWeights?.[index]??(index<boneCount?1:.22)),0);
   // Remove the negative lung substitution from the part of the ray occupied by
   // the heart. Keep organ-isolation renders and legacy non-chest paths unchanged.

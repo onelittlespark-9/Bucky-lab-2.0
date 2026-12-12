@@ -1,3 +1,4 @@
+import {detectorSampleBounds} from './detector-aperture';
 import {parseAbdomenLandmarks,type AbdomenLandmark} from './abdomen-field-guide';
 import type {RegionalMesh} from './regional-mesh';
 import {densityRegionSlug,type RegisteredDensityRegion} from './registered-density-regions';
@@ -107,9 +108,8 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   const mineral=Math.max(0,hu-100)/1000;
   return e.soft*(1+Math.min(hu,100)/1000)+mineral*Math.max(0,e.cortex-e.soft);
  }));
- const f=s.field,dims=d.dimensions;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  if(x<f.x||x>=f.x+f.width||y<f.y||y>=f.y+f.height)continue;
+ const {x0,y0,x1,y1}=detectorSampleBounds(s.field,w,h),dims=d.dimensions;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
   const i=y*w+x;mask[i]=1;const {a,b}=abdomenRayPose(p,x+.5-w/2,h/2-y-.5,sid,tan),v=b.map((q,k)=>q-a[k]);
   let lo=0,hi=1;
   for(let k=0;k<3;k++){if(Math.abs(v[k])<1e-9){if(a[k]<-.5||a[k]>dims[k]-.5){hi=-1;break;}}else{const t0=(-.5-a[k])/v[k],t1=(dims[k]-.5-a[k])/v[k];lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}

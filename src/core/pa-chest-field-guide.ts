@@ -1,3 +1,4 @@
+import {detectorSampleBounds} from './detector-aperture';
 import type {Field} from './manual-exposure';
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import {receptorPoint} from './room-surface-projection';
@@ -34,10 +35,8 @@ export function paChestField(pose:PosedElbow,w:number,h:number,s:ElbowSettings):
 }
 
 export function checkPaChestField(target:PaChestField,field:Field,w:number,h:number){
- // The simulated detector masks whole 1 mm pixels using integer indices.
- // Use the emitted pixel cells, intersected with the physical receptor.
- const left=Math.max(0,Math.ceil(field.x)),top=Math.max(0,Math.ceil(field.y));
- const right=Math.min(w,Math.ceil(field.x+field.width)),bottom=Math.min(h,Math.ceil(field.y+field.height));
+ // Report captured detector cells, not the continuous light edge.
+ const {x0:left,y0:top,x1:right,y1:bottom}=detectorSampleBounds(field,w,h);
  const includes=(f:Field)=>f.x>=left&&f.y>=top&&f.x+f.width<=right&&f.y+f.height<=bottom;
  const open=field.width>0&&field.height>0&&right>left&&bottom>top;
  const lungs=target.lungs.map(({side,field:f})=>({
