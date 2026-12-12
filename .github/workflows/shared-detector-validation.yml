@@ -29,6 +29,8 @@ jobs:
       - run: node scripts/validate-knee-table-browser.mjs
       - run: node scripts/validate-foot-table-browser.mjs
       - run: node scripts/validate-distal-arm-table-browser.mjs
+      - run: node scripts/validate-detector-readout-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-detector-readout-browser.mjs
       - name: Validate every examination renders anatomy and an actual exposure
         run: node --import tsx scripts/validate-all-projection-browser.mjs
       - uses: actions/upload-artifact@v4
