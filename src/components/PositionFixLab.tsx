@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type FixPoint} from '../core/position-fix';
 import './PositionFixLab.css';
 
-type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];pixels:Uint8ClampedArray};
+type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];tableSupportMm:number;pixels:Uint8ClampedArray};
 type Output=Frame|{sequence:number;id:string;error:string};
 type Key=keyof Adjustment;
 type GapAxis='horizontal'|'vertical';
@@ -164,7 +164,7 @@ function FixFrame({frame,label,pointer,showPoints,gapAxis}:{frame?:Frame;label:s
   const image=ctx.createImageData(frame.width,frame.height);image.data.set(frame.pixels);ctx.putImageData(image,0,0);
  },[frame]);
  return <figure className="position-fix-image"><figcaption>{label}</figcaption>
-  <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} aria-label={label} className={pointer?'position-fix-draggable':''}/>
+  <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} data-table-support-mm={frame?.tableSupportMm.toFixed(3)} aria-label={label} className={pointer?'position-fix-draggable':''}/>
   {gapAxis&&<CondyleGuides frame={frame} axis={gapAxis}/>}
   {showPoints&&frame?.points.map((p,i)=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&<span key={i} data-testid="position-fix-landmark" className={'position-fix-landmark '+(p.kind==='target'?'marker-target':'marker-'+i)} aria-label={p.label} style={{left:p.x*100+'%',top:p.y*100+'%'}}/>)}
   </div></figure>;
