@@ -38,3 +38,41 @@ exposure. They now explicitly show that the preview cannot assess anatomy,
 cannot award image practice credit, and cannot open automated coverage
 feedback. The full practice workflow stays available for the same exams'
 other projections; the earlier research-only chest import stays non-credit.
+
+## Fixed-beam follow-up: head moves, neck stays registered
+
+The first sweep moved the lower jaw but left the skull rigid. The 12 December
+follow-up holds the beam perpendicular and adds independent sagittal head
+motion about an estimated pivot. The estimate uses paired native occiput
+(TA2 552) and atlas (TA2 1038) contact patches. The surface-witness separations
+are 1.24–5.29 mm; they are not measurements of joint spacing or a validated
+centre of rotation. The bone input is unchanged (combined little-endian
+float mesh SHA-256 `938622f3686b73cb066412cb79f43f650bb0b3823433006d445821f56783df16`).
+
+The 84 fixed-position trials preserve exact cervical vertices and the same
+target pixels at one beam setting. Mandible and lower teeth retain their
+relative geometry. Forty trials add native vertex intersections between C1/C2
+and the occiput, and 32 overlap the detector housing; those totals can overlap.
+A second set of 33 open-jaw trials with no added sampled bone overlap allows
+the entire specimen to clear the finite housing when needed, never moving
+the skull or cervical target independently to avoid equipment.
+
+| Comparison | Unobscured dens samples | Unobscured C1 lateral-mass samples | Result |
+| --- | ---: | ---: | --- |
+| Open jaw, neutral head and fixed beam | 0/131 | 32/667 | Fixed bone remains in the way |
+| Best fixed-position sensitivity (before screening) | 109/131 | 564/667 | Crosses the housing top by 5.54 mm |
+| Best re-seated open-jaw candidate | 109/132 | 565/669 | Clears the housing, but neither target is fully clear |
+
+The best re-seated candidate still has 23 dens samples overlapped by fixed
+head bone; 104 C1-region samples are overlapped, including upper teeth and
+fixed head bone. Counts by obstacle can overlap each other. The partial
+opening is visible in the bone-only projections, but the mouth outline is not
+enough to confirm the dens or the lateral masses. These are geometric masks,
+not quality scores, and sampled vertex counts do not qualify continuous
+motion, the full TMJ, articulation, skin, airways or lips. The lab still
+offers this view for non-credit setup practice only. A model with a verified
+cranio-cervical relationship and a registered oral opening is the next gate;
+do not force a pass with angulation, a digital erase or more detector lift.
+
+The review command also writes `head-pitch-screening.json` and matched
+`fixed-beam-*.pgm` exposures to the selected output directory.
