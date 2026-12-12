@@ -130,7 +130,14 @@
       "id": "cspine-odontoid",
       "milestone": "R2",
       "status": "positioning only",
-      "nextGate": "Require shared movable mandible, open-mouth pose and a visibly unobscured dens and lateral masses."
+      "nextGate": "Find or fit a source with a validated cranio-cervical relationship and registered oral opening. Require movable mandible and visibly unobscured dens and lateral masses before assessment. Isolated detector lift or more jaw opening is not sufficient on this atlas.",
+      "heldEvidence": [
+        {
+          "revision": "ab17b1edaee3a735e28f63d1aa8ddb6abf19b8be",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/87",
+          "checks": "84 fixed-beam head-and-jaw trials plus 33 equipment-controlled open-jaw trials on registered native bones. Best re-seated result exposes 109/132 dens and 565/669 C1 target samples; no app change or assessment promotion."
+        }
+      ]
     },
     {
       "id": "facial-om",

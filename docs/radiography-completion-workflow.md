@@ -451,3 +451,14 @@ prevents the overlap in the room, tube’s-eye view and acquisition. At
 neutral AP nothing moves. The native humerus still fits the full receptor
 at both neutral projections. This does not add shoulder or elbow
 articulation and leaves the comparative qualification census unchanged.
+
+### R2: Screen independent head and jaw movement for the odontoid view
+
+[Draft #87](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/87) separates head pitch from lower-jaw
+motion on the same atlas source while keeping the perpendicular beam and
+cervical target fixed. The best no-added-sampled-overlap open-jaw model,
+after a permitted common detector clearance correction, leaves 23/132
+dens and 104/669 lateral-mass target samples obscured. No tested setup
+cleared both regions. This rules out promoting the candidate by checking
+only the mouth opening or equipment contact. The lab remains non-credit.
+A registered oral opening and verified cranio-cervical fit are still needed.
