@@ -66,7 +66,8 @@ async function stretch(page,group,{dx=0,dy=0,cdpTouch,shrink=false}){
    const capture=el.setPointerCapture;
    el.setPointerCapture=()=>{}; // Synthetic pointers do not have native capture.
    try{
-    const dispatch=(type,pts)=>pts.forEach(({id,x,y})=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerup'?0:1,pointerType:'touch',isPrimary:id===1,pointerId:id,clientX:x,clientY:y})));
+    const surface=el.querySelector('[data-collimation-gesture-surface]');
+    const dispatch=(type,pts)=>pts.forEach(({id,x,y})=>(type==='pointerdown'?surface:el).dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerup'?0:1,pointerType:'touch',isPrimary:id===1,pointerId:70+id,clientX:x,clientY:y})));
     dispatch('pointerdown',start);dispatch('pointermove',end);dispatch('pointerup',end.slice(1));
     // A surviving finger must not translate the aperture.
     dispatch('pointermove',[{...end[0],x:end[0].x+20}]);dispatch('pointerup',end.slice(0,1));
@@ -243,10 +244,22 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  assert.notEqual(await cx.inputValue(),centre[0],'The marked centre translates the field');
  assert.notEqual(await cy.inputValue(),centre[1],'The centre can move on both axes');
  assert.deepEqual([await x.inputValue(),await y.inputValue()],size,'Centre drag must not resize the field');
- await dragGrip(page,group,'right',-65,0,cdpTouch);
+ // Close past the opposite blade, not by an assumed number of screen
+ // pixels. The actual viewport, detector aspect and physical span vary
+ // by engine; a short movement is still a valid partially open field.
+ const jaws=async(axis,name,value)=>{
+  const overlay=await group.boundingBox();
+  assert.ok(overlay);
+  const pixelSpan=Number(await value.inputValue())/(Number(await value.getAttribute('max'))*scale)*(axis==='x'?overlay.width:overlay.height);
+  const overshoot= -(Math.ceil(pixelSpan)+16);
+  await dragGrip(page,group,name,axis==='x'?overshoot:0,axis==='y'?overshoot:0,cdpTouch);
+  await page.waitForFunction(dim=>document.querySelector('input[aria-label="Collimation '+dim+' (mm)"]')?.value==='0',
+   axis==='x'?'width':'height',{timeout:2000});
+ };
+ await jaws('x','right',x);
  assert.equal(await x.inputValue(),'0','An edge drag can close its jaws completely');
  assert.equal(await y.inputValue(),size[1]);assert.ok(await expose.isDisabled());
- await dragGrip(page,group,'bottom',0,-65,cdpTouch);
+ await jaws('y','bottom',y);
  await expectClosedCollimation(page);
  await cx.fill(centre[0]);await cy.fill(centre[1]);
  await openCollimation(page,100,100);
