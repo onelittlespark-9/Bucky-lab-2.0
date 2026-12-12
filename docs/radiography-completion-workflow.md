@@ -364,3 +364,13 @@ inferior-coverage replacement. Two independently packaged resolutions
 show the same tissue and bilateral femoral jump at the first hip-labelled
 plane; the current archived browser CT matches the lower-resolution file
 exactly. No stitching, asset, live routing or qualification change.
+
+### R4: Positioning light and acquired field registration
+
+[Draft #79](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79)
+uses detector sample centres throughout mesh and density exposure, correcting
+a one-row/column error seen with odd-width or fractional jaw positions.
+Actual exposures verified shifted and receptor-clipped fields for AP elbow,
+AP supine abdomen and PA erect chest on both browser engines and both
+layouts. The continuous room light geometry and anatomy are unchanged.
+This is bounded detector evidence, not a clinical image review.

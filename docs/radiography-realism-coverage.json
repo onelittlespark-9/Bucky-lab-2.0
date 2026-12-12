@@ -11,7 +11,14 @@
         "pose": "Default registered PA erect, neutral with 180 cm SID; full and tighter shifted field",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/c0f41b565806a3b9ec03cc6f30c26242a80028b2/docs/pa-chest-field-review.md",
         "checks": "Held teaching guide: lower-field margin 93.5 to 6.5 mm with both source lungs in field; catches truncation and anatomy outside the receptor. All four CI checks passed. No breathing motion or comparative qualification."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "702d9f028a515e1131f9ccf32d5f92d2ca95c615",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79",
+          "checks": "Shifted and partly off-receptor odd-mm fields match detector sample centres on actual 390/1280 px Chromium and WebKit acquisitions. No clinical qualification."
+        }
+      ]
     },
     {
       "id": "chest-ap",
@@ -47,6 +54,11 @@
           "revision": "aeaf7bb96efcc8efad0ee0c118d01689ee0fd757",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/74",
           "checks": "Actual AP same-source attenuation corrected; independent mixed-tissue phantom, both browser engines, all hosted checks green. No clinical bowel, psoas or pubic coverage sign-off."
+        },
+        {
+          "revision": "702d9f028a515e1131f9ccf32d5f92d2ca95c615",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79",
+          "checks": "Shifted and partly off-receptor odd-mm fields match detector sample centres on actual 390/1280 px Chromium and WebKit acquisitions. No clinical qualification."
         }
       ]
     },
@@ -215,6 +227,11 @@
           "revision": "841a550919f62eeb94638087bf5401471cbce29b",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/75",
           "checks": "Optional left marker on the receptor recorded by acquisition; 72 full, 57 clipped, zero outside; both browser engines and viewport sizes. No automated marker judgement."
+        },
+        {
+          "revision": "702d9f028a515e1131f9ccf32d5f92d2ca95c615",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79",
+          "checks": "Shifted and partly off-receptor odd-mm fields match detector sample centres on actual 390/1280 px Chromium and WebKit acquisitions. No clinical qualification."
         }
       ]
     },
