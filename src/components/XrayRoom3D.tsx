@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
-import {detectorHousing,fieldGeometry,roomTabletop,type RoomGeometry} from '../core/room-geometry';
+import {detectorHousing,fieldGeometry,roomSupportStand,roomTabletop,type RoomGeometry} from '../core/room-geometry';
 import type {RoomAnatomy} from '../core/room-anatomy';
 import {patientSurfaceTone} from '../core/patient-surface-tone';
 import {roomSurfaceNormals} from '../core/room-surface-normals';
@@ -24,13 +24,14 @@ function box(faces:Face[],centre:V,size:V,colour:V,transform:(p:V)=>V=p=>p){
  for(const q of boxFaces)for(const ids of [[q[0],q[1],q[2]],[q[0],q[2],q[3]]])faces.push({p:ids.map(i=>vertices[i]),colour});
 }
 function equipment(g:RoomGeometry,tube:boolean,light:boolean,source:V,context:boolean){
- const faces:Face[]=[],h=g.detectorHeightMm,sid=g.sidMm,vertical=g.beam==='vertical';
+ const faces:Face[]=[],sid=g.sidMm;
  const metal:V=[.78,.82,.85],dark:V=[.20,.27,.34],panel:V=[.42,.51,.59];
  const housing=detectorHousing(g);
  box(faces,housing.centre,housing.size,metal);
  const table=roomTabletop(g,context);
  box(faces,table.centre,table.size,panel);
- box(faces,[0,0,-178],[vertical?150:100,vertical?150:h+300,260],dark);
+ const stand=roomSupportStand(g);
+ box(faces,stand.centre,stand.size,dark);
  if(tube){
   const forward=unit(source),right:V=[1,0,0],up=unit(cross(forward,right));
   const local=(p:V):V=>[source[0]+right[0]*p[0]+up[0]*p[1]+forward[0]*p[2],source[1]+right[1]*p[0]+up[1]*p[1]+forward[1]*p[2],source[2]+right[2]*p[0]+up[2]*p[1]+forward[2]*p[2]];

@@ -2,7 +2,7 @@ export {isRigidLateralSpine} from './rigid-spine-route';
 import {DENSITY_AIR_CUTOFF_HU,type AbdomenDensity,type AbdomenPose} from './abdomen-density';
 import {nearestSkinInFootprint} from './lateral-detector-contact';
 import type {PosedElbow} from './mesh-elbow';
-import {detectorHousing,roomTabletop,type RoomGeometry} from './room-geometry';
+import {detectorHousing,roomSupportStand,roomTabletop,type RoomGeometry} from './room-geometry';
 
 type SupportGeometry=Pick<RoomGeometry,'detectorWidthMm'|'detectorHeightMm'|'beam'>;
 const marginMm=1; // numerical separation, not a clinical spacing recommendation
@@ -46,10 +46,22 @@ export function nearestDensityDepth(pose:AbdomenPose):number{
  * independently or modify bone/skin, the detector, or the collimation. */
 export function supportRigidLateralSpine(pose:PosedElbow,g:SupportGeometry){
  if(!pose.abdomenPose||g.beam!=='vertical')return {pose,correctionMm:0};
+ return alignRigidDensity(pose,[detectorHousing(g),roomTabletop(g,!!pose.densityRoomContext)]);
+}
+
+/** Upright cervical side-on setup. Keep the registered scan a rigid unit;
+ * this corrects depth, not jaw motion, shoulder height or posture. */
+export function supportUprightCervicalLateral(pose:PosedElbow,g:SupportGeometry){
+ if(g.beam!=='horizontal'||pose.abdomenPose?.density.region!=='Cervical spine')return {pose,correctionMm:0};
+ return alignRigidDensity(pose,[detectorHousing(g),roomTabletop(g,!!pose.densityRoomContext),roomSupportStand(g)]);
+}
+
+function alignRigidDensity(pose:PosedElbow,blocks:readonly ReturnType<typeof detectorHousing>[]){
  const {abdomenPose}=pose;
+ if(!abdomenPose)return {pose,correctionMm:0};
  let correctionMm=Math.max(0,marginMm-nearestDensityDepth(abdomenPose));
  const shell=pose.densityRoomContext??pose.densityRoomSkin;
- if(shell)for(const block of [detectorHousing(g),roomTabletop(g,!!pose.densityRoomContext)]){
+ if(shell)for(const block of blocks){
   const front=block.centre[2]+block.size[2]/2;
   for(const exterior of new Set([shell,pose.densityRoomSkin??shell])){
    const nearest=nearestSkinInFootprint(exterior,block);

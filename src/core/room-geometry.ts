@@ -17,6 +17,12 @@ export function roomTabletop(g:Pick<RoomGeometry,'detectorWidthMm'|'detectorHeig
  return {centre:[0,0,-42],size:[w+(vertical?260:70),h+(vertical?340:70),20]};
 }
 
+/** Support column used by the room; it extends beyond the detector face. */
+export function roomSupportStand(g:Pick<RoomGeometry,'detectorHeightMm'|'beam'>):{centre:RoomPoint;size:RoomPoint}{
+ const vertical=g.beam==='vertical';
+ return {centre:[0,0,-178],size:[vertical?150:100,vertical?150:g.detectorHeightMm+300,260]};
+}
+
 /** Detector coordinates in mm: x right, y up, z towards the focal spot. */
 export function fieldGeometry(g:RoomGeometry){
  const x=(percent:number)=>(percent/100-.5)*g.detectorWidthMm;
