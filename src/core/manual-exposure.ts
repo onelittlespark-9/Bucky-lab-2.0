@@ -1,3 +1,4 @@
+import {footObliqueTarget} from './foot-oblique-field';
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import type {RadiographicPosition} from './radiographic-positions';
 import {receptorPoint} from './room-surface-projection';
@@ -59,6 +60,9 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
  }
  if(position.region==='Facial bones'&&pose.facialGuide){
   const target=facialTeachingTarget(pose.facialGuide,w,h,s);if(target)return target;
+ }
+ if(position.id==='foot-oblique'){
+  const target=footObliqueTarget(pose,w,h,s.sidCm??position.exposure.sidCm,s.tubeAngleDeg??position.tubeAngleDeg);if(target)return target;
  }
  if(position.region==='Forearm'){
   const field=forearmTarget(position,pose,w,h,s);
