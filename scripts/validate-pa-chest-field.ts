@@ -56,10 +56,10 @@ for(const field of [wide,tight]){
  for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i])last=Math.floor(i/w);
  const base=Math.max(...p.lungs.map(l=>l.field.y+l.field.height));
  const physicalBottom=Math.min(h,field.y+field.height);
- // This guide reports the continuous light edge, not a rounded mask.
- // Independent check: the last exposed centre is above that edge, and
- // the next centre is on or beyond it (unless the detector ended).
- assert.equal(check(field).belowLungsMm,physicalBottom-base);
+ // The guide reports the captured detector cell edge. Independently
+ // check that the last centre is inside the light field, and the next
+ // centre is excluded (unless the receptor ended).
+ assert.equal(check(field).belowLungsMm,last+1-base);
  assert.ok(last>=0&&last+.5<physicalBottom);
  if(last+1<h)assert.ok(last+1.5>=physicalBottom);
  else assert.equal(physicalBottom,h);

@@ -16,7 +16,9 @@ Mesh and registered-density acquisition now use the same half-open
 pixel-centre bounds. Mesh material-hit collection uses exactly the same
 bounds as the final detector mask so newly exposed edge rays retain their
 correct material paths. The existing left/top-in, right/bottom-out boundary
-convention is stable through the UI's millimetre/percentage conversion.
+convention is stable through the UI's millimetre/percentage conversion. The PA lung coverage guide
+uses those same captured cells; with the same 315 mm field its displayed
+lower margin changes from 0.7 cm to 0.6 cm.
 Integer-edged masks, continuous room geometry, tissue data, pose, source
 distance, dose estimates, and clinical display orientation are unchanged.
 This is not a fractional-area detector response or a clinical image-quality

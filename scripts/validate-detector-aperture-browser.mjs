@@ -35,6 +35,14 @@ try{
    const centreX=page.getByLabel('Horizontal centring (mm)',{exact:true}),centreY=page.getByLabel('Vertical centring (mm)',{exact:true});
    const w=Number(await page.getByLabel('Collimation width (mm)',{exact:true}).getAttribute('max'));
    const h=Number(await page.getByLabel('Collimation height (mm)',{exact:true}).getAttribute('max'));
+   if(region==='Chest'){
+    const aid=page.getByRole('switch',{name:'Show recommended area of interest'});
+    await aid.check();
+    await openCollimation(page,315,315);
+    await centreY.fill('-30');
+    assert.match(await page.getByTestId('pa-chest-field-review').innerText(),/0\.6 cm below/);
+    await aid.uncheck();
+   }
    for(const [dx,dy,fw,fh] of [[11,-13,169,175],[-w/2+8,h/2-8,91,97]]){
     await centreX.fill(String(dx));await centreY.fill(String(dy));
     await openCollimation(page,fw,fh);
