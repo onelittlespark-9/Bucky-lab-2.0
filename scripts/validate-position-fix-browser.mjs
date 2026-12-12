@@ -111,6 +111,38 @@ try{
   await page.getByRole('button',{name:'Practise this examination in Radiography'}).click();
   await page.getByTestId('regional-workspace').waitFor();
   assert.equal(await page.getByTestId('sim-expose').isDisabled(),true,'Do not carry training adjustments or exposure into the simulator');
+  for(const [id,rot,a,y,roomAttr,expected] of [
+   ['knee-rotation',30,-75,-75,'data-knee-support-mm','5.171'],
+   ['wrist-centring',-32,-75,75,'data-distal-arm-support-mm','19.746'],
+  ]){
+   await page.goto(url);await page.getByRole('button',{name:'Learning',exact:true}).click();
+   await page.getByRole('searchbox',{name:'Search learning topics'}).fill('Position Fix');
+   await page.locator('[data-learning-area="position-fix"]').click();
+   await select.selectOption(id);await hasFrame('position-fix-live');
+   const baseline=await image(live);
+   assert.equal(await live.getAttribute('data-table-support-mm'),'0.000');
+   let seq=Number(await live.getAttribute('data-render'));
+   await page.getByRole('slider',{name:'Medial / lateral rotation',exact:true}).fill(String(rot));
+   await hasFrame('position-fix-live',seq);
+   seq=Number(await live.getAttribute('data-render'));
+   await page.getByRole('slider',{name:id==='wrist-centring'?'Proximal / distal movement':'Cranial / caudal movement',exact:true}).fill(String(a));
+   await hasFrame('position-fix-live',seq);
+   assert.notEqual(await image(live),baseline);
+   assert.equal(await live.getAttribute('data-table-support-mm'),expected);
+   await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
+   assert.ok(await page.getByTestId('position-fix-landmark').count()>=2);
+   assert.equal(await work.getAttribute('data-table-support-mm'),'0.000');
+   await page.getByRole('button',{name:'Practise this examination in Radiography'}).click();
+   const room=page.getByTestId('regional-workspace');
+   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
+   assert.equal(await room.getAttribute(roomAttr),'0.000');
+   assert.equal(await page.getByLabel('Collimation width (mm)',{exact:true}).inputValue(),'0');
+   assert.equal(await page.getByTestId('sim-expose').isDisabled(),true);
+   await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill(String(rot));
+   await page.getByRole('slider',{name:'Vertical position (mm)',exact:true}).fill(String(y));
+   assert.equal(await room.getAttribute(roomAttr),expected);
+   console.log(width,id,'lesson and room clearance correction match:',expected,'mm');
+  }
   assert.deepEqual(errors,[]);
   await page.close();console.log(width,'six live cases, corrections, keyboard, drag and fresh radiography verified');
  }
