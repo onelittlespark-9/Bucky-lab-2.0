@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const prior=process.env.NORMALS_BASELINE;
 assert.ok(prior,'Set NORMALS_BASELINE to the exact parent production build');
@@ -31,7 +31,7 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(projection,{exact:true})}).click();
    const room=page.getByTestId('room-3d-canvas');
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    await page.getByRole('button',{name:'Light on',exact:true}).click();
    assert.equal(await page.getByTestId('rigid-spine-arm-limit').count(),port===4199&&lateral?1:0);
    const stats=await room.evaluate(c=>{

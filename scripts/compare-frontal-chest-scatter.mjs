@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const before=process.env.CHEST_SCATTER_BASELINE;
 assert.ok(before,'CHEST_SCATTER_BASELINE must be the exact prior production build');
@@ -30,7 +30,7 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(name,{exact:true})}).click();
    const room=page.getByTestId('room-3d-canvas');
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    const roomCode=await room.evaluate(c=>c.toDataURL());
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const eye=page.getByTestId('tube-eye-viewport').locator('canvas');

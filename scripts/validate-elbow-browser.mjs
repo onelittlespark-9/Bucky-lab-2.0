@@ -1,4 +1,4 @@
-import {expectClosedCollimation,openCollimation,verifyTouchCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation,verifyTouchCollimation,verifyStarterDrag} from './browser-collimation.mjs';
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -36,13 +36,14 @@ try{
  if(skinContrast.samples<2000||skinContrast.fraction>.28)throw Error('Blocky AP elbow skin shading: '+JSON.stringify(skinContrast));
  await mkdir('browser-artifacts',{recursive:true});
  await apRoom.screenshot({path:'browser-artifacts/elbow-ap-smooth-skin.png'});
+ await verifyStarterDrag(page,process.env.BROWSER!=='webkit');
  await verifyTouchCollimation(page,process.env.BROWSER!=='webkit');
  await page.getByRole('button',{name:'← Change examination'}).click();
  await page.locator('.area-card').filter({hasText:'Elbow'}).first().click();
  await page.locator('.area-card').filter({hasText:'Lateral'}).click();
  await page.getByRole('button',{name:'Expose skeletal model'}).waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
- await expectClosedCollimation(page);
+ await expectStarterCollimation(page);
  await openCollimation(page,260,200);
  const read=()=>page.locator('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').evaluate(c=>c.toDataURL());
  const room=page.getByTestId('regional-xray-room');
@@ -130,7 +131,7 @@ try{
  if(await chest.getAttribute('data-beam')!=='horizontal')throw Error('PA chest must use upright room');
  await chest.getByTestId('room-3d-canvas').waitFor({timeout:30000});
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>80,{},{timeout:45000});
- await expectClosedCollimation(page);
+ await expectStarterCollimation(page);
  if(await page.getByTestId('chest-source-panel').count())throw Error('Source model panel is visible');
  await openCollimation(page);
  const litCanvas=chest.getByTestId('room-3d-canvas');
@@ -141,7 +142,6 @@ try{
  await page.waitForFunction(()=>document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels==='0');
  await chest.getByRole('button',{name:'Light off',exact:true}).click();
  await page.waitForFunction(expected=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.illuminatedPixels)===expected,initialLit);
- await chest.getByText('Tube’s-eye positioning and collimation',{exact:true}).click();
  await page.getByTestId('registered-detector').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="registered-detector"] canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255)});
  await page.getByTestId('physical-receptor').waitFor();
@@ -162,7 +162,7 @@ try{
  await chest.getByLabel('Room SID').fill('150');
  await chest.getByText('150 cm',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
- await expectClosedCollimation(page);
+ await expectStarterCollimation(page);
  await openCollimation(page);
  await page.screenshot({path:'browser-artifacts/chest-upright-room.png',fullPage:true});
  await page.getByTestId('registered-detector').screenshot({path:'browser-artifacts/chest-tube-eye-context.png'});

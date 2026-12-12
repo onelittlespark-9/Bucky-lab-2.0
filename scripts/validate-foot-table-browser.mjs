@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url='http://127.0.0.1:4188';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',...(process.env.BUCKY_DEV==='1'?[]:['preview']),'--host','127.0.0.1','--port','4188','--strictPort'],{stdio:'inherit'});
@@ -25,7 +25,7 @@ try{
    const workspace=page.getByTestId('regional-workspace');
    const room=page.getByTestId('room-3d-canvas');
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    const shift=()=>workspace.getAttribute('data-foot-support-mm');
    const previous=process.env.FOOT_BASELINE==='1';
    if(!previous)assert.ok(Math.abs(Number(await shift())- (projection==='Lateral'?-6.632:0))<.05);

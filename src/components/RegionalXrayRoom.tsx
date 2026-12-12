@@ -7,6 +7,7 @@ import type {RoomAnatomy} from '../core/room-anatomy';
 type Props={region:string;projection:string;geometry:RoomGeometry;children:(light:boolean)=>ReactNode;onAngle:(value:number)=>void;onSid?:(value:number)=>void;lockSid?:boolean;available:boolean;anatomy?:RoomAnatomy|null;fitAnatomy?:boolean;fullPatientSurface?:boolean;sourceContext?:boolean;exposed?:boolean;clinicalFrontal?:boolean};
 export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,onSid,lockSid=false,available,anatomy,fitAnatomy=false,fullPatientSurface=false,sourceContext=false,exposed=false,clinicalFrontal=false}:Props){
  const [light,setLight]=useState(true),[tube,setTube]=useState(true),[mode,setMode]=useState<'room'|'eye'|'3d'>('3d');
+ const [eyeOpen,setEyeOpen]=useState(true);
  const fieldOpen=collimationOpen(g.field),lamp=light&&available&&fieldOpen;
  const beam=roomBeam(g),vertical=g.beam==='vertical';
  // Side elevation is scaled to fit; the receptor-plane view beneath it retains the actual aspect ratio.
@@ -24,8 +25,8 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
   <div className="room-toolbar"><div><span className="room-kicker">RADIOGRAPHY ROOM</span><strong>{region} · {projection}</strong></div><span className="room-state">{vertical?'Tabletop':'Upright Bucky'}</span></div>
   <div className="room-toolbar room-view-controls">
    <button type="button" aria-pressed={mode==='3d'} onClick={()=>setMode('3d')}>3D room</button>
-   <button type="button" aria-pressed={mode==='room'} onClick={()=>setMode('room')}>Room + tube’s-eye</button>
-   <button type="button" aria-pressed={mode==='eye'} onClick={()=>setMode('eye')}>Tube’s-eye only</button>
+   <button type="button" aria-pressed={mode==='room'} onClick={()=>{setMode('room');setEyeOpen(true)}}>Room + tube’s-eye</button>
+   <button type="button" aria-pressed={mode==='eye'} onClick={()=>{setMode('eye');setEyeOpen(true)}}>Tube’s-eye only</button>
    <button type="button" aria-pressed={tube} onClick={()=>setTube(v=>!v)}>Tube {tube?'visible':'hidden'}</button>
    <button type="button" aria-pressed={light} onClick={()=>setLight(v=>!v)}>Light {light?'on':'off'}</button>
   </div>
@@ -43,8 +44,8 @@ export function RegionalXrayRoom({region,projection,geometry:g,children,onAngle,
    </svg>
    <div className="room-equipment-caption"><span>{vertical?'Overhead tube → table receptor':'Horizontal tube → wall receptor'}</span><span>{g.parallel?'Parallel-beam pilot':'Divergent beam'} · schematic</span></div>
   </div>}
-  <details className="room-eye-details" open={mode!=='3d'||exposed}><summary>{exposed?'Simulated radiograph':'Tube’s-eye positioning and collimation'}</summary><div className="room-eye-label"><span>{exposed&&clinicalFrontal?'CLINICAL VIEW':exposed?'DETECTOR IMAGE':'TUBE’S-EYE'} · {region.toUpperCase()} · {projection.toUpperCase()}</span><span>{g.detectorWidthMm/10} × {g.detectorHeightMm/10} cm IR</span></div>
-  <div className="room-regional-viewport" data-testid="tube-eye-viewport" id={!exposed?'collimation-controls':undefined} tabIndex={!exposed?-1:undefined}>{available&&<p className="collimation-assist" id="collimation-tip">{fieldOpen?'Drag an edge to move just that edge. Drag the centre cross to move the whole field.':'Drag the marks outwards to open the field. The corner opens both directions; the centre cross moves the field.'}</p>}{children(lamp)}</div></details>
+  <details className="room-eye-details" open={eyeOpen||exposed} onToggle={e=>{if(!exposed)setEyeOpen(e.currentTarget.open)}}><summary>{exposed?'Simulated radiograph':'Tube’s-eye positioning and collimation'}</summary><div className="room-eye-label"><span>{exposed&&clinicalFrontal?'CLINICAL VIEW':exposed?'DETECTOR IMAGE':'TUBE’S-EYE'} · {region.toUpperCase()} · {projection.toUpperCase()}</span><span>{g.detectorWidthMm/10} × {g.detectorHeightMm/10} cm IR</span></div>
+  <div className="room-regional-viewport" data-testid="tube-eye-viewport" id={!exposed?'collimation-controls':undefined} tabIndex={!exposed?-1:undefined}>{available&&<p className="collimation-assist" id="collimation-tip">{fieldOpen?'Drag inside the light field to move it in any direction. Drag an edge to resize.':'Drag the marks outwards to open the field. The corner opens both directions; the centre cross moves the field.'}</p>}{children(lamp)}</div></details>
   <div className="room-readouts"><span>SID <b>{g.sidMm/10} cm{g.parallel?' ref.':''}</b></span><span>CR <b>{g.tubeAngleDeg}°</b></span><span>Field <b>{Math.round(beam.fieldWidthMm/10*10)/10} × {Math.round(beam.fieldHeightMm/10*10)/10} cm</b></span></div>
   <div className="room-geometry-controls"><label>Tube angle (°)<input aria-label="Room tube angle" type="range" min="-30" max="30" step="1" value={g.tubeAngleDeg} onChange={e=>onAngle(+e.target.value)}/></label>{onSid&&<label>Source-to-image distance (cm)<input aria-label="Room SID" disabled={lockSid} type="range" min="70" max="200" step="5" value={g.sidMm/10} onChange={e=>onSid(+e.target.value)}/></label>}</div>
   <small>Room and tube’s-eye use the same acquisition anatomy. Use Focus anatomy for close positioning. The equipment elevation is a schematic. The light field is registered to the detector-plane anatomy; turning the light off does not alter exposure collimation.</small>

@@ -11,6 +11,12 @@ export type TeachingTarget={field:Field;centering?:FieldPoint;abdomenLandmarks?:
 export type ExposureMode='preset'|'manual';
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export const closedField=(w:number,h:number):Field=>({x:w/2,y:h/2,width:0,height:0});
+// A small square in detector millimetres, not a region-specific suggested field.
+export const STARTER_COLLIMATION_MM=64;
+export function starterField(w:number,h:number):Field{
+ const side=Math.min(w,h,STARTER_COLLIMATION_MM);
+ return {x:(w-side)/2,y:(h-side)/2,width:side,height:side};
+}
 export const collimationOpen=(f:Pick<Field,'width'|'height'>)=>f.width>0&&f.height>0;
 export function fieldCentre(f:Field){return {x:f.x+f.width/2,y:f.y+f.height/2}}
 export function changeField(f:Field,w:number,h:number,key:'cx'|'cy'|'width'|'height',v:number):Field{
@@ -18,7 +24,7 @@ export function changeField(f:Field,w:number,h:number,key:'cx'|'cy'|'width'|'hei
  const x=key==='cx'?clamp(v,0,w):c.x,y=key==='cy'?clamp(v,0,h):c.y;
  return {x:x-width/2,y:y-height/2,width,height};
 }
-export function manualStart(w:number,h:number){return {kVp:70,mAs:5,sidCm:110,grid:false,field:closedField(w,h)}}
+export function manualStart(w:number,h:number){return {kVp:70,mAs:5,sidCm:110,grid:false,field:starterField(w,h)}}
 export function intersection(a:Field,b:Field){return Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y))}
 // The forearm range is based on both shafts, the proximal carpal row
 // and the actual distal humerus, not a rectangle floating over the limb.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {chromium,webkit} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
 const lowerLeg=process.argv.includes('--lower-leg');
@@ -35,7 +35,7 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(region,{exact:true})}).click();
    await exams.locator('.area-card').filter({has:page.getByText(projection,{exact:true})}).click();
    await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    const room=page.getByTestId('room-3d-canvas');
    const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
    const states=[];
@@ -62,7 +62,7 @@ try{
      await exams.locator('.area-card').filter({has:page.getByText(region,{exact:true})}).click();
      await exams.locator('.area-card').filter({has:page.getByText(projection,{exact:true})}).click();
      await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
-     await expectClosedCollimation(page);
+     await expectStarterCollimation(page);
     }
    }
    if(angles.length>1)assert.equal(new Set(states).size,angles.length,'Each tested pose must change the acquired X-ray');

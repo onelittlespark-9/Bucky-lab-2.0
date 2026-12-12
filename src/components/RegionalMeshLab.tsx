@@ -2,7 +2,7 @@ import {seatFootOnTable,supportMeshOnTable} from '../core/mesh-table-support';
 import {isRigidLateralSpine,supportRigidLateralSpine} from '../core/rigid-spine-support';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,AbdomenLandmarkCoverage,PaChestFieldReview,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
-import {manualStart,closedField,collimationOpen,intersection,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
+import {manualStart,starterField,collimationOpen,intersection,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
@@ -37,7 +37,11 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const [headExtension,setHeadExtension]=useState(position.pose.headExtension),[faceClearance,setFaceClearance]=useState<number|undefined>();
  const [grid,setGrid]=useState(!!position.exposure.grid),[seed,setSeed]=useState(1);
  const [brightness,setBrightness]=useState(0),[contrast,setContrast]=useState(1),[detail,setDetail]=useState(1);
- const [field,setField]=useState(()=>closedField(100,100));
+ const starter=()=>{
+  const f=starterField(w,h);
+  return {x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100};
+ };
+ const [field,setField]=useState(starter);
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);setCandidateLoading(true);setExposed(false);
   const task=region==='Chest'?loadChestSource(position.projection,source):loadRegionalMesh(region,position.projection);
@@ -113,11 +117,11 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  }
  function switchMode(next:ExposureMode,fresh=false){if(!fresh&&next===mode){if(next==='preset')setUsedAid(true);return;}
   if(fresh)setUsedAid(false);else if(next==='preset')setUsedAid(true);
-  setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);setField(closedField(100,100));}
+  setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);setField(starter());}
  function change(fn:()=>void){setExposed(false);fn()}
  function chooseFemurPart(part:FemurField){
   if(part===femurPart)return;
-  change(()=>{setFemurPart(part);setY(femurStartingY(part));setField(closedField(100,100));setReviewed(false);});
+  change(()=>{setFemurPart(part);setY(femurStartingY(part));setField(starter());setReviewed(false);});
  }
  function updateField(f:Field){change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
  return <section className="sim-workspace" data-testid="regional-workspace" data-distal-arm-support-mm={(region==='Wrist'||position.id==='forearm-lateral')&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-foot-support-mm={region==='Foot'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-knee-support-mm={region==='Knee'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>

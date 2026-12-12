@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const source=process.env.HIP_OPTICAL_REFERENCE;
 assert.ok(source,'HIP_OPTICAL_REFERENCE must point to the prior production build');
@@ -43,7 +43,7 @@ try{
    await page.getByRole('button',{name:/^Hip\s+AP/}).click();
    await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).click();
    await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready');
-   await expectClosedCollimation(page);await openCollimation(page);
+   await expectStarterCollimation(page);await openCollimation(page);
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
