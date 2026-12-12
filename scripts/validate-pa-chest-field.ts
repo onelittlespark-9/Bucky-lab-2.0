@@ -53,8 +53,15 @@ for(const [yaw,x,y,angle,sidCm] of [[0,85,0,0,180],[-15,-28,24,-7,150],[15,28,-2
 for(const field of [wide,tight]){
  const result=projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},{...s,field},pose,{width:w,height:h});
  let last=-1;
- for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i])last=Math.floor(i/w)+1;
+ for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i])last=Math.floor(i/w);
  const base=Math.max(...p.lungs.map(l=>l.field.y+l.field.height));
- assert.equal(check(field).belowLungsMm,last-base);
+ const physicalBottom=Math.min(h,field.y+field.height);
+ // This guide reports the continuous light edge, not a rounded mask.
+ // Independent check: the last exposed centre is above that edge, and
+ // the next centre is on or beyond it (unless the detector ended).
+ assert.equal(check(field).belowLungsMm,physicalBottom-base);
+ assert.ok(last>=0&&last+.5<physicalBottom);
+ if(last+1<h)assert.ok(last+1.5>=physicalBottom);
+ else assert.equal(physicalBottom,h);
 }
 console.log(JSON.stringify({full,cropped}));
