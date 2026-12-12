@@ -17,6 +17,11 @@
           "revision": "5f8c064ac32a6266abbb5276e9a001fa35b0b4c3",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79",
           "checks": "Shifted and partly off-receptor odd-mm fields match detector sample centres on actual 390/1280 px Chromium and WebKit acquisitions. No clinical qualification."
+        },
+        {
+          "revision": "d6939b2dbd030cd6fc8f603ba942420e9e0f5c43",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/81",
+          "checks": "Recorded detector counts are based on the acquired signal buffer, not a pre-grid proxy. Actual browser exposure and review flow tested in Chromium and WebKit; no image formation, dose or clinical qualification change."
         }
       ]
     },
@@ -59,6 +64,11 @@
           "revision": "5f8c064ac32a6266abbb5276e9a001fa35b0b4c3",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79",
           "checks": "Shifted and partly off-receptor odd-mm fields match detector sample centres on actual 390/1280 px Chromium and WebKit acquisitions. No clinical qualification."
+        },
+        {
+          "revision": "d6939b2dbd030cd6fc8f603ba942420e9e0f5c43",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/81",
+          "checks": "Recorded detector counts are based on the acquired signal buffer, not a pre-grid proxy. Actual browser exposure and review flow tested in Chromium and WebKit; no image formation, dose or clinical qualification change."
         }
       ]
     },
@@ -232,6 +242,11 @@
           "revision": "5f8c064ac32a6266abbb5276e9a001fa35b0b4c3",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/79",
           "checks": "Shifted and partly off-receptor odd-mm fields match detector sample centres on actual 390/1280 px Chromium and WebKit acquisitions. No clinical qualification."
+        },
+        {
+          "revision": "d6939b2dbd030cd6fc8f603ba942420e9e0f5c43",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/81",
+          "checks": "Recorded detector counts are based on the acquired signal buffer, not a pre-grid proxy. Actual browser exposure and review flow tested in Chromium and WebKit; no image formation, dose or clinical qualification change."
         }
       ]
     },

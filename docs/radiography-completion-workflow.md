@@ -384,3 +384,13 @@ Combined limb translation and rotation had let the practice mesh intersect
 equipment. The same corrected pose now drives the lesson reconstruction and
 the revealed landmarks. Existing start/worked images and the Radiography
 workspace remain unchanged; the projection census is still 38.
+
+### R4: Recorded detector signal in review
+
+[Draft #81](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/81)
+uses the actual detector recording for a mean over exposed tissue pixels.
+The former value ignored the grid. Real PA chest and AP supine abdomen
+comparisons verify the grid and mAs response, and chest display brightness
+does not affect the reading. The preset AP elbow also uses this readout.
+Independent manual review opens the evidence only after submission.
+This is an uncalibrated teaching quantity, not an exposure index or dose.
