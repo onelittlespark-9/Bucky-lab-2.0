@@ -299,7 +299,14 @@
         "pose": "Neutral and ±20° wrist flexion",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md",
         "checks": "Shared closed skin, full wrist target and detector clearance; paired mobile/desktop exposures. Comparative qualification remains open."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "cb306bbc82a97e0454afb00ab99562a0228b5a08",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/80",
+          "checks": "Position Fix uses the same finite table/detector clearance as Radiography. Actual supported image rays, landmarks and worked pose checked; no clinical qualification or change to acquisition."
+        }
+      ]
     },
     {
       "id": "hand-pa",
@@ -365,7 +372,14 @@
       "id": "knee-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Draft shared skin keeps the posterior indentation at 25 degrees. Verify coupled flexion clearance, condylar overlap and patellofemoral profile against the lateral reference."
+      "nextGate": "Draft shared skin keeps the posterior indentation at 25 degrees. Verify coupled flexion clearance, condylar overlap and patellofemoral profile against the lateral reference.",
+      "heldEvidence": [
+        {
+          "revision": "cb306bbc82a97e0454afb00ab99562a0228b5a08",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/80",
+          "checks": "Position Fix uses the same finite table/detector clearance as Radiography. Actual supported image rays, landmarks and worked pose checked; no clinical qualification or change to acquisition."
+        }
+      ]
     },
     {
       "id": "tibfib-ap",

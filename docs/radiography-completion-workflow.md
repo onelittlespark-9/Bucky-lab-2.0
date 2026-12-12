@@ -375,3 +375,12 @@ AP supine abdomen and PA erect chest on both browser engines and both
 layouts. The continuous room light geometry and anatomy are unchanged.
 The PA lung guide now measures the same captured lower detector edge.
 This is bounded detector evidence, not a clinical image review.
+
+### L1: Lateral knee and wrist practice matches room support
+
+[Draft #80](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/80)
+uses the actual Radiography tabletop and detector clearance in Position Fix.
+Combined limb translation and rotation had let the practice mesh intersect
+equipment. The same corrected pose now drives the lesson reconstruction and
+the revealed landmarks. Existing start/worked images and the Radiography
+workspace remain unchanged; the projection census is still 38.
