@@ -428,3 +428,16 @@ with AP and positioning-only odontoid byte-identical in matched browser
 controls. A native-source check covers 46 poses. Head/shoulder movement,
 vertebral contrast and C7–T1 adequacy remain open; no projection status
 or release changed.
+
+
+### R2: Restore lateral cervical detector contrast
+
+[Draft #85](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/85) includes
+the exact #84 positioning prerequisite and restores contrast already present
+in the registered upright lateral neck rays. The transmitted scatter route
+does not alter the primary rays. Low-count display speckle is reduced by
+averaging nearby measured samples; recorded counts remain intact. In actual
+matched browser exposures, C4-area grey variation increases 6 to 20/255
+with the room and tube’s-eye geometries unchanged from #84. AP and the
+non-credit odontoid control are unchanged. The fixed source posture, C6
+detail and C7–T1 adequacy are not qualified.
