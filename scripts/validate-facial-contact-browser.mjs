@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url='http://127.0.0.1:4198',out=process.env.FACE_CONTACT_EVIDENCE??'/tmp/face-contact-browser';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4198','--strictPort','--bypass-lock','--outDir',process.env.FACE_CONTACT_DIST??'dist'],{stdio:'inherit'});
@@ -23,7 +23,7 @@ try{
   await exams.locator('.area-card').filter({has:page.getByText(projection,{exact:true})}).click();
   const view=page.getByTestId('room-3d-canvas');
   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
   const guide=page.getByRole('switch',{name:'Show recommended area of interest'});
   const gap=page.getByRole('slider',{name:'Head clearance (mm)',exact:true});
   assert.equal(await gap.inputValue(),'8');
@@ -45,9 +45,9 @@ try{
   await gap.fill('30');
   assert.match(await readout.innerText(),/nose 74\.4 mm; chin 30\.0 mm/);
   assert.notEqual(await capture('withdrawn'),ordinary);
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
   await page.getByRole('button',{name:'Start fresh manual attempt',exact:true}).click();
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
   assert.equal(await readout.count(),0);
   assert.equal(await gap.inputValue(),'8');
   await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();

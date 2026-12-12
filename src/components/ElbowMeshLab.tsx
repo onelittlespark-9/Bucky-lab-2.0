@@ -1,6 +1,6 @@
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
-import {manualStart,closedField,collimationOpen,teachingTarget,type ExposureMode} from '../core/manual-exposure';
+import {manualStart,starterField,collimationOpen,teachingTarget,type ExposureMode} from '../core/manual-exposure';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -15,7 +15,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  const [reviewed,setReviewed]=useState(false);
  const [mode,setMode]=useState<ExposureMode>('preset'),[showAOI,setShowAOI]=useState(false);
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
- const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:closedField(w,h),kVp:position.exposure.kVp,mAs:position.exposure.mAs,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:!!position.exposure.grid,seed:1,scatterStrength:.08}});
+ const [settings,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:starterField(w,h),kVp:position.exposure.kVp,mAs:position.exposure.mAs,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:!!position.exposure.grid,seed:1,scatterStrength:.08}});
  const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(1);
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);

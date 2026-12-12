@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const host='http://127.0.0.1:4195',output=process.env.FACE_GUIDE_EVIDENCE??'/tmp/face-guide';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4195','--strictPort','--bypass-lock','--outDir',process.env.FACE_GUIDE_DIST??'dist'],{stdio:'inherit'});
@@ -25,7 +25,7 @@ try{
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
    const wait=state=>page.waitForFunction(s=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState===s},state,{timeout:60000});
-   await wait('positioning');await expectClosedCollimation(page);
+   await wait('positioning');await expectStarterCollimation(page);
    const guide=page.getByTestId('facial-centring-guide');
    const box=page.getByTestId('recommended-aoi');
    const actual=()=>guide.evaluate(e=>({x:Number.parseFloat(e.style.left)*1.8,y:Number.parseFloat(e.style.top)*2.4}));
@@ -35,7 +35,7 @@ try{
    assert.ok(Math.abs(initial.y-y)<.2&&Math.abs(initial.x-90)<.2);
    const mid=await box.evaluate(e=>Number.parseFloat(e.style.top)*2.4+Number.parseFloat(e.style.height)*1.2);
    assert.ok(Math.abs(initial.y-mid)>10);
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    await page.getByTestId('registered-detector').screenshot({path:output+'/'+width+'-'+name+'.png'});
    await page.getByRole('slider',{name:'Head extension',exact:true}).fill('25');
    assert.ok((await actual()).y-initial.y>10);
@@ -45,7 +45,7 @@ try{
    assert.equal(await guide.count(),0);
    assert.match(await box.innerText(),/AOI EXTENDS OFF RECEPTOR/);
    await page.getByRole('button',{name:'Start fresh manual attempt',exact:true}).click();
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    assert.equal(await guide.count(),0);
    await openCollimation(page,150,40);
    await page.getByLabel('Vertical centring (mm)',{exact:true}).fill(String(Math.round(y-120)));

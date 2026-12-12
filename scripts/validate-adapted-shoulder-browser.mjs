@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 const useWebKit=process.env.BROWSER==='webkit',dev=process.env.BUCKY_DEV==='1';
 const address='http://127.0.0.1:4182',server=spawn(process.execPath,['node_modules/vite/bin/vite.js',...(dev?[]:['preview']),'--host','127.0.0.1','--port','4182','--strictPort'],{stdio:'inherit'});
 let browser;
@@ -72,7 +72,7 @@ try{
  assert.equal(await view.getByRole('button',{name:/Garth shoulder/}).count(),1);
  await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).tap();
  await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready');
- await expectClosedCollimation(page);await openCollimation(page);
+ await expectStarterCollimation(page);await openCollimation(page);
  await page.getByTestId('sim-expose').tap();
  await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
  assert.equal(await page.getByRole('button',{name:'Accept image'}).count(),1);

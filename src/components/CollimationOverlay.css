@@ -5,6 +5,7 @@
  border-color:#f8fbff;box-shadow:0 0 0 1px #10273e,0 0 10px #d4ecffad,inset 0 0 10px #edf6ff8a}
 .collimation-light-field:before,.collimation-light-field:after{background:#eff8ffa0}
 .collimation-light-field .field-label{color:#fff}
+.collimation-light-field .field-label[hidden]{display:none}
 .collimation-unlit{position:absolute;border:1px dashed #c4d7eb8a}
 .collimation-overlay>.collimation-grip{position:absolute;width:44px;height:44px;z-index:1;
  display:grid;place-items:center;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);}

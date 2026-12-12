@@ -1,4 +1,4 @@
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -38,7 +38,7 @@ try{
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>0},null,{timeout:60000});
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
    const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    if(p.region==='Forearm'){
     assert.equal(await page.getByLabel('Collimation width (mm)',{exact:true}).getAttribute('max'),'300');
     assert.equal(await page.getByLabel('Collimation height (mm)',{exact:true}).getAttribute('max'),'400');
@@ -63,7 +63,7 @@ try{
     assert.match(await dock.getByRole('status').innerText(),/Positioning preview/);
     assert.equal(await dock.getByRole('button',{name:'Accept image'}).count(),0);
     await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
-    await expectClosedCollimation(page);
+    await expectStarterCollimation(page);
     await openCollimation(page);
     await page.getByTestId('sim-expose').click();
     await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
