@@ -535,3 +535,7 @@ the projection census or clinical comparison status.
 ### R3: Recover ankle detail before image processing
 
 [Draft #95](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/95) replaces the flat legacy scatter pedestal for AP and mortise with the existing transmitted scatter approximation. The same pose, field and primary rays restore some joint-level contrast and substantially separate the overlapping foot paths without adding texture. The lateral route is unchanged. No clinical qualification: the adult references still show finer cortex, trabeculae and more distinct joint contours. Position Fix uses the same mortise route; the rotation guide remains a separate draft (#94).
+
+### R3: Distinguish AP shoulder patient yaw from humeral rotation
+
+[Draft #96](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/96) corrects the control and independent review without moving the patient or changing the acquisition for a given setting. In an offline native source screen, the fixed shell intersects a twisting humerus and a medial-to-lateral blend intersects the scapula. A distal twist retains enclosure against the tested bone surfaces at 13 sample angles; verify continuous contact, skin integrity, attachments and projected tubercle/glenoid profiles before making arm rotation selectable. Chromium and WebKit exercise actual AP exposure at 390 and 1280 px. Matched room and radiograph pixels were unchanged. No anatomical or clinical promotion.
