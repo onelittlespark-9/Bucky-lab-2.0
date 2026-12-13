@@ -145,6 +145,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  {!exposed&&model&&!candidateLoading&&!error&&<CollimationOverlay field={settings.field} display={displayField} w={w} h={h} scale={torso?viewport.scale:1} light={light} testId="registered-light-field" onChange={updateField}/>}
  </div>}</RegionalXrayRoom>
  {!exposed&&model&&torsoPreview?.visible===0&&<p role="alert">No anatomy is visible in the current positioning view. Re-centre the patient.</p>}
+ {shoulderAP&&showAOI&&!exposed&&target?.centering&&<p className="subtle" data-testid="shoulder-guide-caption">In the tube’s-eye view, the cross follows the model’s shoulder joint. The dashed box is only a coverage guide. In clinical positioning the centring landmark is just below the coracoid.</p>}
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={updateField}/>}
  {isFemur&&exposed&&result&&<section className="manual-acquisition" aria-label="Femur field review">
   <h3>{femurFieldLabel[femurPart]} image</h3>
