@@ -504,3 +504,14 @@ review. It cannot turn a cropped field into a pass. The acquired image
 and positioning stay unchanged. Corrected shoulder protraction against
 the chest wall, verified in the same patient and ray geometry, is still
 needed; this is model evidence, not comparative qualification.
+
+### R1: Screen a linked PA shoulder roll before shipping
+
+[Draft #92](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/92) includes #91 and adds an offline geometry screen.
+Of 84 bilateral settings, 17 cleared overlap without an increase in the
+screened bone contacts, but none kept the original exterior and rib-near
+patch. The closest-to-rib clear pose increased the distance proxy about
+16 mm; both partly improved endpoints increased sternoclavicular contacts
+along their paths. Do not promote the endpoint or tune projection only.
+The next gate is a contact-constrained scapular slide with a matching
+exterior. The app and qualification census did not change.

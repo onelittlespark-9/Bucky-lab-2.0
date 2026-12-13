@@ -5,7 +5,7 @@
       "id": "chest-pa-erect",
       "milestone": "R1",
       "status": "functional baseline",
-      "nextGate": "Verify laterality, full lung coverage, peripheral vascular markings and a distinct cardiac silhouette against a PA example.",
+      "nextGate": "Fit a shoulder roll that follows the rib cage, stays linked through SC/AC and glenoid, and deforms the same exterior used for exposure, then verify apices, bases, peripheral markings and cardiac contour against an independent PA example.",
       "boundedEvidence": {
         "revision": "c0f41b565806a3b9ec03cc6f30c26242a80028b2",
         "pose": "Default registered PA erect, neutral with 180 cm SID; full and tighter shifted field",
@@ -27,6 +27,11 @@
           "revision": "ba2481e37324fd30903e49528adfe7320671e14e",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/91",
           "checks": "Independent PA review can reveal source scapular superimposition (neutral left 25.3%, right 23.1% projected silhouettes); field-clipped overlay follows clinical display, incomplete percentages withheld. Did not reposition shoulders, model inspiration or change rays. Comparative qualification remains open."
+        },
+        {
+          "revision": "aa1ae813e659043da7a6080e9288c544bfbe2d32",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/92",
+          "checks": "Offline linked SC/AC/humerus screen; 84 bilateral settings, 17 clear in projection with no increased bone-pair counts, none retained old exterior and rib-near patch. Two partial endpoints fail sampled SC contact on the path. Same runtime as #91; no promotion."
         }
       ]
     },
