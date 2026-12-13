@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url='http://127.0.0.1:4189';
@@ -10,7 +10,7 @@ try{
  let ready=false;
  for(let i=0;i<80;i++){try{if((await fetch(url)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,250));}
  assert.ok(ready,'Arm preview did not start');
- browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--disable-webgl','--no-sandbox']});
+ browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--disable-webgl','--no-sandbox']});
  for(const width of [390,1280]){
   const touch=width===390,errors=[];
   const page=await browser.newPage({viewport:{width,height:844},isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce'});
@@ -18,6 +18,7 @@ try{
   const activate=target=>touch?target.tap():target.click();
   for(const [region,projection,rotation,w,h,minimum] of [
    ['Wrist','PA',-25,180,240,28],['Wrist','Lateral',-25,180,240,22],['Forearm','Lateral',45,300,400,26],
+   ['Hand','PA',0,180,240,25],['Hand','Oblique',0,180,240,9],
   ]){
    await page.goto(url);
    await activate(page.getByRole('button',{name:'Radiography',exact:true}));
@@ -28,18 +29,29 @@ try{
    const room=page.getByTestId('room-3d-canvas');
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
    await expectClosedCollimation(page);
-   assert.equal(await workspace.getAttribute('data-distal-arm-support-mm'),'0.000');
+   const neutralOblique=region==='Hand'&&projection==='Oblique';
+   const initialLift=Number(await workspace.getAttribute('data-distal-arm-support-mm'));
+   if(neutralOblique)assert.ok(initialLift>9&&initialLift<11);
+   else assert.equal(initialLift,0);
    const initial=await room.evaluate(c=>c.toDataURL());
-   await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill(String(rotation));
-   await page.getByRole('slider',{name:'Vertical position (mm)',exact:true}).fill('100');
-   if(region==='Wrist')await page.getByRole('slider',{name:'Regional joint flexion',exact:true}).fill('-35');
+   if(!neutralOblique){
+    await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill(String(rotation));
+    await page.getByRole('slider',{name:'Vertical position (mm)',exact:true}).fill('100');
+    if(region==='Wrist')await page.getByRole('slider',{name:'Regional joint flexion',exact:true}).fill('-35');
+    await page.waitForFunction(a=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==a,initial);
+   }
    assert.ok(Number(await workspace.getAttribute('data-distal-arm-support-mm'))>minimum);
-   await page.waitForFunction(a=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==a,initial);
+   if(region==='Hand'||region==='Wrist'){
+    const tilt=page.getByRole('slider',{name:'Regional joint flexion',exact:true});
+    assert.equal(await tilt.getAttribute('min'),'-35');
+    assert.equal(await tilt.getAttribute('max'),'20');
+    assert.ok(await page.getByText('The small wrist bones move together here',{exact:false}).isVisible());
+   }
    await activate(page.getByRole('button',{name:'Tube’s-eye only',exact:true}));
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
    assert.ok(Number(await canvas.getAttribute('data-anatomy-pixels'))>100);
-   await openCollimation(page,w-20,h-20);
+   await openCollimation(page,neutralOblique?w:w-20,neutralOblique?h:h-20);
    await activate(page.getByTestId('sim-expose'));
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
    assert.ok(Number(await canvas.getAttribute('data-attenuating-pixels'))>100);

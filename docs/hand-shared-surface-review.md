@@ -42,8 +42,8 @@ mesh, while the detector field mask and relative bone positions are
 unchanged at matched settings. The default poses and the mildly flexed
 poses keep all phalanges in the detector field; the flexed oblique
 uses 5 mm manual horizontal recentering. Tested skin vertices over the receptor footprint remain at least
-4.3 mm in front of its plane. The extended source arm outside
-the receptor still lacks realistic support modelling.
+4.3 mm in front of its plane in that surface test. Equipment
+contact beyond the receptor is handled separately below.
 
 Run the build geometry gate with `node --import tsx
 scripts/validate-hand-envelope.ts`. With the app running, take room,
@@ -56,3 +56,21 @@ Hand PA/oblique captures change in all three views. Capture sizes are
 or independent reference. Visible residual webbing, individually
 articulated digits, wrist kinematics and clinical image comparison
 remain open. No CT or independent hand is introduced.
+
+### Finite tabletop contact in PA and oblique
+
+The region's original depth offset used a central strip of the hand.
+In the default 45° oblique, no bone or skin struck the raised
+detector housing, but part of the shared model outside that strip
+penetrated the tabletop by 9.56 mm. The room now resolves contact
+against both finite surfaces before computing either preview or the
+radiograph. It only lifts the hand when necessary. The neutral PA
+is unchanged; the default oblique is lifted about 9.81 mm and
+retains at least 5 mm of projected detector clearance for all
+phalanges. Detector dimensions and field coordinates do not move.
+
+`validate-distal-arm-table.ts` checks clearance over the supported control
+range, including off-centre and partly supported positions. A deliberately
+malpositioned hand may still have clipped fingertips at extreme rotation or
+flexion; the support correction does not silently recenter an exam.
+The underlying hand/wrist shape and its articulation limitations are unchanged.

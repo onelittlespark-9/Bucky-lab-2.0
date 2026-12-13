@@ -114,7 +114,15 @@ for(const region of MESH_REGIONS){
  const footAnkleZ=region==='Foot'?frame(point('1423').add(point('1440')).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000)).z:undefined;
  const jointConfig=region==='Knee'?{a:'1398',b:'1409',pick:(id:string)=>leg(id)}:region==='Wrist'||region==='Hand'?{a:'1225',b:'1245',pick:hand}:region==='Ankle'?{a:'1423',b:'1440',pick:foot}:null;
  if(jointConfig){
-  const a=point(jointConfig.a),b=point(jointConfig.b),pivot=a.clone().add(b).multiplyScalar(.5).sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000);
+  const a=point(jointConfig.a),b=point(jointConfig.b),anchor=a.clone().add(b).multiplyScalar(.5);
+  if(region==='Hand'||region==='Wrist'){
+   // The styloids give a transverse axis, not a hinge centre for a
+   // rigid carpal block. Use the scaphoid/lunate level along the native
+   // hand axis; preserve the transverse/depth coordinates and neutral pose.
+   const proximalRow=centroid('ta2-1250.l').add(centroid('ta2-1252.l')).multiplyScalar(.5);
+   anchor.addScaledVector(longitudinal,proximalRow.sub(anchor).dot(longitudinal));
+  }
+  const pivot=anchor.sub(new THREE.Vector3(...c.centre as [number,number,number])).multiplyScalar(1000);
   const axis=frame(b.clone().sub(a)).normalize(),distalLayers=names.flatMap((id,i)=>i<boneCount&&jointConfig.pick(id)?[i]:[]);
   if(!distalLayers.length)throw Error('Joint has no distal bone geometry');
   const direction=frame(region==='Hand'||region==='Wrist'?longitudinal.clone():region==='Ankle'?new THREE.Vector3(0,-1,.5):new THREE.Vector3(0,-1,0)).normalize();
