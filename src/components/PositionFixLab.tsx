@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type FixPoint} from '../core/position-fix';
+import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type AnkleOverlap,type FixPoint} from '../core/position-fix';
 import './PositionFixLab.css';
 
-type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];pixels:Uint8ClampedArray};
+type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];ankleOverlap?:AnkleOverlap;pixels:Uint8ClampedArray};
 type Output=Frame|{sequence:number;id:string;error:string};
 type Key=keyof Adjustment;
 type GapAxis='horizontal'|'vertical';
@@ -16,6 +16,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  const worker=useRef<Worker|undefined>(undefined),current=useRef(0),comparison=useRef(0),serial=useRef(0);
  const drag=useRef<{x:number;y:number;across:number;axial:number;width:number;height:number}|null>(null);
  const p=fixPosition(exercise),wrist=p.region==='Wrist',axialSign=axialDirection(p.region);
+ const isAnkleRotation=exercise.id==='ankle-rotation';
  const gapAxis:GapAxis|undefined=exercise.exam==='knee-lateral'?(exercise.control==='angle'?'vertical':'horizontal'):undefined;
  useEffect(()=>{
   const w=new Worker(new URL('../workers/position-fix.worker.ts',import.meta.url),{type:'module'});
@@ -94,10 +95,11 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p><strong>What to look for:</strong> {exercise.watch}</p>
   <div className="position-fix-layout">
    <div>
-    <FixFrame frame={image} showPoints={reveal} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
+    <FixFrame frame={image} showPoints={reveal} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
     {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':condyleGap(image,gapAxis)}</strong> now; <strong>{condyleGap(reference,gapAxis)}</strong> worked.</p>}
     {reveal&&exercise.id==='wrist-centring'&&<p data-testid="position-fix-centring-distance">Midcarpal dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
+    {reveal&&isAnkleRotation&&<p data-testid="position-fix-ankle-overlap">Sampled tibia–fibula overlap: <strong>{status?'updating…':error?'not available':ankleOverlapLabel(image)}</strong> now; <strong>{ankleOverlapLabel(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>requestMovement({...movement},'Preparing simulated X-ray…')}>Retry image</button></>}
    </div>
@@ -119,10 +121,11 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
+   {isAnkleRotation&&<p>The amber bar shows where the tibia and fibula overlap at one sampled level above the talus. Try turning the whole limb medially, then back, and compare the two images. Check the joint space around the talus as well. The bar isn’t a clinical measurement or a repeat threshold.</p>}
    {gapAxis&&<p>The two dots mark the sampled edges of the model’s femoral condyles. The dashed lines compare their {gapAxis==='horizontal'?'side-to-side positions, not their heights':'heights, not their side-to-side positions'}. The gap is measured on the simulated detector, not on the patient, and isn’t a clinical repeat threshold.</p>}
    <p><a href={exercise.source} target="_blank" rel="noopener noreferrer">Read the positioning evidence</a></p>
    <button type="button" onClick={()=>requestMovement(caseAdjustment(exercise,true))}>Try the worked setup</button></div>
-   <FixFrame frame={reference} showPoints gapAxis={gapAxis} label="Worked simulated X-ray"/>
+   <FixFrame frame={reference} showPoints showAnkle={isAnkleRotation} gapAxis={gapAxis} label="Worked simulated X-ray"/>
   </section>}
   <p className="subtle">Educational simulations, not clinical reference X-rays. The worked setup is specific to this model; appearance and positioning requirements vary. This activity does not count as manual exam practice.</p>
   <button type="button" onClick={()=>onPractise(exercise.exam)}>Practise this examination in Radiography</button>
@@ -156,7 +159,10 @@ function CondyleGuides({frame,axis}:{frame?:Frame;axis:GapAxis}){
    vectorEffect="non-scaling-stroke"/>)}
  </svg>;
 }
-function FixFrame({frame,label,pointer,showPoints,gapAxis}:{frame?:Frame;label:string;showPoints?:boolean;gapAxis?:GapAxis;pointer?:React.ComponentProps<'canvas'>}){
+function ankleOverlapLabel(frame?:Frame){
+ return frame?.ankleOverlap?frame.ankleOverlap.mm.toFixed(1)+' mm':'not in view';
+}
+function FixFrame({frame,label,pointer,showPoints,gapAxis,showAnkle}:{frame?:Frame;label:string;showPoints?:boolean;showAnkle?:boolean;gapAxis?:GapAxis;pointer?:React.ComponentProps<'canvas'>}){
  const el=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
   const canvas=el.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx||!frame)return;
@@ -166,6 +172,10 @@ function FixFrame({frame,label,pointer,showPoints,gapAxis}:{frame?:Frame;label:s
  return <figure className="position-fix-image"><figcaption>{label}</figcaption>
   <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} aria-label={label} className={pointer?'position-fix-draggable':''}/>
   {gapAxis&&<CondyleGuides frame={frame} axis={gapAxis}/>}
+  {showAnkle&&frame?.ankleOverlap&&frame.ankleOverlap.mm>0&&
+   <svg className="position-fix-gap-guides position-fix-ankle-guide" data-testid="position-fix-ankle-guide" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <line x1={100*frame.ankleOverlap.left} x2={100*frame.ankleOverlap.right} y1={100*frame.ankleOverlap.y} y2={100*frame.ankleOverlap.y} vectorEffect="non-scaling-stroke"/>
+   </svg>}
   {showPoints&&frame?.points.map((p,i)=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&<span key={i} data-testid="position-fix-landmark" className={'position-fix-landmark '+(p.kind==='target'?'marker-target':'marker-'+i)} aria-label={p.label} style={{left:p.x*100+'%',top:p.y*100+'%'}}/>)}
   </div></figure>;
 }

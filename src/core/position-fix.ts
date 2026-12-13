@@ -10,7 +10,7 @@ type Key=keyof Adjustment;
 type Case={id:string;exam:string;name:string;problem:string;watch:string;steps:string;control:Key;fault:Partial<Adjustment>;reference?:Partial<Adjustment>;source:string};
 const knee='https://pmc.ncbi.nlm.nih.gov/articles/PMC8501547/';
 const wrist='https://pmc.ncbi.nlm.nih.gov/articles/PMC8017069/';
-const ankle='https://pmc.ncbi.nlm.nih.gov/articles/PMC3478506/';
+const ankle='https://pubmed.ncbi.nlm.nih.gov/11858329/';
 export const POSITION_FIX_CASES:readonly Case[]=[
  {id:'knee-rotation',exam:'knee-lateral',name:'Lateral knee: separated condyles',problem:'The rear outlines of the femoral condyles are separated side to side.',watch:'Compare the posterior outlines at the bottom of the femur. Follow both contours, not just the edge of the patella.',steps:'Rotate the whole limb in small steps until the rear outlines overlap more closely. If a trial rotation separates them further, reverse it. Do not use an up/down tube angle to conceal a sideways split.',control:'rotation',fault:{rotation:16},reference:{angle:-5},source:knee},
  {id:'knee-angle',exam:'knee-lateral',name:'Lateral knee: condyles at different heights',problem:'One condylar outline sits higher than the other after the knee is close to side-on.',watch:'Check the inferior contours of both femoral condyles. The starting error in this exercise is tube angulation, not a different flexion angle.',steps:'Keep the limb rotation still. Adjust cranial or caudal tube angle in small steps and compare where the lower outlines fall. In practice also check limb support; a height difference alone does not prove the tube was angled incorrectly.',control:'angle',fault:{angle:-16},reference:{angle:-5},source:knee},
@@ -42,12 +42,54 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08},
   field},posed,{width:w,height:h});
  const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
- return {res,posed,points};
+ const ankleOverlap=c.id==='ankle-rotation'?projectedAnkleOverlap(model,posed,m.angle,w,h,p.exposure.sidCm,field):undefined;
+ return {res,posed,points,ankleOverlap};
 }
 export type FixPoint={x:number;y:number;label:string;kind?:'target'};
 function projectFixPoint(x:number,y:number,z:number,angle:number,w:number,h:number,sidCm:number){
  const sid=Math.max(700,sidCm*10),scale=sid/Math.max(1,sid-z);
  return {x:(w/2+x*scale)/w,y:(h/2-(y+z*Math.tan(angle*Math.PI/180))*scale)/h};
+}
+export type AnkleOverlap={y:number;left:number;right:number;mm:number};
+function projectedAnkleOverlap(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField):AnkleOverlap|undefined{
+ const layers=['ta2-1397.l','ta2-1427.l','ta2-1448.l'].map(id=>model.registration?.bones.indexOf(id)??-1);
+ if(layers.some(l=>l<0))return undefined;
+ const [tibia,fibula,talus]=layers;
+ let top=Infinity,talusLeft=Infinity,talusRight=-Infinity;
+ const edges:[number,number][][]=[[],[]];
+ const project=(i:number)=>projectFixPoint(posed.positions[i]!,posed.positions[i+1]!,posed.positions[i+2]!,angle,w,h,sidCm);
+ for(let t=0;t<posed.layers.length;t++)if(posed.layers[t]===talus)for(const k of [0,3,6]){
+  const {x,y}=project(t*9+k);top=Math.min(top,y);talusLeft=Math.min(talusLeft,x);talusRight=Math.max(talusRight,x);
+ }
+ // Follow the projected talus rather than a fixed row on the detector.
+ // This is a model teaching sample, not a clinical syndesmosis measurement.
+ const y=top-10/h;
+ if(!Number.isFinite(y)||y*h<field.y||top*h>=field.y+field.height||
+    talusLeft*w<field.x||talusRight*w>=field.x+field.width)return undefined;
+ for(let t=0;t<posed.layers.length;t++){
+  const l=posed.layers[t],b=l===tibia?0:l===fibula?1:-1;if(b===-1)continue;
+  const p=[0,3,6].map(k=>project(t*9+k)),hits:number[]=[];
+  for(let i=0;i<3;i++){
+   const a=p[i]!,c=p[(i+1)%3]!;
+   if((a.y<=y&&y<c.y)||(c.y<=y&&y<a.y))hits.push(a.x+(c.x-a.x)*(y-a.y)/(c.y-a.y));
+  }
+  if(hits.length===2)edges[b]!.push([Math.min(...hits),Math.max(...hits)]);
+ }
+ function union(list:[number,number][]){
+  const out:[number,number][]=[];
+  for(const segment of list.sort((a,b)=>a[0]-b[0])){
+   const tail=out[out.length-1];
+   if(tail&&segment[0]<=tail[1]+1e-7)tail[1]=Math.max(tail[1],segment[1]);else out.push(segment);
+  }
+  return out;
+ }
+ const [a,b]=edges.map(union);
+ if(!a?.length||!b?.length||[...a,...b].some(([x,z])=>x*w<field.x||z*w>=field.x+field.width))return undefined;
+ const intersections=a.flatMap(t=>b.map(f=>[Math.max(t[0],f[0]),Math.min(t[1],f[1])] as const)).filter(([left,right])=>right>left);
+ // Do not claim a filled stretch across disjoint projected intersections.
+ if(intersections.length>1)return undefined;
+ const [left,right]=intersections[0]??[b[0]![0],b[0]![0]];
+ return {y,left,right,mm:(right-left)*w};
 }
 function wristCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField):FixPoint[]{
  // Lunate and capitate labels from the same atlas used for the exposure.

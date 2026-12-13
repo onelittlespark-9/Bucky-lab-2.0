@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {POSITION_FIX_CASES,axialDirection,caseAdjustment,clampAdjustment,fixPosition,positionFixImage} from '../src/core/position-fix';
-import {loadRegionalMesh,type RegionalMesh} from '../src/core/regional-mesh';
+import {loadRegionalMesh,poseRegionalMesh,type RegionalMesh} from '../src/core/regional-mesh';
 import type {MeshRegion} from '../src/core/mesh-regions';
 const original=globalThis.fetch;
 globalThis.fetch=async url=>new Response(new Uint8Array(readFileSync('public'+String(url))));
@@ -46,6 +46,23 @@ try{
    assert.deepEqual(old.points,[]);
    assert.deepEqual(fixed.points,[]);
   }
+  if(c.id==='ankle-rotation'){
+   const first=old.ankleOverlap!,worked=fixed.ankleOverlap!;
+   const moreOverlap=positionFixImage(c,m,{...a,rotation:a.rotation-2}).ankleOverlap!;
+   const lessOverlap=positionFixImage(c,m,{...a,rotation:a.rotation+2}).ankleOverlap!;
+   assert.ok(moreOverlap.mm>first.mm && first.mm>lessOverlap.mm && lessOverlap.mm>worked.mm);
+   assert.ok(Math.abs(first.mm-10.62)<.03&&Math.abs(worked.mm-5.17)<.03);
+   // The workout starts 1° from the native AP; exact AP uses the same
+   // geometry as Mortise with relative rotation -15, no ankle bend.
+   const ap=poseRegionalMesh(m,'Ankle','AP',0,0,0);
+   assert.deepEqual(positionFixImage(c,m,{...b,rotation:-15}).posed.positions,ap.positions);
+   for(const [f,o] of [[old,first],[fixed,worked]] as const){
+    const y=Math.floor(o.y*f.res.height);
+    for(const x of [o.left,o.right])assert.ok(f.res.fieldMask[y*f.res.width+Math.floor(x*f.res.width)]);
+   }
+   assert.equal(positionFixImage(c,m,{...b,across:75}).ankleOverlap,undefined,'Clipped anatomy cannot report complete overlap');
+   console.log(c.id,'projected distal tibia–fibula overlap mm',moreOverlap.mm.toFixed(2),first.mm.toFixed(2),lessOverlap.mm.toFixed(2),worked.mm.toFixed(2));
+  }else assert.ok(frames.every(f=>!f.ankleOverlap),'Do not label other cases as ankle rotation');
   if(c.control==='across'||c.control==='axial'){
    const k=c.control==='across'?0:1,d=(a[c.control]-b[c.control])*(k===1?axialDirection(p.region):1);
    assert.ok(old.posed.positions.every((n,i)=>Math.abs((n-fixed.posed.positions[i]!)-(i%3===k?d:0))<.00015));
