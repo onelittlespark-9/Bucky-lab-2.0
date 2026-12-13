@@ -483,3 +483,14 @@ receptor margin for the default phalanges. Neutral PA is unchanged. Actual
 projections change when support changes but matched field masks do not.
 Source geometry and finger/wrist articulation are unchanged; neither
 projection advances to comparative qualification.
+
+### R3: Source-anchored hand and wrist tilt
+
+[Draft #90](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/90) includes exact #89 and positions the shared hand/wrist
+axis at the level of the native scaphoid and lunate, rather than at the
+styloids. Tested range is −35° to +20° for the simulator only. At the old
+−35° pose, 358 vertex and triangle-centre samples fell inside an opposing
+bone. No sampled overlaps at any integer setting in the offered range;
+retained adjacency and sampled skin enclosure. The neutral room and image
+are unchanged relative to #89. Articulation of the individual carpals and
+comparative clinical realism are still open.

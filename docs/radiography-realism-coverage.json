@@ -335,7 +335,14 @@
         "pose": "Neutral and ±20° wrist flexion",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/e0dede2381412e8a29ec16ac02ce4ef0b3bf12a2/docs/wrist-shared-surface-review.md",
         "checks": "Shared closed skin, full wrist target and detector clearance; paired mobile/desktop exposures. Comparative qualification remains open."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "88577c34006965f7a4af7a0ee0cbdabf64d3b5ec",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/90",
+          "checks": "Source-anchored shared tilt: 56 poses per source, no sampled forearm–carpal overlap or tested skin breach over the offered range; neutral unchanged relative to #89. Same posture drives image and room. Individual carpal motion and comparative appearance remain unqualified."
+        }
+      ]
     },
     {
       "id": "wrist-lateral",
@@ -353,6 +360,11 @@
           "revision": "cb306bbc82a97e0454afb00ab99562a0228b5a08",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/80",
           "checks": "Position Fix uses the same finite table/detector clearance as Radiography. Actual supported image rays, landmarks and worked pose checked; no clinical qualification or change to acquisition."
+        },
+        {
+          "revision": "88577c34006965f7a4af7a0ee0cbdabf64d3b5ec",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/90",
+          "checks": "Source-anchored shared tilt: 56 poses per source, no sampled forearm–carpal overlap or tested skin breach over the offered range; neutral unchanged relative to #89. Same posture drives image and room. Individual carpal motion and comparative appearance remain unqualified."
         }
       ]
     },
@@ -372,6 +384,11 @@
           "revision": "869d3a6682572fd36782611b0bd1a82dbdb51ed9",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/89",
           "checks": "Default PA unchanged. Superior 100 mm malposition no longer penetrates the housing; shared position changes actual rays without altering the field mask. Tissue and articulation qualification remain open."
+        },
+        {
+          "revision": "88577c34006965f7a4af7a0ee0cbdabf64d3b5ec",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/90",
+          "checks": "Source-anchored shared tilt: 56 poses per source, no sampled forearm–carpal overlap or tested skin breach over the offered range; neutral unchanged relative to #89. Same posture drives image and room. Individual carpal motion and comparative appearance remain unqualified."
         }
       ]
     },
@@ -391,6 +408,11 @@
           "revision": "869d3a6682572fd36782611b0bd1a82dbdb51ed9",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/89",
           "checks": "Neutral 45° tabletop clearance improves from −9.56 to +0.25 mm without clipping native phalanges. Room, tube’s-eye and exposure share the correction; held evidence, not clinical qualification."
+        },
+        {
+          "revision": "88577c34006965f7a4af7a0ee0cbdabf64d3b5ec",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/90",
+          "checks": "Source-anchored shared tilt: 56 poses per source, no sampled forearm–carpal overlap or tested skin breach over the offered range; neutral unchanged relative to #89. Same posture drives image and room. Individual carpal motion and comparative appearance remain unqualified."
         }
       ]
     },
