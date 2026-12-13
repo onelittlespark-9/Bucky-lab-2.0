@@ -496,12 +496,17 @@
       "id": "ankle-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check distal cortical and joint-space visibility against an independent AP image at comparable scale; don't infer realism from reduced overlap.",
+      "nextGate": "Check actual cortical and tibiotalar detail limits in the shared source against a matched independent view; the detector-scatter bottleneck is isolated and improved in draft. Do not insert fabricated trabecular texture.",
       "heldEvidence": [
         {
           "revision": "892a6d3c7a410b49ea1fcc854818a964ea5f455e",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/94",
           "checks": "Actual 180×240 AP acquisition at matched geometry/technique differs from mortise. Native AP has 10.20 mm overlap at the model sample row; comparison with the licensed adult image still shows soft-tissue/cortical contrast limits."
+        },
+        {
+          "revision": "7ea97b631122b0850be4477b3b13791ac19d7767",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/95",
+          "checks": "Detector-only transmitted scatter restores joint-level and dense-path grayscale separation (9.3→12.7 and 3.2→27.2); primary rays, pose, field and display profile unchanged. Real browser captures match with lateral unchanged. Fine native cortical detail and clinical equivalence remain unqualified."
         }
       ]
     },
@@ -509,7 +514,7 @@
       "id": "ankle-mortise",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Compare tibiotalar and lateral joint-space appearance and detect why cortices and texture differ from the adult reference; nominal rotation already reduces native overlap.",
+      "nextGate": "Check actual cortical and tibiotalar detail limits in the shared source against a matched independent view; the detector-scatter bottleneck is isolated and improved in draft. Do not insert fabricated trabecular texture.",
       "boundedEvidence": {
         "revision": "51c779277b0ef98b40b70f62f3d25e94c91ef186",
         "pose": "Left ankle mortise Position Fix, fixed field and preset angles; translate the whole posed limb",
@@ -521,6 +526,11 @@
           "revision": "892a6d3c7a410b49ea1fcc854818a964ea5f455e",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/94",
           "checks": "Position Fix reveals native distal tibia–fibula overlap from the same pose. Start 10.62 mm, wrong turn 11.44, one medial step 9.79, worked 5.17 mm. Guides withheld on clipped frames. Actual AP and mortise acquired in 390/1280 Chromium and WebKit. No comparative qualification."
+        },
+        {
+          "revision": "7ea97b631122b0850be4477b3b13791ac19d7767",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/95",
+          "checks": "Detector-only transmitted scatter restores joint-level and dense-path grayscale separation (12.6→15.3 and 2.8→27.8); primary rays, pose, field and display profile unchanged. Real browser captures match with lateral unchanged. Fine native cortical detail and clinical equivalence remain unqualified."
         }
       ]
     },

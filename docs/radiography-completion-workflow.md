@@ -531,3 +531,7 @@ the projection census or clinical comparison status.
 ### R3/L2: Show the ankle rotation effect
 
 [Draft #94](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/94) measures the existing shared ankle pose rather than changing it. The worked Position Fix example reveals an amber segment at one native projected tibia–fibula overlap level: 10.62 mm near AP versus 5.17 mm worked, with a wrong-way turn increasing it to 11.44 mm. A clipped field has no readout. Separate actual AP and mortise images are distinct; compared with the existing adult references, the model still falls short on joint-space definition and cortical detail. This is a teaching addition, not a clinical threshold, new anatomy or qualification.
+
+### R3: Recover ankle detail before image processing
+
+[Draft #95](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/95) replaces the flat legacy scatter pedestal for AP and mortise with the existing transmitted scatter approximation. The same pose, field and primary rays restore some joint-level contrast and substantially separate the overlapping foot paths without adding texture. The lateral route is unchanged. No clinical qualification: the adult references still show finer cortex, trabeculae and more distinct joint contours. Position Fix uses the same mortise route; the rotation guide remains a separate draft (#94).
