@@ -1,3 +1,4 @@
+import {regionalScatterModel} from './detector-physics';
 import {regionalDetectorCm} from './detector-workspace';
 import {type ElbowField,type ElbowModel,projectElbow} from './mesh-elbow';
 import type {MeshRegion} from './mesh-regions';
@@ -39,7 +40,7 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
  // Hold the field and detector response settings constant for comparison.
  const field={x:Math.round(w*.12),y:Math.round(h*.08),width:Math.round(w*.76),height:Math.round(h*.84)};
  const res=projectElbow(noElbow,{view:'AP',rotation:m.rotation,flexion,patientX:m.across,patientY:axial,tubeAngleDeg:m.angle,sidCm:p.exposure.sidCm,
-  kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08},
+  kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08,scatterModel:regionalScatterModel(region,p.projection,model.registration?.sourceKind)},
   field},posed,{width:w,height:h});
  const points=c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):[];
  return {res,posed,points};

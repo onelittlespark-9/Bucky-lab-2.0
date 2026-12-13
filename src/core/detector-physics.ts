@@ -7,7 +7,10 @@ export function regionalScatterModel(region:string,projection='',sourceKind?:str
  const registeredFrontal=region==='Chest'&&sourceKind==='radregistry-credited-candidate'&&/^(AP|PA)\b/i.test(projection);
  const registeredSupineAbdomen=region==='Abdomen'&&projection==='AP supine'&&sourceKind==='registered-regional-density';
  const supportedLateralSpine=sourceKind==='registered-regional-density'&&isRigidLateralSpine(region,projection);
- return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen||supportedLateralSpine?'transmitted-single-scatter':undefined;
+ // In these two ankle views the long overlapping foot path made the
+ // legacy scatter source almost constant through the distal joint.
+ const frontalAnkle=region==='Ankle'&&/^(AP|Mortise)$/i.test(projection);
+ return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen||supportedLateralSpine||frontalAnkle?'transmitted-single-scatter':undefined;
 }
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 function rng(seed:number){let x=(seed|0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)+.5)/4294967296;};}
