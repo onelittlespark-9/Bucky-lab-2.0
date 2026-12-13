@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
+import {openCollimation} from './browser-collimation.mjs';
 const isWebKit=process.env.BROWSER==='webkit';
 const target=process.env.POSITION_FIX_DIST??'dist',out=process.env.POSITION_FIX_EVIDENCE??'/tmp/position-fix-browser';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4199','--strictPort','--bypass-lock','--outDir',target],{stdio:'inherit'});
@@ -25,6 +26,7 @@ try{
    await select.selectOption(id);await hasFrame('position-fix-live');
    const original=await image(live),old=Number(await live.getAttribute('data-render'));
    assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
+   assert.equal(await page.getByTestId('position-fix-ankle-guide').count(),0);
    assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
    assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
@@ -81,6 +83,30 @@ try{
     await hasFrame('position-fix-live',old);
     assert.ok((await values())[0]<d[0],'Actual rendered target moves towards the cross');
    }
+   if(id==='ankle-rotation'){
+    const readout=page.getByTestId('position-fix-ankle-overlap');
+    const guide=page.getByTestId('position-fix-ankle-guide');
+    const values=async()=> (await readout.innerText()).match(/\d+\.\d mm/g)?.map(parseFloat);
+    const before=await values();
+    assert.deepEqual(before,[10.6,5.2]);assert.equal(await guide.count(),2);
+    const box=guide.first().locator('line');
+    const bar=async()=> Number(await box.getAttribute('x2'))-Number(await box.getAttribute('x1'));
+    const first=await bar();
+    await page.getByRole('button',{name:'Turn laterally',exact:true}).click();
+    assert.match(await readout.innerText(),/updating/);
+    assert.equal(await guide.count(),1,'Never show a new hint on stale data');
+    await hasFrame('position-fix-live',old);assert.ok((await values())[0]>before[0]);assert.ok((await bar())>first);
+    const wrong=Number(await live.getAttribute('data-render'));
+    await page.getByRole('button',{name:'Reset error',exact:true}).click();await hasFrame('position-fix-live',wrong);
+    const reset=Number(await live.getAttribute('data-render'));
+    await page.getByRole('button',{name:'Turn medially',exact:true}).click();await hasFrame('position-fix-live',reset);
+    assert.ok((await values())[0]<before[0]);assert.ok((await bar())<first);
+    if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/ankle-rotation-phone.png'});
+    const medial=Number(await live.getAttribute('data-render'));
+    await page.getByRole('slider',{name:'Side-to-side centring'}).fill('75');await hasFrame('position-fix-live',medial);
+    assert.match(await readout.innerText(),/not in view now/);
+    assert.equal(await guide.count(),1,'A clipped live view must hide its overlap bar');
+   }else assert.equal(await page.getByTestId('position-fix-ankle-overlap').count(),0);
    if(id==='knee-rotation'&&width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/knee-worked.png'});
    const preWorked=Number(await live.getAttribute('data-render'));
    await page.getByRole('button',{name:'Try the worked setup',exact:true}).click();await hasFrame('position-fix-live',preWorked);
@@ -111,6 +137,26 @@ try{
   await page.getByRole('button',{name:'Practise this examination in Radiography'}).click();
   await page.getByTestId('regional-workspace').waitFor();
   assert.equal(await page.getByTestId('sim-expose').isDisabled(),true,'Do not carry training adjustments or exposure into the simulator');
+  const acquisitions=[];
+  for(const view of ['AP','Mortise']){
+   await page.goto(url);
+   await page.getByRole('button',{name:'Radiography',exact:true}).click();
+   const selection=page.locator('.exam-selection');
+   await selection.locator('.area-card').filter({has:page.getByText('Ankle',{exact:true})}).click();
+   await selection.locator('.area-card').filter({has:page.getByText(view,{exact:true})}).click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
+   await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
+   await openCollimation(page,160,204);
+   await page.getByTestId('sim-expose').click();
+   const detector=page.getByTestId('tube-eye-viewport').locator('canvas');
+   await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
+   assert.ok(Number(await detector.getAttribute('data-attenuating-pixels'))>2000);
+   assert.deepEqual(await detector.evaluate(c=>[c.width,c.height]),[180,240]);
+   assert.equal(await page.getByTestId('position-fix-ankle-guide').count(),0);
+   acquisitions.push(await image(detector));
+   if(width===390)await detector.screenshot({path:out+'/ankle-'+view+'-exposure.png'});
+  }
+  assert.notEqual(...acquisitions,'AP and mortise must render distinct acquired images');
   assert.deepEqual(errors,[]);
   await page.close();console.log(width,'six live cases, corrections, keyboard, drag and fresh radiography verified');
  }
