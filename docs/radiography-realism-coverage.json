@@ -366,7 +366,14 @@
         "pose": "Neutral and 20° wrist flexion",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md",
         "checks": "Shared closed skin; digit-pair air paths and paired mobile/desktop exposures. Comparative qualification remains open."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "869d3a6682572fd36782611b0bd1a82dbdb51ed9",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/89",
+          "checks": "Default PA unchanged. Superior 100 mm malposition no longer penetrates the housing; shared position changes actual rays without altering the field mask. Tissue and articulation qualification remain open."
+        }
+      ]
     },
     {
       "id": "hand-oblique",
@@ -378,7 +385,14 @@
         "pose": "Neutral and 20° wrist flexion",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/f3bc304a7403f8c6bc18995193b1dc9dabe95d61/docs/hand-shared-surface-review.md",
         "checks": "Shared closed skin; digit-pair air paths and paired mobile/desktop exposures. Comparative qualification remains open."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "869d3a6682572fd36782611b0bd1a82dbdb51ed9",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/89",
+          "checks": "Neutral 45° tabletop clearance improves from −9.56 to +0.25 mm without clipping native phalanges. Room, tube’s-eye and exposure share the correction; held evidence, not clinical qualification."
+        }
+      ]
     },
     {
       "id": "hip-ap",

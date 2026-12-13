@@ -473,3 +473,13 @@ drag within the starter preserves its 64 × 64 mm aperture, and all four edge
 resizes, lamp controls and fully closed exposure lock remain in the browser
 gate. WebKit and desktop have matched browser checks, not physical iPhone
 verification. This is one held candidate with #82 already included.
+
+### R3: Shared hand tabletop clearance
+
+[Draft #89](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/89) fixes geometry that put the default oblique hand
+9.56 mm into the tabletop despite clearing the detector housing. One shared
+pose now clears both pieces of equipment and retains at least 5 mm of full
+receptor margin for the default phalanges. Neutral PA is unchanged. Actual
+projections change when support changes but matched field masks do not.
+Source geometry and finger/wrist articulation are unchanged; neither
+projection advances to comparative qualification.
