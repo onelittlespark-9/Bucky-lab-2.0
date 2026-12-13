@@ -77,7 +77,14 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
   if(x1>x0&&y1>y0)return {field:{x:x0-8,y:y0-8,width:x1-x0+16,height:y1-y0+16},basis:'Projected lung-surface bounds plus an 8 mm teaching margin; not a complete thoracic anatomical validation.'};
  }
  const elbow=position.region==='Elbow',fraction=elbow?.72:.8;
- return {field:{x:(1-fraction)*w/2+s.patientX,y:(1-fraction)*h/2+(elbow?s.patientY:-s.patientY),width:w*fraction,height:h*fraction},basis:'Approximate regional teaching window translated with the patient; not a segmented anatomical boundary or verified centring landmark.'};
+ const field={x:(1-fraction)*w/2+s.patientX,y:(1-fraction)*h/2+(elbow?s.patientY:-s.patientY),width:w*fraction,height:h*fraction};
+ if(position.id==='shoulder-ap'&&pose.shoulderJoint){
+  const sid=(s.sidCm??position.exposure.sidCm)*10;
+  const [rx,ry]=receptorPoint(pose.shoulderJoint,{sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:s.tubeAngleDeg??position.tubeAngleDeg,
+    detectorWidthMm:w,detectorHeightMm:h,beam:position.beam,field:s.field});
+  return {field,centering:{x:w/2+rx,y:h/2-ry},basis:'The centre mark follows the projected source joint capsule. The rectangle remains an approximate coverage guide; the mark is not a palpated coracoid.'};
+ }
+ return {field,basis:'Approximate regional teaching window translated with the patient; not a segmented anatomical boundary or verified centring landmark.'};
 }
 type DetectorData={fieldMask:Uint8Array;lineIntegral:Float32Array;detectorResponse?:{primary:Float32Array;scatter:Float32Array}|null};
 export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,target:Field,w:number,h:number,data:DetectorData,centering?:FieldPoint){
