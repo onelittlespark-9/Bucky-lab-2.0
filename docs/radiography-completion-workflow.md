@@ -515,3 +515,15 @@ patch. The closest-to-rib clear pose increased the distance proxy about
 along their paths. Do not promote the endpoint or tune projection only.
 The next gate is a contact-constrained scapular slide with a matching
 exterior. The app and qualification census did not change.
+
+### R1: Rib-following PA shoulder roll still needs a native SC fit
+
+[Draft #93](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/93) builds on #92 (#91 included).
+Three native rib-following tracks tested 105 nonzero bilateral states. The
+best retained partial endpoint reduces scapular overlap by roughly 28% per
+side, but each sampled path fails at its first nonzero step at the left
+clavicle–sternum interface. Seven later poses clear both projected lungs;
+none passes the fit gates. Do not ship those endpoints or deform the old
+skin around a failed bony path. Preserve the neutral app and verify a
+native neutral joint fit before reopening PA motion. This does not change
+the projection census or clinical comparison status.

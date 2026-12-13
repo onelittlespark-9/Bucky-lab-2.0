@@ -5,7 +5,7 @@
       "id": "chest-pa-erect",
       "milestone": "R1",
       "status": "functional baseline",
-      "nextGate": "Fit a shoulder roll that follows the rib cage, stays linked through SC/AC and glenoid, and deforms the same exterior used for exposure, then verify apices, bases, peripheral markings and cardiac contour against an independent PA example.",
+      "nextGate": "Establish a native sternoclavicular neutral fit and contact-preserving shoulder path before matching exterior deformation and attenuation; then compare apices, bases, peripheral markings and cardiac contour with an independent PA example.",
       "boundedEvidence": {
         "revision": "c0f41b565806a3b9ec03cc6f30c26242a80028b2",
         "pose": "Default registered PA erect, neutral with 180 cm SID; full and tighter shifted field",
@@ -32,6 +32,11 @@
           "revision": "aa1ae813e659043da7a6080e9288c544bfbe2d32",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/92",
           "checks": "Offline linked SC/AC/humerus screen; 84 bilateral settings, 17 clear in projection with no increased bone-pair counts, none retained old exterior and rib-near patch. Two partial endpoints fail sampled SC contact on the path. Same runtime as #91; no promotion."
+        },
+        {
+          "revision": "e755460fc21e876e4367ba0130a1225dfb575746",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/93",
+          "checks": "Native rib-following SC/AC re-solve: 105 bilateral nonzero stages. Five endpoints meet the 5 mm model proxy and old exterior, but all three tracks fail at the first stage (left SC contacts 103 to 105). Seven clear projected lungs without satisfying geometry. No new runtime pose or qualification."
         }
       ]
     },
