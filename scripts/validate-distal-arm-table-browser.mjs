@@ -41,6 +41,12 @@ try{
     await page.waitForFunction(a=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==a,initial);
    }
    assert.ok(Number(await workspace.getAttribute('data-distal-arm-support-mm'))>minimum);
+   if(region==='Hand'||region==='Wrist'){
+    const tilt=page.getByRole('slider',{name:'Regional joint flexion',exact:true});
+    assert.equal(await tilt.getAttribute('min'),'-35');
+    assert.equal(await tilt.getAttribute('max'),'20');
+    assert.ok(await page.getByText('The small wrist bones move together here',{exact:false}).isVisible());
+   }
    await activate(page.getByRole('button',{name:'Tube’s-eye only',exact:true}));
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
