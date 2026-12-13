@@ -22,6 +22,11 @@
           "revision": "d6939b2dbd030cd6fc8f603ba942420e9e0f5c43",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/81",
           "checks": "Recorded detector counts are based on the acquired signal buffer, not a pre-grid proxy. Actual browser exposure and review flow tested in Chromium and WebKit; no image formation, dose or clinical qualification change."
+        },
+        {
+          "revision": "ba2481e37324fd30903e49528adfe7320671e14e",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/91",
+          "checks": "Independent PA review can reveal source scapular superimposition (neutral left 25.3%, right 23.1% projected silhouettes); field-clipped overlay follows clinical display, incomplete percentages withheld. Did not reposition shoulders, model inspiration or change rays. Comparative qualification remains open."
         }
       ]
     },

@@ -494,3 +494,13 @@ bone. No sampled overlaps at any integer setting in the offered range;
 retained adjacency and sampled skin enclosure. The neutral room and image
 are unchanged relative to #89. Articulation of the individual carpals and
 comparative clinical realism are still open.
+
+### R1: Separate PA scapular overlap from collimation
+
+[Draft #91](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/91) measures the projection of registered scapulae over
+25.3% of the left and 23.1% of the right lung silhouette in the default PA.
+The optional overlay is shown only after submitting independent manual
+review. It cannot turn a cropped field into a pass. The acquired image
+and positioning stay unchanged. Corrected shoulder protraction against
+the chest wall, verified in the same patient and ray geometry, is still
+needed; this is model evidence, not comparative qualification.
