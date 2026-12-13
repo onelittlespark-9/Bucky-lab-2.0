@@ -242,12 +242,17 @@
       "id": "shoulder-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Validate native greater and lesser tubercle profiles with a fixed glenoid and shared soft tissue through arm rotation. Whole-patient yaw cannot be used to assess arm rotation.",
+      "nextGate": "Fit source cuff and capsule motion to both the humerus and scapula, then verify tissue continuity and native greater and lesser tubercle profiles. Whole-patient yaw cannot assess arm rotation; the projected source capsule is a teaching centring proxy only.",
       "heldEvidence": [
         {
           "revision": "d7ad388500ae69f8aaf810075c5d1fc8c77c0cc1",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/96",
           "checks": "AP setup and review identify whole-patient yaw; actual exposures are unchanged. The distal-skin trial had no detected exterior–bone contacts at 13 points, but tissues and native tubercle profiles are not qualified."
+        },
+        {
+          "revision": "5d45d91fd421bfc0f1184a2ae42b53f020c4bd2b",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/97",
+          "checks": "Projected joint marker and independent residual are pose-linked; same acquired pixels. 61 static skin samples had no detected bone contacts, but the distal-only trial detached the geometrically paired internal tissues."
         }
       ]
     },
