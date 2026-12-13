@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 import {loadRegisteredChestCandidate,poseRegionalMesh} from '../src/core/regional-mesh';
+import {paScapularOverlap} from '../src/core/pa-scapular-overlap';
 import {checkPaChestField} from '../src/core/pa-chest-field-guide';
 import {teachingTarget} from '../src/core/manual-exposure';
 import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
@@ -57,4 +58,25 @@ for(const field of [wide,tight]){
  const base=Math.max(...p.lungs.map(l=>l.field.y+l.field.height));
  assert.equal(check(field).belowLungsMm,last-base);
 }
-console.log(JSON.stringify({full,cropped}));
+const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
+const projection=(geometry:ElbowSettings=s,posed=pose)=>projectElbow(dummy,geometry,posed,{width:w,height:h});
+const wideExposure=projection(),before=wideExposure.radiograph.slice();
+const overlap=paScapularOverlap(pose,w,h,s,wideExposure.fieldMask)!;
+assert.deepEqual(overlap.sides.map(v=>[v.name,v.projected,v.inField,v.overlap]),[
+ ['Left',28718,28718,7260],['Right',30800,30800,7108],
+]);
+assert.deepEqual(wideExposure.radiograph,before,'Review must not alter measured or rendered radiograph');
+assert.equal(overlap.overlay.filter((a,i)=>i%4===3&&a>0).length,14368);
+const narrow={...s,field:{x:140,y:90,width:70,height:130}};
+const narrower=projection(narrow),limited=paScapularOverlap(pose,w,h,narrow,narrower.fieldMask)!;
+assert.deepEqual(limited.sides.map(v=>v.projected),overlap.sides.map(v=>v.projected));
+assert.ok(limited.sides.every(v=>v.inField<v.projected));
+for(let i=0;i<w*h;i++){
+ assert.equal(limited.overlay[4*i+3],narrower.fieldMask[i]?overlap.overlay[4*i+3]:0);
+}
+const turned=poseRegionalMesh(mesh,'Chest',pa.projection,25,0,0);
+const moved={...s,sidCm:150,tubeAngleDeg:7},rotated=projection(moved,turned);
+const asymmetric=paScapularOverlap(turned,w,h,moved,rotated.fieldMask)!;
+assert.ok(asymmetric.sides[0].overlap<asymmetric.sides[1].overlap*.4);
+assert.equal(paScapularOverlap({...pose,chestLayerNames:pose.chestLayerNames?.map(v=>v==='ta2-1143.l'?'unknown':v)},w,h,s,wideExposure.fieldMask),null);
+console.log(JSON.stringify({full,cropped,scapularOverlap:overlap.sides,asymmetric:asymmetric.sides}));
