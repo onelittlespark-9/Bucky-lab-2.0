@@ -39,6 +39,8 @@ try{
  await page.getByRole('switch',{name:'Show recommended area of interest'}).check();
  await page.getByTestId('recommended-aoi').waitFor({state:'attached'});
  const paField=page.getByTestId('pa-chest-field-review');
+ const scapular=page.getByRole('region',{name:'PA chest shoulder-blade overlap'});
+ assert.equal(await scapular.count(),0);
  const vertical=page.getByLabel('Vertical centring (mm)',{exact:true}),width=page.getByLabel('Collimation width (mm)',{exact:true}),height=page.getByLabel('Collimation height (mm)',{exact:true});
  assert.match(await paField.innerText(),/No field on the receptor/);
  assert.equal(await expose.isDisabled(),true);
@@ -62,6 +64,7 @@ try{
  await openCollimation(page);
  await expose.click();
  assert.equal(await page.getByTestId('manual-exposure-critique').count(),0);
+ assert.equal(await scapular.count(),0);
  const canvas=page.getByTestId('registered-detector').locator('canvas[aria-label="Regional skeletal radiograph"]');
  await canvas.waitFor({timeout:60000});
  assert.equal(await canvas.getAttribute('data-display-orientation'),'clinical-frontal');
@@ -146,6 +149,7 @@ try{
  const critique=page.getByTestId('manual-exposure-critique');
  assert.equal(await critique.count(),0);
  assert.equal(await paField.count(),0);
+ assert.equal(await scapular.count(),0);
  await page.getByLabel('Image evidence and rationale').fill('Inferior coverage is incomplete. Recheck the centre before repeating.');
  await page.getByLabel('Acquisition decision').selectOption({label:'Repeat with correction'});
  await page.getByRole('button',{name:'Submit independent review'}).click();
@@ -153,8 +157,39 @@ try{
  assert.match(await critique.innerText(),/100 kVp · 4 mAs · 160 cm/);
  assert.match(await critique.innerText(),/Field 8.0 × 10.0 cm/);
  assert.match(await paField.innerText(),/potential cut-off/);
+ assert.match(await page.getByTestId('pa-scapula-left').innerText(),/not fully captured/);
+ assert.match(await page.getByTestId('pa-scapula-right').innerText(),/not fully captured/);
  await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
  assert.equal(await critique.count(),0);
+ assert.equal(await scapular.count(),0);
+ await page.getByLabel('Technique SID').fill('180');
+ await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('0');
+ await openCollimation(page);
+ await expose.click();
+ assert.equal(await scapular.count(),0);
+ await page.getByLabel('Image evidence and rationale').fill('I can see the shoulders over both upper lungs.');
+ await page.getByLabel('Acquisition decision').selectOption({label:'Seek advice or further projections'});
+ await page.getByRole('button',{name:'Submit independent review'}).click();
+ await scapular.waitFor();
+ assert.match(await page.getByTestId('pa-scapula-left').innerText(),/25\.3%/);
+ assert.match(await page.getByTestId('pa-scapula-right').innerText(),/23\.1%/);
+ const raw=await canvas.evaluate(c=>c.toDataURL()),mask=page.getByTestId('pa-scapular-overlay');
+ assert.equal(await mask.count(),0,'The post-review overlay is opt-in');
+ await page.getByRole('button',{name:'Highlight shoulder-blade overlap',exact:true}).click();
+ assert.equal(await mask.evaluate(c=>getComputedStyle(c).backgroundColor),'rgba(0, 0, 0, 0)','Do not cover the radiograph with an opaque canvas');
+ const counts=await mask.evaluate(c=>{
+  const {width,height}=c,pixels=c.getContext('2d').getImageData(0,0,width,height).data;
+  const n=[0,0];
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[4*(y*width+x)+3])n[Number(x>=width/2)]++;
+  return n;
+ });
+ assert.deepEqual(counts,[7108,7260],'Clinical display flips the projected overlay, not the side labels');
+ assert.equal(await canvas.evaluate(c=>c.toDataURL()),raw,'Overlay must not alter the image pixels');
+ if(process.env.PA_SCAPULAR_SCREENSHOT)await page.getByTestId('registered-detector').screenshot({path:process.env.PA_SCAPULAR_SCREENSHOT});
+ await page.getByRole('button',{name:'Hide shoulder-blade overlay',exact:true}).click();
+ assert.equal(await mask.count(),0);
+ await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+ assert.equal(await scapular.count(),0);
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
  assert.equal(await page.getByLabel('Technique kVp').isDisabled(),true);
  if(dev&&process.env.RADREGISTRY_CHEST_REVIEW==='1'){
