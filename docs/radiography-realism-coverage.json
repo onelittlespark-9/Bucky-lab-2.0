@@ -496,19 +496,33 @@
       "id": "ankle-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check distal tibia/fibula, talar relationship and AP joint-space visibility."
+      "nextGate": "Check distal cortical and joint-space visibility against an independent AP image at comparable scale; don't infer realism from reduced overlap.",
+      "heldEvidence": [
+        {
+          "revision": "892a6d3c7a410b49ea1fcc854818a964ea5f455e",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/94",
+          "checks": "Actual 180×240 AP acquisition at matched geometry/technique differs from mortise. Native AP has 10.20 mm overlap at the model sample row; comparison with the licensed adult image still shows soft-tissue/cortical contrast limits."
+        }
+      ]
     },
     {
       "id": "ankle-mortise",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify rotation opens the mortise appropriately and differs from AP.",
+      "nextGate": "Compare tibiotalar and lateral joint-space appearance and detect why cortices and texture differ from the adult reference; nominal rotation already reduces native overlap.",
       "boundedEvidence": {
         "revision": "51c779277b0ef98b40b70f62f3d25e94c91ef186",
         "pose": "Left ankle mortise Position Fix, fixed field and preset angles; translate the whole posed limb",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/51c779277b0ef98b40b70f62f3d25e94c91ef186/docs/position-fix-review.md",
         "checks": "Draft teaching case, not clinical qualification: registered projected talus bounds centre goes from 56.74 mm right to 0.07 mm right. Overshoot 75.84 mm left. 390 px and 1280 px browser passed; no rotation assessment."
-      }
+      },
+      "heldEvidence": [
+        {
+          "revision": "892a6d3c7a410b49ea1fcc854818a964ea5f455e",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/94",
+          "checks": "Position Fix reveals native distal tibia–fibula overlap from the same pose. Start 10.62 mm, wrong turn 11.44, one medial step 9.79, worked 5.17 mm. Guides withheld on clipped frames. Actual AP and mortise acquired in 390/1280 Chromium and WebKit. No comparative qualification."
+        }
+      ]
     },
     {
       "id": "ankle-lateral",
