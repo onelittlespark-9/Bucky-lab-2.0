@@ -53,3 +53,24 @@ the beam to the Bucky does not guarantee centring at the joint. Realign
 without lowering the chair; both values return to zero, with tube and
 Bucky raised 65 mm. The standard AP shoulder, true axial status and the
 positioning-only boundary are unchanged.
+
+## Distinguishing beam landing from joint coverage
+
+The Bucky face now displays separate markers for the central ray and the
+finite projected bounds of the existing schematic shoulder. The bounds
+use perspective tangents from the actual source to the 30 mm model sphere,
+in the same coordinate frame as the ray and receiver. Their rectangle is
+a conservative geometry guide, not a bone contour or the collimated
+beam. The diagram clips the guide at the panel edge rather than drawing
+it on empty space outside the receptor.
+
+A 105 mm horizontal Bucky shift can leave the beam going through the
+joint centre and still landing on the panel, while its modelled joint
+bounds cross an edge. Feedback identifies the edge and asks the learner
+to recenter the Bucky, then recheck the beam. Independently moving the
+tube can make its ray land while the joint is wholly off the panel. A
+projected joint crossing the receiver plane is not given a coverage result.
+
+This branch includes the independent chair-height adjustment and retains
+the vertical Bucky. It does not implement the separate tilted-receptor
+exercise, a true axial view, collimation, an exposure or practice credit.

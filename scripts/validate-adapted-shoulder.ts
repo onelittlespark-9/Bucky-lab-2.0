@@ -23,9 +23,32 @@ for(const side of ['Left','Right'] as const){
   const bucky=shoulderGeometry({...g,buckyY:g.buckyY+50},side,posture);
   assert.deepEqual(bucky.target,p.target);assert.deepEqual(bucky.impact,p.impact);approx(bucky.detectorMiss,50);
   assert.ok(!bucky.aligned);
+  assert.ok(p.footprint);assert.equal(p.footprint.coverage,'fits');
+  // Sample the sphere and independently intersect source-to-surface lines
+  // with the physical detector. Match the vertical and horizontal tangents.
+  const points=[0,1].map(i=>Array.from({length:720},(_,j)=>{
+   const a=j*Math.PI/360,v=p.target[i]+30*Math.cos(a),z=p.target[2]+30*Math.sin(a);
+   return p.source[i]-p.receiver[i]+(v-p.source[i])*p.source[2]/(p.source[2]-z);
+  }));
+  for(const [axis,key,size] of [[0,'x','width'],[1,'y','height']] as const){
+   assert.ok(Math.abs(Math.min(...points[axis])-p.footprint[key])<.002);
+   assert.ok(Math.abs(Math.max(...points[axis])-p.footprint[key]-p.footprint[size])<.002);
+  }
+  const clipped=shoulderGeometry({...g,buckyX:g.buckyX-105},side,posture);
+  assert.ok(clipped.hits&&clipped.beamMiss<1e-8&&!clipped.aligned);
+  assert.equal(clipped.footprint?.coverage,'clipped');
+  assert.deepEqual(clipped.footprint?.edges,['right']);
+  assert.deepEqual(clipped.impact,p.impact);
+  const outside=shoulderGeometry({...g,buckyX:g.buckyX-190,tubeX:g.tubeX-190},side,posture);
+  assert.ok(outside.hits&&!outside.aligned);
+  assert.equal(outside.footprint?.coverage,'outside');
+  const noHit=shoulderGeometry({...g,caudal:0},side,posture);
+  assert.ok(!noHit.hits&&noHit.footprint?.coverage==='fits');
+  console.log(side,posture,{clippedEdge:clipped.footprint.edges,beamMiss:clipped.beamMiss,detectorMiss:clipped.detectorMiss});
+
   const patient=shoulderGeometry({...g,bodyDepth:95},side,posture);
   assert.deepEqual(patient.source,p.source);assert.deepEqual(patient.receiver,p.receiver);
-  assert.ok(patient.posterior<0&&!patient.aligned);
+  assert.ok(patient.posterior<0&&!patient.aligned);assert.equal(patient.footprint,null);
  }
  const seated=referenceShoulderSetup(side,'Seated'),low=shoulderGeometry(seated,side,'Seated');
  const changed={...seated,seatHeight:520},high=shoulderGeometry(changed,side,'Seated');

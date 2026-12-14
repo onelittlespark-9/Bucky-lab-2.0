@@ -37,6 +37,8 @@ try{
   assert.equal(await work.getByTestId('garth-landing').getAttribute('cx'),'0');
   assert.equal(await plane.getAttribute('x1'),await plane.getAttribute('x2'));
   assert.match(await status.innerText(),/^Geometry aligned/);
+  assert.equal(await work.getByTestId('garth-joint-coverage').getAttribute('data-coverage'),'fits');
+  assert.equal(await work.getByTestId('garth-joint-footprint').count(),1);
  }
  await align();await zero();
  assert.equal(await work.getByRole('slider',{name:'Backless chair height'}).count(),0);
@@ -67,6 +69,19 @@ try{
  await align();await zero();
  assert.equal(Number(await work.getByTestId('garth-plan-joint').getAttribute('cx')),-left);
  await work.getByRole('button',{name:'Bucky',exact:true}).tap();
+ const coverage=work.getByTestId('garth-joint-coverage');
+ const panelX=work.getByRole('slider',{name:'Bucky left / right'});
+ const px=Number(await panelX.inputValue()),landing=await work.getByTestId('garth-landing').getAttribute('cy');
+ await panelX.fill(String(px+105));
+ assert.equal(await coverage.getAttribute('data-coverage'),'clipped');
+ assert.match(await coverage.innerText(),/left edge.*centre ray still lands/);
+ assert.equal(await work.getByTestId('garth-target-miss').innerText(),'0.0 mm');
+ assert.equal(await work.getByTestId('garth-landing').getAttribute('cy'),landing);
+ assert.equal(await work.getByTestId('garth-joint-footprint').count(),1);
+ await panelX.fill(String(px+190));
+ assert.equal(await coverage.getAttribute('data-coverage'),'outside');
+ assert.equal(await work.getByTestId('garth-joint-footprint').count(),0);
+ await align();await zero();
  const slider=work.getByRole('slider',{name:'Bucky height'});
  await slider.fill('1150');await slider.press('ArrowRight');
  assert.equal(await slider.inputValue(),'1151');
