@@ -447,7 +447,14 @@
       "id": "hip-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check hip joint space and neck/greater trochanter profile with the prescribed AP pose."
+      "nextGate": "Validate femoral-neck and trochanter silhouettes and joint-space visibility against matched AP hip references. Both sides have an independent start, but the native femur is not independently rotated.",
+      "heldEvidence": [
+        {
+          "revision": "67780fcc01933739e6263892cce4200906b43ce8",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/98",
+          "checks": "Native right starting frame adds 180 mm translation before yaw; matched left setup and exposure are unchanged. Zero opposing femur samples in six selected AP poses; 390/1280 Chromium and WebKit actual acquisitions and clear-on-switch."
+        }
+      ]
     },
     {
       "id": "femur-ap",
