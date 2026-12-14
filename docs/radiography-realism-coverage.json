@@ -447,12 +447,17 @@
       "id": "hip-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Validate femoral-neck and trochanter silhouettes and joint-space visibility against matched AP hip references. Both sides have an independent start, but the native femur is not independently rotated.",
+      "nextGate": "Verify proximal cortical and trabecular detail plus the clinically appropriate neck and trochanter silhouette using matched references; qualify native soft-tissue attachments before adding femoral rotation.",
       "heldEvidence": [
         {
           "revision": "67780fcc01933739e6263892cce4200906b43ce8",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/98",
           "checks": "Native right starting frame adds 180 mm translation before yaw; matched left setup and exposure are unchanged. Zero opposing femur samples in six selected AP poses; 390/1280 Chromium and WebKit actual acquisitions and clear-on-switch."
+        },
+        {
+          "revision": "b1d4c6f4f53fc843310640077f7745c15be997af",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/99",
+          "checks": "Left and right fixed-pose field masks and primary rays unchanged. Median displayed edge separation 15 to 20 on both. Native bone-only axis trials changed the silhouette but remain deliberately unshipped."
         }
       ]
     },
