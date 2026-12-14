@@ -85,3 +85,43 @@ Before any claim of whole-femur coverage, validate separate overlapping
 proximal and distal fields on the actual detector, deliberately preserving
 patient/exposure geometry. Keep the revised soft tissue in front of the
 receptor in both parts and check the hip and knee targets independently.
+
+## Compact shared exterior (offline)
+
+Run the same TypeScript comparison with `--compact` as the final argument
+for each lattice in the reproduction above. It uses the existing
+topology-protected mesh simplifier with a 100,000-triangle ceiling,
+a 0.35 mm simplifier error budget and **no** additional fairing.
+No anatomy asset is embedded or published. Only the real exterior triangles
+are reduced; both source femora, acquisition and optical transforms are
+unchanged.
+
+The comparison checks opposite-paired edges, component count and Euler
+characteristic, both femora with independent parity, signed volume,
+four actual optical and X-ray air-gap samples, support, and paired
+contours and through-tissue signal at six angles. It saves dense and compact
+AP/lateral optical and image outputs in the supplied scratch prefix.
+Contour disagreement is exclusive occupancy divided by the combined
+optical footprint. Signal disagreement is the sum of absolute differences
+over the common optical footprint divided by the dense model's total
+signal. These are comparisons to the dense research phantom, not to a
+clinical image. The 8 mm support plane and the 390 × 600 mm field are
+matched research fixtures, not a positioning protocol.
+
+This does not fix the visible artificial thigh ends, add a pelvis or knees,
+qualify flexion, or show that acquisition fits the real simulator's detector.
+Even a compact candidate must stay offline until those parts can share
+source geometry and transforms and clear measured contact and coverage
+checks. Preserve the current live rendering and keep the census unchanged.
+
+| Lattice (mm / phase) | Dense triangles | Compact triangles | Max projected contour disagreement | Max signal disagreement | AP/lateral shaft luminance p95 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 2 / .131 | 1,426,144 | 100,000 | 0.052% | 0.076% | 2 → 1 at both angles |
+| 2 / .527 | 1,424,688 | 100,000 | 0.055% | 0.075% | 2 → 1 at both angles |
+| 1.5 / .283 | 2,538,896 | 100,000 | 0.076% | 0.087% | 3 → 1 at both angles |
+
+All 18 rigid poses retained the dense reference support plane within
+0.092 mm; each lattice retained all 3,197 femur vertices, all three
+components and Euler characteristic 6. The worst p99 absolute ray change
+was 0.042 in simulator attenuation units. The no-flag control produced
+byte-identical dense AP/lateral optical and image output files for 2/.131.
