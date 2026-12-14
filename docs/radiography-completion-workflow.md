@@ -559,3 +559,7 @@ The [forearm review change](https://github.com/onelittlespark-9/Bucky-lab-2.0/bl
 ### Native thigh surface budget (offline)
 
 [Held trial #101](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/101) reduces matched source thigh skin from 1.42–2.54 million to 100,000 triangles. It preserves the medial gap, both native femora, the silhouette and the shared acquisition across 18 rigid checks. Real anatomy through the artificial ends and articulated support are unresolved. No asset or runtime change; census unchanged.
+
+### Garth upright Bucky coverage (held)
+
+[Draft #102](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/102) builds on #77's independent chair height. The detector-face view separately shows the central ray and the finite projected bounds of the schematic joint: a 105 mm Bucky shift can clip those bounds without moving either the ray or the joint. No clinical coverage, exposure or credit; the seated tilted-receptor #78 is independent. The separate BodyParts3D IS-A and PART-OF published name lists did not identify a same-frame nasal/oral airway lumen adequate to close the unrelated native-skin leak while protecting anatomy. This is a source inventory limitation, not evidence the raw openings are non-anatomical. No facial closure applied. Census unchanged.
