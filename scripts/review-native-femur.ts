@@ -7,7 +7,7 @@ import {interpolateClosedEnvelope,manifoldRegionalEnvelope} from '../src/core/ma
 import {projectElbow,type ElbowModel,type ElbowSettings,type PosedElbow} from '../src/core/mesh-elbow';
 import {renderRoomSurface} from '../src/core/room-surface-projection';
 import {examiner} from './limb-surface-checks';
-import {surfaceTopology} from './pelvis-shared-candidate';
+import {simplifyReviewSurface,surfaceTopology} from './pelvis-shared-candidate';
 
 type Vec=[number,number,number];
 function obj(file:string,sha:string){
@@ -26,7 +26,8 @@ function obj(file:string,sha:string){
  return {vertices,triangles:Float32Array.from(values)};
 }
 const [root,fullName,slabName,out,mode]=process.argv.slice(2);
-const unfiltered=mode==='--unfiltered';
+const unfiltered=mode==='--unfiltered',compact=mode==='--compact';
+assert.ok(!mode||unfiltered||compact,'Use --unfiltered or --compact');
 assert.ok(root&&fullName&&slabName&&out,'Usage: review-native-femur.ts OBJ_DIRECTORY FULL_MASK_BASE SLAB_MASK_BASE EVIDENCE_PREFIX');
 const raw=obj(join(root,'FJ2810.obj'),'21406d8210a3e1e6127f1bcfb97d6ebdfa16cb831c1e04de1b04e0aa7efa1148');
 const bones=[obj(join(root,'FJ3259.obj'),'103d637aa4c949b20dc9306b1cc0da64625cfddcf8df82719eda73d35ad00183'),
@@ -80,6 +81,22 @@ const lining=bones.map(m=>m.vertices.filter(([x,y,z])=>inside(x,y+.0001871,z+.00
 assert.deepEqual(lining,bones.map(m=>m.vertices.length),'No loss of native femur coverage during extraction');
 assert.ok(Math.abs(top.volumeMm3/1e6-slab.interiorLitres)<.2);
 console.log({fullSkinLitres:full.interiorLitres,slabLitres:slab.interiorLitres,top,lining});
+let reduced:Float32Array|undefined;
+if(compact){
+ const budget=100000;
+ const candidate=await simplifyReviewSurface(surface,budget,.35,true,{fair:false,localTopologyLocks:true});
+ const t=surfaceTopology(candidate.positions);
+ const euler=(s:typeof top)=>s.vertices-s.edges+s.triangles;
+ assert.equal(t.components,top.components,'Do not discard native connected components');
+ assert.equal(euler(t),euler(top),'Retain the closed surface topology');
+ assert.ok(t.triangles<=budget,'Keep within the review triangle budget');
+ assert.ok(Math.abs(t.volumeMm3/top.volumeMm3-1)<.001,'Do not change signed tissue volume');
+ const keep=examiner(candidate.positions);
+ const contained=bones.map(b=>b.vertices.filter(([x,y,z])=>keep(x,y+.0001871,z+.0002789)).length);
+ assert.deepEqual(contained,lining,'Keep the same two native femora enclosed');
+ reduced=candidate.positions;
+ console.log(JSON.stringify({budget,errorMm:candidate.errorMm,topology:t,euler:euler(t),contained,triangleRatio:t.triangles/top.triangles}));
+}
 // Swap original superior to detector-plane Y; negate the original depth
 // to keep the transform orientation-preserving. Rotation and translation
 // are identical on the skin and bones in the two exposure inputs.
@@ -105,11 +122,16 @@ function pose(skin:Float32Array,angle:number,depth:number,skinOnly=false):PosedE
 }
 const empty:ElbowModel={triangles:[],medial:[0,0,0],lateral:[1,0,0]};
 const w=390,h=600,sidCm=110,settings:ElbowSettings={view:'AP',flexion:0,rotation:0,patientX:0,patientY:0,field:{x:0,y:0,width:w,height:h},sidCm,kVp:70,mAs:8};
+function optical(p:PosedElbow){
+ const start=bones.reduce((sum,b)=>sum+b.triangles.length,0),positions=p.positions.subarray(start),colours=new Float32Array(positions.length);
+ for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
+ return renderRoomSurface({positions,colours,kind:'triangles'},
+  {sidMm:1100,sourceDistanceMm:1100,tubeAngleDeg:0,detectorWidthMm:w,detectorHeightMm:h,beam:'vertical',field:{x:0,y:0,width:100,height:100}},1,0,true);
+}
+function ground(p:Float32Array){let z=Infinity;for(let i=2;i<p.length;i+=3)z=Math.min(z,p[i]);return z;}
 for(const degrees of [0,15,-15,90,75,105]){
  const a=degrees*Math.PI/180;
- const candidate=transform(surface,a,0);let minimum=Infinity;
- for(let i=2;i<candidate.length;i+=3)minimum=Math.min(minimum,candidate[i]);
- const depth=8-minimum;
+ const depth=8-ground(transform(surface,a,0));
  const pair=[raw.triangles,surface].map(skin=>projectElbow(empty,settings,pose(skin,a,depth,true),{width:w,height:h}));
  assert.deepEqual(pair[0].fieldMask,pair[1].fieldMask);
  const absorbed=pair.map(p=>p.lineIntegral.reduce((sum,v)=>sum+v,0));
@@ -117,13 +139,61 @@ for(const degrees of [0,15,-15,90,75,105]){
  const x=degrees===90?Math.floor(w/2):degrees===0?Math.floor(w/2+103):-1;
  const y=degrees===90?Math.floor(h/2+118):Math.floor(h/2+88);
  if(x>=0){const values=pair.map(p=>p.lineIntegral[y*w+x]);assert.ok(values[0]<.4&&values[1]>2,'Region must carry a real through-tissue ray');console.log({degrees,centreRay:values});}
+ if(reduced){
+  const supported=pose(reduced,a,depth,true),reference=pose(surface,a,depth,true);
+  const support=ground(supported.positions);
+  assert.ok(Math.abs(support-8)<.36,'Preserve the dense reference support plane with the same placement');
+  const scan=projectElbow(empty,settings,supported,{width:w,height:h});
+  assert.deepEqual(scan.fieldMask,pair[1].fieldMask);
+  const b=optical(reference),c=optical(supported),delta:number[]=[];
+  let union=0,xor=0,abs=0;
+  for(let i=0;i<w*h;i++){
+   const visibleB=b.data[4*i+3]>0,visibleC=c.data[4*i+3]>0;
+   union+=Number(visibleB||visibleC);xor+=Number(visibleB!==visibleC);
+   if(visibleB&&visibleC){
+    const d=Math.abs(scan.lineIntegral[i]-pair[1].lineIntegral[i]);delta.push(d);abs+=d;
+   }
+  }
+  assert.ok(union>0&&delta.length>h*w*.22);
+  delta.sort((u,v)=>u-v);
+  const p99=delta[Math.floor(.99*delta.length)],relativeAbs=abs/absorbed[1];
+  assert.ok(xor/union<.005,'Do not change the projected contour substantially');
+  assert.ok(p99<.08&&relativeAbs<.003,'Do not change the shared through-tissue signal substantially');
+  if(degrees===0){
+   // Multiple levels through actual thigh tissue, not just one medial pixel.
+   for(const y of [309,360,401,440]){
+    const gap=y*w+Math.floor(w/2);
+    assert.equal(c.data[4*gap+3],0,'Keep the optical air gap open');
+    assert.ok(scan.lineIntegral[gap]<.001,'Retain the same medial ray through air');
+   }
+  }
+  if(degrees===0||degrees===90){
+   const rgb=Buffer.alloc(w*h*3),grey=Buffer.alloc(w*h);
+   const jumps=[b,c].map(img=>{
+    const v:number[]=[];
+    for(let y=245;y<487;y++)for(let x=237;x<321;x++){
+     const i=y*w+x;
+     for(const j of [x<320?i+1:i,y<486?i+w:i])if(j!==i&&b.data[4*i+3]===255&&b.data[4*j+3]===255&&c.data[4*i+3]===255&&c.data[4*j+3]===255)
+      v.push(Math.abs(img.data[4*i]-img.data[4*j]));
+    }
+    v.sort((u,v)=>u-v);
+    assert.ok(v.length>15000);
+    return v[Math.floor(.95*v.length)];
+   });
+   assert.ok(jumps[1]<=jumps[0]+3,'Do not reintroduce grid steps through the shaft');
+   console.log(JSON.stringify({degrees,opticalP95DenseCompact:jumps}));
+   const acquired=projectElbow(empty,settings,pose(reduced,a,depth),{width:w,height:h});
+   for(let i=0;i<w*h;i++){
+    for(let j=0;j<3;j++)rgb[3*i+j]=c.data[4*i+3]?c.data[4*i+j]:28;
+    grey[i]=acquired.radiograph[4*i];
+   }
+   writeFileSync(out+'-'+degrees+'-compact-eye.ppm',Buffer.concat([Buffer.from('P6\n'+w+' '+h+'\n255\n'),rgb]));
+   writeFileSync(out+'-'+degrees+'-compact.pgm',Buffer.concat([Buffer.from('P5\n'+w+' '+h+'\n255\n'),grey]));
+  }
+  console.log(JSON.stringify({degrees,union,xor,relativeAbs,p99,support}));
+ }
  if(degrees===0||degrees===90){
-  const posed=pose(surface,a,depth),skinStart=bones.reduce((sum,b)=>sum+b.triangles.length,0);
-  const skin=posed.positions.subarray(skinStart);
-  const colours=new Float32Array(skin.length);
-  for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
-  const eye=renderRoomSurface({positions:skin,colours,kind:'triangles'},
-   {sidMm:1100,sourceDistanceMm:1100,tubeAngleDeg:0,detectorWidthMm:w,detectorHeightMm:h,beam:'vertical',field:{x:0,y:0,width:100,height:100}},1,0,true);
+  const posed=pose(surface,a,depth),eye=optical(posed);
   assert.deepEqual([eye.width,eye.height],[w,h]);
   assert.ok(eye.visible>h*w*.22);
   if(degrees===0){
