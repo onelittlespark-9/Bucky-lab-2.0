@@ -332,24 +332,36 @@
       "id": "forearm-ap",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check radius and ulna separation and wrist/elbow inclusion.",
+      "nextGate": "Compare source radius and ulna separation and both joint profiles with a reference.",
       "evidence": {
         "revision": "611c3d83b8a22949a2b688a42c8bbfa761fd5d8e",
         "pose": "Neutral and ±15° rotation",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md",
         "checks": "Smooth shared skin, both joints retained on 30 × 40 cm, matched browser exposures. Comparative qualification remains open."
+      },
+      "heldEvidence": {
+        "revision": "ad099cc965bbc9539f1f97296eff1b98e5662f54",
+        "pose": "Full field; each joint clipped in turn; joint outside receptor",
+        "checks": "Manual post-review separates elbow and wrist and distinguishes aperture clipping from anatomy off the receptor. Around 96% rectangle overlap can still lose attenuating rays at a joint. Rigid lateral limitation remains.",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ad099cc965bbc9539f1f97296eff1b98e5662f54/docs/forearm-joint-end-review.md"
       }
     },
     {
       "id": "forearm-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify projected overlap and both joint ends follow the shared limb pose.",
+      "nextGate": "Qualify shared 90° elbow motion, including soft-tissue attachments and tabletop contact, then compare both joint profiles.",
       "evidence": {
         "revision": "611c3d83b8a22949a2b688a42c8bbfa761fd5d8e",
         "pose": "Neutral and ±15° rotation",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/611c3d83b8a22949a2b688a42c8bbfa761fd5d8e/docs/forearm-shared-surface-review.md",
         "checks": "Smooth shared skin, both joints retained on 30 × 40 cm, matched browser exposures. Comparative qualification remains open."
+      },
+      "heldEvidence": {
+        "revision": "ad099cc965bbc9539f1f97296eff1b98e5662f54",
+        "pose": "Full field; each joint clipped in turn; joint outside receptor",
+        "checks": "Manual post-review separates elbow and wrist and distinguishes aperture clipping from anatomy off the receptor. Around 96% rectangle overlap can still lose attenuating rays at a joint. Rigid lateral limitation remains.",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ad099cc965bbc9539f1f97296eff1b98e5662f54/docs/forearm-joint-end-review.md"
       }
     },
     {

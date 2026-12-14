@@ -551,3 +551,7 @@ the projection census or clinical comparison status.
 ### R3: Recover existing native AP hip outlines before display
 
 [Draft #99](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/99) includes #98. The transmitted scatter approximation restores part of the visible femoral outline without changing primary rays or geometry. Median displayed edge separation improves from 15 to 20 grey levels on each side in the fixed sample; paired mobile and desktop exposures show unchanged setup and field. With the pelvis and tissue fixed, separate offline head/shaft-axis rotation changes 301–989 bone-outline samples at the tested angles. That is an isolated pose effect, not evidence for moving muscles, skin or the clinical trochanter profile. The runtime adds no motion or invented texture. Comparative anatomical fidelity remains open.
+
+### Forearm joint-end coverage (held)
+
+The [forearm review change](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ad099cc965bbc9539f1f97296eff1b98e5662f54/docs/forearm-joint-end-review.md) distinguishes elbow and wrist clipping from a joint end beyond the receptor after independent AP or lateral review. A ~96% combined rectangle still loses actual rays at either end. The native epicondylar screen rejected the tested 90° fixed-axis elbow poses, so flexion is not exposed to learners. Comparative appearance and shared elbow capsule, muscle and skin movement remain open; census unchanged.
