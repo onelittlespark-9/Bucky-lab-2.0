@@ -563,3 +563,7 @@ The [forearm review change](https://github.com/onelittlespark-9/Bucky-lab-2.0/bl
 ### Garth upright Bucky coverage (held)
 
 [Draft #102](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/102) builds on #77's independent chair height. The detector-face view separately shows the central ray and the finite projected bounds of the schematic joint: a 105 mm Bucky shift can clip those bounds without moving either the ray or the joint. No clinical coverage, exposure or credit; the seated tilted-receptor #78 is independent. The separate BodyParts3D IS-A and PART-OF published name lists did not identify a same-frame nasal/oral airway lumen adequate to close the unrelated native-skin leak while protecting anatomy. This is a source inventory limitation, not evidence the raw openings are non-anatomical. No facial closure applied. Census unchanged.
+
+### AP forearm receptor-cutoff exercise and lateral elbow hold
+
+[Draft #103](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/103) adds paired AP forearm acquisitions to the learner knowledge check: a 75 mm patient shift places the elbow end beyond the active receptor even with the collimation fully open. The comparison recentres the same shared mesh. The offline bounded fixed-axis-plus-glide study retained sampled joint proximity and no bone intersections only through +30° and −20° respectively. This rejects the tested family, not all elbow motion; capsule and skin remain unqualified. No lateral flexion or readiness tier changed.
