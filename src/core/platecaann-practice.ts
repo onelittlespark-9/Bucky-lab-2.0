@@ -48,6 +48,15 @@ export const REVIEW_BANK:readonly ReviewCase[]=[
       {prompt:'What is the main coverage problem visible here?',options:['A lateral field edge cuts across the abdominal flank.','Motion has blurred both abdominal walls.','The central abdominal anatomy is missing because kVp is too low.'],correct:0,why:'The straight edge stops within the anatomy. Inspect both flanks, as well as the required superior and inferior limits; central structures alone do not establish adequate coverage.'},
       {prompt:'The acquisition confirms the missing flank was not irradiated. What should you consider next?',options:['Raise mAs and leave the field as it is.','Review the referral, correct centring or field coverage, then repeat only if the missing area matters.','Always open every jaw fully and repeat.'],correct:1,why:'Display changes and more exposure cannot recover unirradiated tissue. Use the smallest field that covers the anatomy required for the clinical question, and justify any repeat under local procedure.'},
     ]},
+  {id:'forearm-recentre',title:'AP forearm with an incomplete elbow',image:'forearm-off-receptor',comparison:'forearm-recentred',comparisonTitle:'Same AP forearm, repositioned on the receptor',
+    referral:'An adult has forearm pain after a fall. Review whether this AP image includes both joints before ending the examination.',
+    record:'Scenario record: the light field covered the whole detector and no electronic crop was applied. Patient and side were checked; no clinical exposure index is supplied.',
+    visualDescription:'The wrist and shafts are visible, but the elbow reaches the very top of the detector image and the distal humerus is incomplete.',
+    comparisonCue:'The image on the right moves the same forearm down relative to the receptor. Follow the elbow and wrist together. The beam, detector and exposure factors stay fixed; an entirely open field cannot recover anatomy beyond the receptor.',
+    questions:[
+      {prompt:'What is the main reason the elbow is incomplete?',options:['The elbow runs beyond the detector.','The wrist has moved into the elbow’s image.','A collimator jaw has covered the elbow.'],correct:0,why:'The setup record rules out a closed jaw and a display crop. A joint beyond the active detector cannot appear in the image, regardless of how wide the field is.'},
+      {prompt:'What would you change before considering a repeat?',options:['Increase the mAs and leave the forearm in place.','Reposition the forearm or receptor so both joints fit, then check centring and collimate to the required anatomy.','Open the collimators farther without moving the forearm or receptor.'],correct:1,why:'Correct the anatomy-to-receptor geometry first. Verify that both joints fit before restricting the field and deciding whether a repeat is justified.'},
+    ]},
 ];
 export const WORKED_STEPS = [
   'Check the identity against the referral and acquisition record. It cannot be verified from the anatomy.',

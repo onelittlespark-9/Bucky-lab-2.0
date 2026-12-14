@@ -108,7 +108,7 @@ try{
     const abdomen=hub.locator('[data-review-case="abdomen-field"]');
     const actual=abdomen.locator('[data-review-primary] [data-recon="abdomen-lateral-cutoff"][data-state="ready"] canvas');
     await actual.waitFor();
-    assert.match(await abdomen.innerText(),/Case 4 of 4/);
+    assert.match(await abdomen.innerText(),/Case 4 of 5/);
     assert.equal(await abdomen.locator('[data-review-feedback], [data-evidence], [data-comparison-cue]').count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Show simulator comparison'}).count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
@@ -142,6 +142,28 @@ try{
     }
     if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
     await abdomen.getByRole('button',{name:'Next image case'}).click();
+    const forearm=hub.locator('[data-review-case="forearm-recentre"]');
+    const cut=forearm.locator('[data-review-primary] [data-recon="forearm-off-receptor"][data-state="ready"] canvas');
+    await cut.waitFor();
+    assert.match(await forearm.innerText(),/Case 5 of 5/);
+    assert.equal(await forearm.getByRole('button',{name:'Show simulator comparison'}).count(),0);
+    for(const i of [0,4])await forearm.getByRole('radio').nth(i).check();
+    await forearm.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await forearm.innerText(),/Session score 5\/6/);
+    await forearm.getByRole('button',{name:'Show simulator comparison'}).click();
+    const centred=forearm.locator('[data-recon="forearm-recentred"][data-state="ready"] canvas');
+    await centred.waitFor();
+    const topBand=el=>{
+     const {width,height}=el,data=el.getContext('2d').getImageData(0,0,width,18).data;
+     let pixels=0;for(let i=0;i<data.length;i+=4)if(data[i]>65)pixels++;
+     return [width,height,pixels];
+    };
+    const clippedElbow=await cut.evaluate(topBand),repositioned=await centred.evaluate(topBand);
+    assert.deepEqual(clippedElbow.slice(0,2),[300,400]);
+    assert.deepEqual(repositioned.slice(0,2),[300,400]);
+    assert.ok(clippedElbow[2]>200&&repositioned[2]<clippedElbow[2]*0.65,JSON.stringify({clippedElbow,repositioned}));
+    if(process.env.RECON_CAPTURE_DIR)await forearm.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/forearm-recentred.png'});
+    await forearm.getByRole('button',{name:'Next image case'}).click();
     await first.getByRole('button',{name:'Skip to next image case'}).click();
     await second.getByRole('button',{name:'Skip to next image case'}).click();
     await third.getByRole('button',{name:'Skip to next image case'}).click();
@@ -149,7 +171,7 @@ try{
     await abdomen.getByRole('radio').nth(0).check();
     await abdomen.getByRole('radio').nth(4).check();
     await abdomen.getByRole('button',{name:'Submit review'}).click();
-    assert.match(await abdomen.innerText(),/Session score 3\/4/,'Revisiting a case must not overwrite its first-attempt score');
+    assert.match(await abdomen.innerText(),/Session score 5\/6/,'Revisiting a case must not overwrite its first-attempt score');
 
    }
    if(title==='Exposure factors'){

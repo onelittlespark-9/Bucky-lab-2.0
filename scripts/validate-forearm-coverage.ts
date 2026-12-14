@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {FOREARM_OFF_RECEPTOR_MM} from '../src/core/learning-evidence';
 import {readFile} from 'node:fs/promises';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
@@ -84,6 +85,19 @@ for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Forearm')){
  const moved=poseRegionalMesh(mesh,'Forearm',p.projection,0,15,25);
  const movedTarget=teachingTarget(p,moved,w,h,{...cfg,patientX:15,patientY:25}).field;
  assert.ok(movedTarget.x>target.x+12&&movedTarget.y<target.y-20,'The aid must follow the actual positioned bones');
+ if(p.id==='forearm-ap'){
+  const y=FOREARM_OFF_RECEPTOR_MM;
+  const displaced=poseRegionalMesh(mesh,'Forearm',p.projection,0,0,y);
+  const manual={...cfg,patientY:y};
+  const box=forearmTarget(p,displaced,w,h,manual);
+  assert.ok(box&&box.y<-16&&box.y+box.height<h,'The elbow end exceeds the receptor, not the wrist');
+  const before=projectElbow(dummy,manual,displaced,{width:w,height:h});
+  assert.deepEqual(before.fieldMask,exposed.fieldMask);
+  assert.ok(before.fieldMask.every(v=>v===1),'No jaw closed in either lesson exposure');
+  const top=(v:Float32Array)=>v.slice(0,w*18).reduce((n,a)=>n+Number(a>.2),0);
+  assert.ok(top(before.lineIntegral)>200&&top(before.lineIntegral)>1.5*top(exposed.lineIntegral),'The cut at the receptor edge must come from positioning');
+  console.log('Forearm knowledge check',{offReceptorY:box.y,topBandBefore:top(before.lineIntegral),topBandAfter:top(exposed.lineIntegral)});
+ }
  const close=forearmTarget(p,neutral,w,h,{...cfg,sidCm:70});
  assert.ok(close&&close.height>target.height,'The same target must respond to acquisition magnification');
  console.log(p.id,'complete joint target',target,'previously cropped tissue pixels',nearElbow.excluded,nearWrist.excluded);
