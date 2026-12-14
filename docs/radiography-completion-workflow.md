@@ -555,3 +555,7 @@ the projection census or clinical comparison status.
 ### Forearm joint-end coverage (held)
 
 The [forearm review change](https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/ad099cc965bbc9539f1f97296eff1b98e5662f54/docs/forearm-joint-end-review.md) distinguishes elbow and wrist clipping from a joint end beyond the receptor after independent AP or lateral review. A ~96% combined rectangle still loses actual rays at either end. The native epicondylar screen rejected the tested 90° fixed-axis elbow poses, so flexion is not exposed to learners. Comparative appearance and shared elbow capsule, muscle and skin movement remain open; census unchanged.
+
+### Native thigh surface budget (offline)
+
+[Held trial #101](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/101) reduces matched source thigh skin from 1.42–2.54 million to 100,000 triangles. It preserves the medial gap, both native femora, the silhouette and the shared acquisition across 18 rigid checks. Real anatomy through the artificial ends and articulated support are unresolved. No asset or runtime change; census unchanged.

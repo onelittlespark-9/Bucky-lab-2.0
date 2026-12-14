@@ -483,6 +483,11 @@
         "pose": "Proximal and distal fields at 0° and ±15°",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md",
         "checks": "109 mm shaft band appears in both physical fields, all native femur vertices appear across the pair, no receptor penetration or credit for one cut-off field."
+      },
+      "researchEvidence": {
+        "revision": "7dfc87682573355de391d217009bcadbbc38be97",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/7dfc87682573355de391d217009bcadbbc38be97/docs/native-skin-femur-proof.md",
+        "checks": "Offline same-source thigh skin and native femora. 100,000 triangles, all 3,197 femur vertices retained, checked under six angles across three lattices. Artificial caps, adjacent anatomy, flexion and in-app coverage remain unqualified."
       }
     },
     {
@@ -495,6 +500,11 @@
         "pose": "Proximal and distal fields at 0° and ±15°",
         "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/4f5bb3398bfd2ab7c33ab344df4f10acc0d8df9f/docs/femur-two-field-review.md",
         "checks": "109 mm shaft band appears in both physical fields, all native femur vertices appear across the pair, no receptor penetration or credit for one cut-off field."
+      },
+      "researchEvidence": {
+        "revision": "7dfc87682573355de391d217009bcadbbc38be97",
+        "images": "https://github.com/onelittlespark-9/Bucky-lab-2.0/blob/7dfc87682573355de391d217009bcadbbc38be97/docs/native-skin-femur-proof.md",
+        "checks": "Offline same-source thigh skin and native femora. 100,000 triangles, all 3,197 femur vertices retained, checked under six angles across three lattices. Artificial caps, adjacent anatomy, flexion and in-app coverage remain unqualified."
       }
     },
     {
