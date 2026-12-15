@@ -5,7 +5,7 @@ import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadElbowMesh,projectElbow,poseElbowWithEnvelope,elbowEnvelopeDisplay,ELBOW_PIXELS,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
-import {renderRoomSurface} from '../core/room-surface-projection';
+import {renderPositioningSurface} from '../core/room-surface-projection';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import type {RadiographicPosition} from '../core/radiographic-positions';
 const {width:w,height:h}=ELBOW_PIXELS;
@@ -22,7 +22,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  const posed=useMemo(()=>model?poseElbowWithEnvelope(model,settings):null,[model,settings.flexion,settings.rotation,settings.view,settings.patientX,settings.patientY,settings.showMuscles]);
  const anatomy=useMemo(()=>posed?elbowEnvelopeDisplay(posed,skinOpacity):null,[posed,skinOpacity]);
  const geometry={sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}};
- const preview=useMemo(()=>!exposed&&anatomy?renderRoomSurface(anatomy,geometry):null,[exposed,anatomy,settings.sidCm,settings.tubeAngleDeg]);
+ const preview=useMemo(()=>!exposed&&anatomy?renderPositioningSurface(anatomy,geometry):null,[exposed,anatomy,settings.sidCm,settings.tubeAngleDeg]);
  const target=useMemo(()=>posed?teachingTarget(position,posed,w,h,settings):null,[position,posed,settings]);
  const result=useMemo(()=>exposed&&model&&posed?projectElbow(model,settings,posed):null,[exposed,model,settings,posed]);
  useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
