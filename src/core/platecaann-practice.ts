@@ -48,6 +48,16 @@ export const REVIEW_BANK:readonly ReviewCase[]=[
       {prompt:'What is the main coverage problem visible here?',options:['A lateral field edge cuts across the abdominal flank.','Motion has blurred both abdominal walls.','The central abdominal anatomy is missing because kVp is too low.'],correct:0,why:'The straight edge stops within the anatomy. Inspect both flanks, as well as the required superior and inferior limits; central structures alone do not establish adequate coverage.'},
       {prompt:'The acquisition confirms the missing flank was not irradiated. What should you consider next?',options:['Raise mAs and leave the field as it is.','Review the referral, correct centring or field coverage, then repeat only if the missing area matters.','Always open every jaw fully and repeat.'],correct:1,why:'Display changes and more exposure cannot recover unirradiated tissue. Use the smallest field that covers the anatomy required for the clinical question, and justify any repeat under local procedure.'},
     ]},
+  {id:'chest-noise',title:'PA chest: exposure and image noise',image:'chest-low-mas',comparison:'chest-pa',comparisonTitle:'Ref. mAs',
+    referral:'Review a PA chest image for fine detail. Decide whether the appearance alone tells you how much exposure reached the detector.',
+    record:'Scenario record: positioning and collimation were unchanged between simulator runs. No motion or clinical exposure index is provided.',
+    visualDescription:'Fine, irregular grain is visible over the included anatomy, especially in denser regions. The field edges are unchanged; there is no directional smearing.',
+    comparisonCue:'Compare the same area in both images, such as the tissue beside the spine. In the original run, mAs was one quarter of the comparison setting; kVp, detector, field, distance and patient pose were held fixed. The difference is simulated acquisition noise, not a brightness setting. Neither setting is a clinical recommendation.',
+    criteria:{label:'AAPM guidance: detector exposure, noise and display brightness',href:'https://www.aapm.org/pubs/reports/detail.asp?docid=111'},
+    questions:[
+      {prompt:'What should you inspect before deciding whether exposure has limited this image?',options:['Overall brightness alone.','Fine detail and grain in the required anatomy, alongside the acquisition record.','The visible width of the collimation border alone.'],correct:1,why:'Processing can change brightness without improving signal-to-noise. Inspect the structures needed for the referral, and use detector exposure feedback if available.'},
+      {prompt:'Would changing the display brightness recover fine detail obscured by acquisition noise?',options:['Yes, raising brightness increases detector exposure after the fact.','Yes, if both lung apices are included.','No. Review whether essential detail is assessable before considering a repeat.'],correct:2,why:'Display changes do not add detected photons. An exposure indicator is separate from image brightness and is not a patient dose measurement or a repeat trigger on its own.'},
+    ]},
 ];
 export const WORKED_STEPS = [
   'Check the identity against the referral and acquisition record. It cannot be verified from the anatomy.',

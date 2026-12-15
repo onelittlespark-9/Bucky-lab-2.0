@@ -90,6 +90,7 @@ try{
     await first.getByRole('button',{name:'Show simulator comparison'}).click();
     const completeChest=first.locator('[data-recon="chest-pa"][data-state="ready"] canvas');
     await completeChest.waitFor();
+    const normalPA=await completeChest.evaluate(c=>c.toDataURL());
     if(process.env.RECON_CAPTURE_DIR) await completeChest.screenshot({path:process.env.RECON_CAPTURE_DIR+'/chest-reference.png'});
     assert.notEqual(await clipped.evaluate(c=>c.toDataURL()),await completeChest.evaluate(c=>c.toDataURL()),'A corrected acquisition must change the reconstruction');
     await first.getByRole('button',{name:'Next image case'}).click();
@@ -108,7 +109,7 @@ try{
     const abdomen=hub.locator('[data-review-case="abdomen-field"]');
     const actual=abdomen.locator('[data-review-primary] [data-recon="abdomen-lateral-cutoff"][data-state="ready"] canvas');
     await actual.waitFor();
-    assert.match(await abdomen.innerText(),/Case 4 of 4/);
+    assert.match(await abdomen.innerText(),/Case 4 of 5/);
     assert.equal(await abdomen.locator('[data-review-feedback], [data-evidence], [data-comparison-cue]').count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Show simulator comparison'}).count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
@@ -142,6 +143,48 @@ try{
     }
     if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
     await abdomen.getByRole('button',{name:'Next image case'}).click();
+    const noise=hub.locator('[data-review-case="chest-noise"]');
+    const low=noise.locator('[data-review-primary] [data-recon="chest-low-mas"][data-state="ready"] canvas');
+    await low.waitFor();
+    assert.match(await noise.innerText(),/Case 5 of 5/);
+    assert.equal(await noise.getByRole('button',{name:'Show simulator comparison'}).count(),0);
+    assert.equal(await noise.locator('[data-review-feedback], [data-comparison-cue]').count(),0);
+    await noise.getByRole('radio').nth(1).check();
+    assert.ok(await noise.getByRole('button',{name:'Submit review'}).isDisabled());
+    await noise.getByRole('radio').nth(5).check();
+    await noise.getByRole('button',{name:'Submit review'}).click();
+    assert.match(await noise.innerText(),/Session score 5\/6/);
+    assert.match(await noise.getByRole('link',{name:/AAPM guidance/}).getAttribute('href'),/aapm\.org/);
+    await noise.getByRole('button',{name:'Show simulator comparison'}).click();
+    const normal=noise.locator('[data-recon="chest-pa"][data-state="ready"] .recon-detector-frame canvas');
+    await normal.waitFor();
+    assert.match(await noise.locator('[data-comparison-cue]').innerText(),/one quarter/);
+    const getDetail=canvas=>canvas.evaluate(c=>{
+      const {width:w,height:h}=c,p=c.getContext('2d').getImageData(0,0,w,h).data;
+      let sum=0,count=0,mean=0;
+      for(let y=Math.floor(.38*h);y<.7*h;y++)for(let x=Math.floor(.43*w);x<.57*w;x++){
+        const i=(y*w+x)*4;
+        sum+=(2*p[i]-p[i-4]-p[i+4])**2;mean+=p[i];
+        count++;
+      }
+      return {w,h,detail:Math.sqrt(sum/count),mean:mean/count,url:c.toDataURL()};
+    });
+    for(const detail of await noise.locator("[data-noise-detail]").all()) await detail.waitFor();
+    const detailMatches=await noise.locator('.recon-pair figure').evaluateAll(figures=>figures.every(figure=>{
+      const c=figure.querySelector('.recon-detector-frame canvas'),crop=figure.querySelector('[data-noise-detail]');
+      if(!crop?.width||!crop.height)return false;
+      const pixels=c.getContext('2d').getImageData(Math.floor(c.width*.43),Math.floor(c.height*.48),crop.width,crop.height).data;
+      return crop.getContext('2d').getImageData(0,0,crop.width,crop.height).data.every((v,i)=>v===pixels[i]);
+    }));
+    assert.ok(detailMatches,'Enlarged views must use the exact same pixel crop from each acquisition');
+    assert.equal(await noise.locator('[data-noise-detail]').count(),2);
+    const [lower,standard]=await Promise.all([getDetail(low),getDetail(normal)]);
+    assert.deepEqual([lower.w,lower.h],[standard.w,standard.h]);
+    assert.equal(standard.url,normalPA,'Comparison must reuse the normal PA acquisition');
+    assert.ok(lower.detail>standard.detail*1.1,`Lower simulated exposure should increase local grain: ${lower.detail} vs ${standard.detail}`);
+    assert.ok(Math.abs(lower.mean-standard.mean)<5,"Similar average display brightness must not hide the difference in grain");
+    if(process.env.RECON_CAPTURE_DIR) await noise.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/chest-exposure-noise.png'});
+    await noise.getByRole('button',{name:'Next image case'}).click();
     await first.getByRole('button',{name:'Skip to next image case'}).click();
     await second.getByRole('button',{name:'Skip to next image case'}).click();
     await third.getByRole('button',{name:'Skip to next image case'}).click();
@@ -149,7 +192,7 @@ try{
     await abdomen.getByRole('radio').nth(0).check();
     await abdomen.getByRole('radio').nth(4).check();
     await abdomen.getByRole('button',{name:'Submit review'}).click();
-    assert.match(await abdomen.innerText(),/Session score 3\/4/,'Revisiting a case must not overwrite its first-attempt score');
+    assert.match(await abdomen.innerText(),/Session score 5\/6/,'Revisiting a case must not overwrite its first-attempt score');
 
    }
    if(title==='Exposure factors'){
