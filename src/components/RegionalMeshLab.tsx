@@ -9,7 +9,7 @@ import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
 import {loadRegionalMesh,loadRegisteredChestCandidate,defaultChestSource,loadChestSource,type ChestAnatomySource,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,fullFrontalChestExterior,type RegionalMesh} from '../core/regional-mesh';
 import {type MeshRegion} from '../core/mesh-regions';
-import {renderRoomSurface} from '../core/room-surface-projection';
+import {renderPositioningSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,regionalStartingPatientY,positioningViewport} from '../core/detector-workspace';
 import {chestDisplayOrientation,frontalChest,orientRadiograph} from '../core/radiograph-orientation';
 import {correctLateralReviewContact} from '../core/lateral-detector-contact';
@@ -89,7 +89,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed,scatterModel]);
  const relativeFluence=useMemo(()=>{if(!result)return null;let sum=0,count=0;for(let i=0;i<result.fieldMask.length;i++)if(result.fieldMask[i]){sum+=result.detectorSignal[i];count++;}return count?sum/count:0;},[result,region]);
  const processed=useMemo(()=>exposed&&region==='Chest'&&result&&(brightness!==0||contrast!==1||detail!==1)?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail,view:posed?.chestView,lateralTransfer:scatterModel}):null,[exposed,region,result,w,h,brightness,contrast,detail,posed?.chestView,scatterModel]);
- const torsoPreview=useMemo(()=>!exposed&&anatomy?renderRoomSurface(anatomy,geometry,viewport.scale,viewport.offsetYmm):null,[exposed,torso,anatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
+ const torsoPreview=useMemo(()=>!exposed&&anatomy?renderPositioningSurface(anatomy,geometry,viewport.scale,viewport.offsetYmm):null,[exposed,torso,anatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
  useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
   const preview=!exposed?torsoPreview:null, pixels=exposed?(processed??result?.radiograph):preview?.data;
   c.width=preview?.width??w;c.height=preview?.height??h;
