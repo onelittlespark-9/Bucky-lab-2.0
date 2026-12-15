@@ -6,7 +6,7 @@ import {RADIOGRAPHIC_POSITIONS} from './radiographic-positions';
 import {chestDisplayOrientation, orientRadiograph} from './radiograph-orientation';
 import {loadChestSource, loadRegionalMesh, poseRegionalMesh} from './regional-mesh';
 
-export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-slight-rotation' | 'abdomen-lateral-cutoff' | 'abdomen-wide-field';
+export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-low-mas' | 'chest-slight-rotation' | 'abdomen-lateral-cutoff' | 'abdomen-wide-field';
 let elbow: ReturnType<typeof loadElbowMesh> | undefined;
 let abdomen: ReturnType<typeof loadRegionalMesh> | undefined;
 let chest: ReturnType<typeof loadChestSource> | undefined;
@@ -20,12 +20,14 @@ async function projectReviewImage(id: ReviewImage) {
   if(!projection) throw new Error('Missing teaching projection');
   const [w,h] = isChest||isAbdomen?regionalDetectorCm(projection).map(cm=>cm*10):[ELBOW_PIXELS.width,ELBOW_PIXELS.height];
   const {kVp,mAs,sidCm,grid}=projection.exposure;
+  // A deliberately low teaching exposure; not a clinical technique recommendation.
+  const exposureMAs=id==='chest-low-mas'?mAs/4:mAs;
   const f=regionalPresetField(projection.region);
   const field=id==='abdomen-lateral-cutoff'?{x:w*ABDOMEN_LATERAL_EDGE_FRACTION,y:0,width:w*(1-ABDOMEN_LATERAL_EDGE_FRACTION),height:h}:isChest||isAbdomen
     ? {x:f.x*w/100,y:f.y*h/100,width:f.width*w/100,height:(id==='chest-clipped'?63:f.height)*h/100}
     : id==='elbow-clipped'?{x:20,y:20,width:158,height:200}:{x:20,y:20,width:260,height:200};
   const rotation=id==='chest-slight-rotation'?4:0;
-  const settings:ElbowSettings={view:lateral?'Lateral':'AP',flexion:lateral?90:0,rotation,patientX:0,patientY:0,field,kVp,mAs,sidCm,tubeAngleDeg:projection.tubeAngleDeg,detector:{grid:!!grid,seed:23,scatterStrength:.08}};
+  const settings:ElbowSettings={view:lateral?'Lateral':'AP',flexion:lateral?90:0,rotation,patientX:0,patientY:0,field,kVp,mAs:exposureMAs,sidCm,tubeAngleDeg:projection.tubeAngleDeg,detector:{grid:!!grid,seed:23,scatterStrength:.08}};
   if(isChest){
     const model=await (chest??=reusable(()=>loadChestSource('PA erect'),()=>{chest=undefined;}));
     const posed=poseRegionalMesh(model,'Chest','PA erect',rotation,0,0);
