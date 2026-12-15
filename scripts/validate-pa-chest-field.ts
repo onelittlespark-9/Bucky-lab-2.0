@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 import {loadRegisteredChestCandidate,poseRegionalMesh} from '../src/core/regional-mesh';
+import {paReviewField,PA_REVIEW_LOWER_EDGE_MM} from '../src/core/learning-evidence';
 import {checkPaChestField} from '../src/core/pa-chest-field-guide';
 import {teachingTarget} from '../src/core/manual-exposure';
 import {projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
@@ -58,3 +59,15 @@ for(const field of [wide,tight]){
  assert.equal(check(field).belowLungsMm,last-base);
 }
 console.log(JSON.stringify({full,cropped}));
+
+const firstReview=paReviewField(w,h,false),secondReview=paReviewField(w,h,true);
+assert.deepEqual(firstReview,wide);
+assert.deepEqual({...secondReview,height:h},firstReview,'Only the lower edge can change');
+assert.equal(secondReview.height,PA_REVIEW_LOWER_EDGE_MM);
+const teaching=check(secondReview);
+assert.ok(teaching.allLungsFit&&teaching.belowLungsMm!>6&&teaching.belowLungsMm!<8);
+const beam=(field:typeof wide)=>projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},{...s,field},pose,{width:w,height:h});
+const open=beam(firstReview),narrow=beam(secondReview);
+assert.deepEqual(narrow.lineIntegral.subarray(0,w*PA_REVIEW_LOWER_EDGE_MM),open.lineIntegral.subarray(0,w*PA_REVIEW_LOWER_EDGE_MM),'Unchanged anatomy and primary rays in retained field');
+assert.ok(narrow.fieldMask.slice(w*PA_REVIEW_LOWER_EDGE_MM).every(v=>v===0));
+console.log('Matched PA learner pair preserves known lung bounds and primary rays; only lower field changes.');
