@@ -84,6 +84,24 @@ async function releaseGrip(group,name,dx,dy,type='pointerup'){
  },{dx,dy,type});
 }
 
+// WebKit's synthetic PointerEvents are dispatched in one JS task. React may
+// commit their controlled inputs after that task returns. Wait for the
+// expected millimetres, not just any change or an arbitrary sleep. The
+// native CDP path and all sizing/centring/exposure assertions stay strict.
+async function settleSyntheticJaw(page,cdpTouch,axis,expected,tolerance=0){
+ if(cdpTouch)return;
+ const label='Collimation '+axis+' (mm)';
+ try{
+  await page.waitForFunction(({label,expected,tolerance})=>{
+   const input=document.querySelector('input[aria-label="'+label+'"]');
+   return input&&Math.abs(Number(input.value)-expected)<=tolerance;
+  },{label,expected,tolerance},{timeout:2500});
+ }catch(error){
+  const actual=await page.getByLabel(label,{exact:true}).inputValue();
+  throw new Error('Synthetic touch '+axis+': '+actual+' vs '+expected+' mm (tolerance '+tolerance+' mm)',{cause:error});
+ }
+}
+
 export async function verifyTouchCollimation(page,cdpTouch=false){
  const adjust=page.getByRole('button',{name:'Adjust collimation',exact:true});
  await adjust.click();
@@ -106,11 +124,13 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  assert.equal(await current.getAttribute('aria-pressed'),'true');
  await console.getByText('Advanced settings',{exact:true}).click();
  await stretch(page,group,{dx:width*.24,cdpTouch});
+ await settleSyntheticJaw(page,cdpTouch,'width',expectedWidth,3);
  const initialWidth=Number(await x.inputValue());
  assert.ok(Math.abs(initialWidth-expectedWidth)<=3,`Horizontal spread: ${initialWidth} vs ${expectedWidth}`);
  assert.equal(await y.inputValue(),'0','Horizontal spread must not move the vertical jaws');
  assert.ok(await expose.isDisabled(),'Exposure with one jaw open must be blocked');
  await stretch(page,group,{dy:height*.22,cdpTouch});
+ await settleSyntheticJaw(page,cdpTouch,'height',expectedHeight,3);
  assert.ok(Math.abs(Number(await y.inputValue())-expectedHeight)<=3,'Vertical spread must match physical detector height');
  assert.equal(Number(await x.inputValue()),initialWidth);
  assert.deepEqual([await cx.inputValue(),await cy.inputValue()],centre,'Pinching must not move the field centre');
@@ -135,10 +155,12 @@ export async function verifyTouchCollimation(page,cdpTouch=false){
  assert.equal(await light.count(),0,'Lamp off must hide glow and glints');
  assert.ok(await expose.isEnabled(),'Lamp off does not close the jaws');
  await stretch(page,group,{dx:-width*.29,cdpTouch,shrink:true});
+ await settleSyntheticJaw(page,cdpTouch,'width',0);
  assert.equal(await x.inputValue(),'0','Pinching inwards must completely close the paired jaws');
  assert.ok(Number(await y.inputValue())>0);
  assert.ok(await expose.isDisabled());
  await stretch(page,group,{dy:-height*.27,cdpTouch,shrink:true});
+ await settleSyntheticJaw(page,cdpTouch,'height',0);
  await expectClosedCollimation(page);
  await room.getByRole('button',{name:'Light off',exact:true}).click();
  // The same visible grips work with one actual touch point or a mouse.
