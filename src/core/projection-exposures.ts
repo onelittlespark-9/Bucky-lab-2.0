@@ -81,7 +81,7 @@ function makeGuide(position:RadiographicPosition):ProjectionExposureGuide{
   preset:{kVp:position.exposure.kVp,mAs:position.exposure.mAs,sidCm:position.exposure.sidCm,grid:!!position.exposure.grid,aec:!!position.exposure.aec},
   detector:position.detector,beam:position.beam,tubeAngleDeg:position.tubeAngleDeg,
   respiration:position.respiration,centringPoint:ref.centringPoint,areaOfInterest:ref.areaOfInterest,
-  qualityChecks:ref.qualityChecks,learningFocus:VIEW_FOCUS[position.id],
+  qualityChecks:[...ref.qualityChecks,...(ref.clinicalOnlyQualityChecks??[])],learningFocus:VIEW_FOCUS[position.id],
   anatomicalConsideration:REGION_FOCUS[position.region],sourceNote:ref.sourceNote
  };
 }
