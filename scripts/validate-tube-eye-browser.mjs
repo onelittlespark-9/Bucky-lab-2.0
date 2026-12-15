@@ -38,16 +38,18 @@ for(const width of [390,1280])for(const [region,projection] of [['Elbow','AP'],[
  await wait('exposed');
  const exposure=await stats();
  assert.deepEqual([exposure.width,exposure.height],region==='Elbow'?[300,240]:[350,430]);
- assert.deepEqual(field,preview.css,'Optical resolution must not resize the collimation overlay');
+ // Native canvas layout may include a 1 px border on each end in WebKit.
+ assert.ok(field.every((n,i)=>Math.abs(n-preview.css[i])<=2.01),'Light overlay and optical view must occupy the same frame');
  const exposed=Buffer.from(exposure.png.split(',')[1],'base64');
  if(prior){
   const original=JSON.parse(await readFile(prior+'/'+key+'.json','utf8'));
   assert.deepEqual(field,original.field,'CSS and pointer geometry must match the parent');
+  assert.deepEqual(preview.css,original.canvas,'Displayed optical canvas must match the parent');
   assert.deepEqual(exposed,await readFile(prior+'/'+key+'-exposure.png'),'Acquired X-ray must remain byte-for-byte unchanged');
  }
  if(out){
   await writeFile(out+'/'+key+'-exposure.png',exposed);
-  await writeFile(out+'/'+key+'.json',JSON.stringify({field}));
+  await writeFile(out+'/'+key+'.json',JSON.stringify({field,canvas:preview.css}));
  }
  assert.deepEqual(errors,[]);
  console.log(region,width,JSON.stringify({preview:[preview.width,preview.height,preview.css,preview.dpr],exposure:[exposure.width,exposure.height],field}));
