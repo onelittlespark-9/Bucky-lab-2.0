@@ -4,7 +4,7 @@ import {fillProximalFootCalf,manifoldRegionalEnvelope,manifoldJointEnvelope} fro
 // It is NOT scanned skin/fat. Per-structure scanline filling preserves separated
 // bones/fingers better than a single bounding box. One-cell dilation models a
 // small unsegmented soft-tissue margin. Output is a closed triangle mesh in mm.
-export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;facialBoneLayers?:number}){
+export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Array,paddingMm=5,joint?:[number,number,number],options?:{hipMidlineX?:number;upperArmBoneLayers?:number;interpolatedLimbBoneLayers?:number;footAnkleZ?:number;fineHandFrame?:boolean;facialBoneLayers?:number;preserveSourceTissue?:boolean}){
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<positions.length;i++) {const j=i%3;min[j]=Math.min(min[j],positions[i]);max[j]=Math.max(max[j],positions[i]);}
  if(!positions.length||!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing envelope source geometry');
@@ -52,7 +52,7 @@ export function buildSoftTissueEnvelope(positions:Float32Array,layers:Uint16Arra
  const solid=Uint8Array.from(outside,v=>1-v);
  if(hip!==undefined||boneSupport){
   const supported=options?.footAnkleZ===undefined?solid:fillProximalFootCalf(solid,[nx,ny,nz],origin,step,options.footAnkleZ);
-  return manifoldRegionalEnvelope(supported,occupied,[nx,ny,nz],origin,step,{midlineX:hip,boneSupport});
+  return manifoldRegionalEnvelope(supported,occupied,[nx,ny,nz],origin,step,{midlineX:hip,boneSupport:options?.preserveSourceTissue?occupied:boneSupport});
  }
  if(joint)return manifoldJointEnvelope(solid,[nx,ny,nz],origin,step,joint);
  const corners:number[]=[];

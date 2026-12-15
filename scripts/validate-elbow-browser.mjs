@@ -93,11 +93,27 @@ try{
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').toDataURL()!==s,angled);
  const initial=await read();
  const slider=page.getByLabel(/Elbow flexion/);
+ if(await slider.getAttribute('max')!=='100')throw Error('Do not expose folds beyond the tested source flexion');
  await slider.fill('0');
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').toDataURL()!==s,initial);
  const extended=await read();
  await slider.fill('90');
  await page.waitForFunction(s=>document.querySelector('canvas[aria-label="Articulated elbow skeletal surface"],canvas[aria-label="Simulated skeletal radiograph"]').toDataURL()!==s,extended);
+ // At 90° flexion, a positive axial rotation previously put the
+ // exterior through the tabletop detector. Use the real exposure route.
+ const axial=page.getByLabel(/Axial rotation relative to projection/);
+ await axial.fill('45');
+ const limit=page.getByTestId('elbow-detector-limit');
+ await limit.waitFor();
+ if(!/stops at 17°/.test(await limit.innerText()))throw Error('Expected a source-derived axial stop at 90°/45°');
+ await page.getByRole('button',{name:'Expose skeletal model'}).click();
+ const clearImage=page.getByLabel('Simulated skeletal radiograph');
+ await clearImage.waitFor();
+ await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Simulated skeletal radiograph"]')?.dataset.attenuatingPixels)>100);
+ if(!/stops at 17°/.test(await limit.innerText()))throw Error('Rotation limit must carry through to acquisition');
+ await page.getByRole('button',{name:'Position',exact:true}).click();
+ await axial.fill('0');
+ await limit.waitFor({state:'detached'});
  await mkdir('browser-artifacts',{recursive:true});
  await page.screenshot({path:'browser-artifacts/elbow-lateral-position.png',fullPage:true});
  if(await page.getByTestId('recommended-aoi').count())throw Error('AOI must default off');
