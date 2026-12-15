@@ -4,7 +4,7 @@ import {expectClosedCollimation,openCollimation,verifyTouchCollimation} from './
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 const useWebKit=process.env.BROWSER==='webkit';
-const mobile=useWebKit||process.env.VIEWPORT==='mobile';
+const mobile=process.env.VIEWPORT==='desktop'?false:useWebKit||process.env.VIEWPORT==='mobile';
 const browser=useWebKit?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-webgl','--disable-gpu']});
 try{
  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
@@ -39,6 +39,8 @@ try{
  await page.getByRole('switch',{name:'Show recommended area of interest'}).check();
  await page.getByTestId('recommended-aoi').waitFor({state:'attached'});
  const paField=page.getByTestId('pa-chest-field-review');
+ const inspiration=page.getByTestId('pa-inspiration-limit');
+ assert.equal(await inspiration.count(),0,'The field guide is not an inspiration assessment');
  const vertical=page.getByLabel('Vertical centring (mm)',{exact:true}),width=page.getByLabel('Collimation width (mm)',{exact:true}),height=page.getByLabel('Collimation height (mm)',{exact:true});
  assert.match(await paField.innerText(),/No field on the receptor/);
  assert.equal(await expose.isDisabled(),true);
@@ -146,6 +148,7 @@ try{
  const critique=page.getByTestId('manual-exposure-critique');
  assert.equal(await critique.count(),0);
  assert.equal(await paField.count(),0);
+ assert.equal(await inspiration.count(),0,'Independent review must not reveal feedback before submission');
  await page.getByLabel('Image evidence and rationale').fill('Inferior coverage is incomplete. Recheck the centre before repeating.');
  await page.getByLabel('Acquisition decision').selectOption({label:'Repeat with correction'});
  await page.getByRole('button',{name:'Submit independent review'}).click();
@@ -153,8 +156,22 @@ try{
  assert.match(await critique.innerText(),/100 kVp · 4 mAs · 160 cm/);
  assert.match(await critique.innerText(),/Field 8.0 × 10.0 cm/);
  assert.match(await paField.innerText(),/potential cut-off/);
+ await inspiration.getByRole('heading',{name:'Inspiration: not assessed'}).waitFor();
  await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
  assert.equal(await critique.count(),0);
+ await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('0');
+ await page.getByLabel('Technique SID').fill('180');
+ await openCollimation(page);
+ await expose.click();
+ assert.equal(await inspiration.count(),0);
+ await page.getByLabel('Image evidence and rationale').fill('Both lung bounds fit; assess the model image separately.');
+ await page.getByLabel('Acquisition decision').selectOption({label:'Accept'});
+ await page.getByRole('button',{name:'Submit independent review'}).click();
+ await inspiration.getByRole('heading',{name:'Inspiration: not assessed'}).waitFor();
+ assert.equal((await paField.innerText()).match(/projected bounds within the field/g)?.length,2);
+ assert.match(await inspiration.innerText(),/not establish adequate inspiration/);
+ assert.match(await inspiration.innerText(),/On a clinical image:/);
+ await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
  await page.getByRole('button',{name:'Preset exposure',exact:true}).click();
  assert.equal(await page.getByLabel('Technique kVp').isDisabled(),true);
  if(dev&&process.env.RADREGISTRY_CHEST_REVIEW==='1'){
