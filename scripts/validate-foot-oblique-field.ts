@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {decodeRegionalMesh,poseRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
+import {footDpTarget} from '../src/core/foot-dp-field';
 import {seatFootOnTable} from '../src/core/mesh-table-support';
 import {teachingTarget,critiqueExposure,type Field} from '../src/core/manual-exposure';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
@@ -59,10 +60,20 @@ for (const [rotation,x,y,sidCm,tubeAngleDeg] of [[0,0,0,110,0],[12,24,0,110,0],[
   assert.ok(Math.abs(limited.dx)+Math.abs(limited.dy)<1e-8&&limited.coverage<25,'accurate centring does not mean sufficient collimation');
   console.log('Former rectangle: 100%; registered',actual.coverage.toFixed(1)+'%; heel at detector row',max(foot,1).toFixed(1),'of',h);
  }
- for(const id of ['foot-dp','foot-lateral']){
-  const adjacent=teachingTarget(RADIOGRAPHIC_POSITIONS.find(p=>p.id===id)!,pose,w,h,settings);
-  for(const k of Object.keys(before) as (keyof Field)[])assert.ok(Math.abs(adjacent.field[k]-before[k])<1e-8);
-  assert.equal(adjacent.centering,undefined);
- }
+ // Lateral still uses its unchanged approximate teaching rectangle.
+ const lateral=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='foot-lateral')!;
+ const adjacent=teachingTarget(lateral,pose,w,h,settings);
+ for(const k of Object.keys(before) as (keyof Field)[])assert.ok(Math.abs(adjacent.field[k]-before[k])<1e-8);
+ assert.equal(adjacent.centering,undefined);
+ // DP deliberately has its own #65 guide and beam. Use the real DP
+ // pose, not the oblique geometry supplied to this view's guide.
+ const dp=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='foot-dp')!;
+ const dpPose=seatFootOnTable(poseRegionalMesh(mesh,'Foot','DP',rotation,x,y),geometry).pose;
+ const dpSettings={...settings,tubeAngleDeg:dp.tubeAngleDeg};
+ const dpExpected=footDpTarget(dpPose,w,h,sidCm,dp.tubeAngleDeg);
+ assert.ok(dpExpected?.centering);
+ const dpActual=teachingTarget(dp,dpPose,w,h,dpSettings);
+ assert.deepEqual(dpActual,dpExpected);
+ assert.notDeepEqual(dpActual.centering,target.centering);
 }
 console.log('Oblique foot: 5 poses, independent detector projection, positioned source landmarks, clipping and neighbour control verified');
