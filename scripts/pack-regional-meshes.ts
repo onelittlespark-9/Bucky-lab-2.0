@@ -19,6 +19,9 @@ const left=(id:string)=>id.endsWith('.l');
 const hand=(id:string)=>left(id)&&(/finger|thumb|metacarpal/.test(id)||/^ta2-125[0-9]\.l$|^ta2-1269\.l$/.test(id));
 const foot=(id:string)=>left(id)&&(/toe|metatarsal/.test(id)||/^ta2-(1448|1468|1484|1486|1487|1488|1489|1500|1502|1514)\.l$/.test(id));
 const arm=(id:string)=>['ta2-1210.l','ta2-1230.l'].includes(id);
+// Include native calf bellies alongside the full tibia/fibula. The distal
+// selector alone misses these muscles because they start above 90 mm.
+const proximalFootCalf=new Set(['ta2-2658.l','ta2-2659.l','ta2-2660.l']);
 const leg=(id:string)=>['ta2-1397.l','ta2-1427.l'].includes(id);
 const knee=(id:string)=>leg(id)||['ta2-1360.l','ta2-1390.l'].includes(id);
 const shoulderBones=new Set(['ta2-1143.l','ta2-1168.l','ta2-1180.l','ta2-1107.l','ta2-1111.l']);
@@ -76,7 +79,7 @@ for(const region of MESH_REGIONS){
  if(region==='Cervical spine')return Math.abs(x)<.10&&y>1.39&&y<1.57&&lower<1.55&&Y>1.45;
  if(region==='Thoracic spine')return Math.abs(x)<.13&&y>1.12&&y<1.46&&lower<1.42&&Y>1.18;
  if(region==='Lumbar spine')return Math.abs(x)<.12&&y>.92&&y<1.22&&lower<1.15&&Y>.97;
- if(region==='Facial bones')return y>1.49&&lower>1.45&&Y<1.75;if(!left(id))return false;if(['Hand','Wrist','Forearm'].includes(region))return x>.18&&y<1.13&&y>.69&&lower<(region==='Forearm'?1.12:region==='Wrist'?.91:.86)&&Y>(region==='Hand'?.70:region==='Wrist'?.78:.83);return x<.18&&y<.85&&lower<(region==='Knee'?.48:region==='Tibia/fibula'?.49:region==='Ankle'?.13:.09)&&Y>(region==='Knee'?.40:region==='Tibia/fibula'?.08:.01);}).map(([id])=>id);
+ if(region==='Facial bones')return y>1.49&&lower>1.45&&Y<1.75;if(!left(id))return false;if(region==='Foot'&&proximalFootCalf.has(id))return true;if(['Hand','Wrist','Forearm'].includes(region))return x>.18&&y<1.13&&y>.69&&lower<(region==='Forearm'?1.12:region==='Wrist'?.91:.86)&&Y>(region==='Hand'?.70:region==='Wrist'?.78:.83);return x<.18&&y<.85&&lower<(region==='Knee'?.48:region==='Tibia/fibula'?.49:region==='Ankle'?.13:.09)&&Y>(region==='Knee'?.40:region==='Tibia/fibula'?.08:.01);}).map(([id])=>id);
  const bounds=names.map(id=>index.nodes[id].box);
  const low=[0,1,2].map(i=>Math.min(...bounds.map(b=>b[i]))-.008),high=[0,1,2].map(i=>Math.max(...bounds.map(b=>b[i+3]))+.008);
  // Select registered connective meshes in the bony region; prioritise the
@@ -91,6 +94,7 @@ for(const region of MESH_REGIONS){
  const connective=candidates.slice(0,Math.max(0,255-names.length-muscles.length)).map(([id])=>id);
  names.push(...muscles,...connective);
  const positions:number[]=[],layers:number[]=[];
+ const footLegacyGridMin=region==='Foot'?[Infinity,Infinity,Infinity]:undefined;
  // Keep complete source triangles; clip only the positioning/attenuation field at runtime, never amputate individual triangles.
  for(let layer=0;layer<names.length;layer++){
   const asset=layer<boneCount?gltf:layer<boneCount+muscles.length?muscleGltf:ligamentGltf;
@@ -99,7 +103,8 @@ for(const region of MESH_REGIONS){
   node.traverse(obj=>{if(!(obj instanceof THREE.Mesh))return;const g=obj.geometry as THREE.BufferGeometry,p=g.getAttribute('position'),ix=g.getIndex();
    for(let i=0;i<(ix?ix.count:p.count);i+=3){const points=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(obj.matrixWorld));
     // Keep whole meshes for attenuation; do not discard triangles at arbitrary crop boundaries.
-    for(const q of points){const x=(q.x-c.centre[0])*1000,y=(q.y-c.centre[1])*1000,z=(q.z-c.centre[2])*1000;const relative=new THREE.Vector3(x,y,z);positions.push(...(region==='Hand'||region==='Wrist'?[relative.dot(transverse),relative.dot(longitudinal),relative.dot(dorsal)]:c.axis==='foot'?[x,z,y]:[x,y,z]));}layers.push(layer);
+    for(const q of points){const x=(q.x-c.centre[0])*1000,y=(q.y-c.centre[1])*1000,z=(q.z-c.centre[2])*1000;const relative=new THREE.Vector3(x,y,z);const coordinates=region==='Hand'||region==='Wrist'?[relative.dot(transverse),relative.dot(longitudinal),relative.dot(dorsal)]:c.axis==='foot'?[x,z,y]:[x,y,z];positions.push(...coordinates);
+     if(footLegacyGridMin&&!proximalFootCalf.has(names[layer]))for(let k=0;k<3;k++)footLegacyGridMin[k]=Math.min(footLegacyGridMin[k],Math.fround(coordinates[k]));}layers.push(layer);
    }
   });
  }
@@ -120,6 +125,6 @@ for(const region of MESH_REGIONS){
   const direction=frame(region==='Hand'||region==='Wrist'?longitudinal.clone():region==='Ankle'?new THREE.Vector3(0,-1,.5):new THREE.Vector3(0,-1,0)).normalize();
   hinge={pivot:frame(pivot).toArray(),axis:axis.toArray(),distalLayers,distalDirection:direction.toArray()};
  }
- await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,hipMidlineX:region==='Hip'?-c.centre[0]*1000:undefined,footAnkleZ,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
+ await writeFile('public/anatomy/regional/'+meshSlug(region)+'.json',JSON.stringify({region,bones:names.slice(0,boneCount),muscles:[...muscles,...connective],connective,connectiveCandidates:candidates.length,hipMidlineX:region==='Hip'?-c.centre[0]*1000:undefined,footAnkleZ,footLegacyGridMin,source:'Data Value Consulting / Z-Anatomy / BodyParts3D; per-node credits in source index',licence:'CC BY-SA 4.0',hinge}));
  console.log('Packed '+region+': '+boneCount+' bones, '+muscles.length+' muscles, '+connective.length+' / '+candidates.length+' connective structures, '+layers.length+' triangles');
 }

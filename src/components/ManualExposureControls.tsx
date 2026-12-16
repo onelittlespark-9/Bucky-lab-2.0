@@ -20,6 +20,8 @@ export function RecommendedAOI({field,w,h,transform,basis,position,centering,abd
  const fit=field.x>=0&&field.y>=0&&field.x+field.width<=w&&field.y+field.height<=h;
  const project=({x,y,width,height}:Field)=>{const f={x:x/w*100,y:y/h*100,width:width/w*100,height:height/h*100};return transform?transform(f):f;};
  const d=project(centering||abdomenLandmarks||paChest?{x,y,width,height}:field);
+ const footDp=position.id==='foot-dp';
+ const centringLabel=footDp?'Third metatarsal base centring guide':'Approximate lower orbital rim centring guide';
  const mark=centering&&centering.x>=0&&centering.x<=w&&centering.y>=0&&centering.y<=h?project({...centering,width:0,height:0}):null;
  return <>{d.width>0&&d.height>0&&<div className="recommended-aoi" data-testid="recommended-aoi" title={basis+' '+exposureReference(position.id).areaOfInterest} style={{left:d.x+'%',top:d.y+'%',width:d.width+'%',height:d.height+'%'}}>{!abdomenLandmarks&&<span>{(centering||paChest)&&!fit?'AOI EXTENDS OFF RECEPTOR':paChest?'PA LUNG COVERAGE GUIDE':'RECOMMENDED AOI · GUIDE'}</span>}</div>}
  {abdomenLandmarks?.map(({id,name,field:f})=>{
@@ -28,8 +30,8 @@ export function RecommendedAOI({field,w,h,transform,basis,position,centering,abd
   const b=project({x:left,y:top,width:right-left,height:bottom-top});
   return <div key={id} className="abdomen-landmark-outline" data-testid={'abdomen-outline-'+id} title={name+' source bounds'} style={{left:b.x+'%',top:b.y+'%',width:b.width+'%',height:b.height+'%'}}><span>{name}</span></div>;
  })}
- {mark&&<div className="recommended-centring" data-testid="facial-centring-guide" role="img" aria-label="Approximate lower orbital rim centring guide" title="Approximate lower orbital rim midpoint. The dashed box is the coverage guide." style={{left:mark.x+'%',top:mark.y+'%'}}/>}
- {centering&&(!fit||!mark)&&<p className="aoi-position-warning" role="status">Part of the facial guide is outside the receptor. Reposition the head to bring it into view.</p>}</>;
+ {mark&&<div className="recommended-centring" data-testid={footDp?"foot-dp-centring-guide":"facial-centring-guide"} role="img" aria-label={centringLabel} title={centringLabel+". The dashed box is the coverage guide."} style={{left:mark.x+'%',top:mark.y+'%'}}/>}
+ {centering&&(!fit||!mark)&&<p className="aoi-position-warning" role="status">{footDp?'Part of the foot guide is outside the receptor. Reposition the foot to bring it into view.':'Part of the facial guide is outside the receptor. Reposition the head to bring it into view.'}</p>}</>;
 }
 export function AbdomenLandmarkCoverage({landmarks,field,w,h}:{landmarks:readonly AbdomenFieldLandmark[];field:Field;w:number;h:number}){
  const panel={x:0,y:0,width:w,height:h};

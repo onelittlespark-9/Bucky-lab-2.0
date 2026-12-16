@@ -1,6 +1,7 @@
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import type {RadiographicPosition} from './radiographic-positions';
 import {receptorPoint} from './room-surface-projection';
+import {footDpTarget} from './foot-dp-field';
 import {facialTeachingTarget} from './facial-guidance';
 import {abdomenLandmarkField,projectAbdomenLandmarks,type AbdomenFieldLandmark} from './abdomen-field-guide';
 import {paChestField,PA_FIELD_BASIS,type PaChestField} from './pa-chest-field-guide';
@@ -59,6 +60,10 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
  }
  if(position.region==='Facial bones'&&pose.facialGuide){
   const target=facialTeachingTarget(pose.facialGuide,w,h,s);if(target)return target;
+ }
+ if(position.id==='foot-dp'){
+  const target=footDpTarget(pose,w,h,s.sidCm??position.exposure.sidCm,s.tubeAngleDeg??position.tubeAngleDeg);
+  if(target)return target;
  }
  if(position.region==='Forearm'){
   const field=forearmTarget(position,pose,w,h,s);
