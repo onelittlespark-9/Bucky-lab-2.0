@@ -314,8 +314,13 @@
       "id": "elbow-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Verify the shared 90-degree elbow pose, epicondylar superimposition, joint profile and no bone crossings.",
+      "nextGate": "Verify the shared 90-degree pose, epicondylar superimposition and joint profile; pass separate local soft-tissue inversion, exterior crossing and bone-contact gates.",
       "heldEvidence": [
+        {
+          "revision": "0c362278d31c16e2fd4734453664223d874a25d4",
+          "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/113",
+          "checks": "Offline only: 11 sampled local skin inversions at 90 degrees with zero strict mesh crossings; same-anchor alternative also inverted locally and was rejected. No anatomy, deployment or readiness change."
+        },
         {
           "revision": "d37d56e3fd0ac17a65c479be4812dca1c5f1bc47",
           "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/73",
