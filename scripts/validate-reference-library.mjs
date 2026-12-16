@@ -1,6 +1,7 @@
 // Run against a built Vite preview. Covers the learning and examination entry flows.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {validateWristWorkedCase} from './validate-wrist-worked-case.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright');
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 try{
@@ -299,6 +300,7 @@ try{
     assert.equal(await select.inputValue(),'chest-pa-erect');
    }
    if(title==='Pathology search strategy'){
+    await validateWristWorkedCase(page);
     const select=hub.getByLabel('Pathology',{exact:true});
     const cases=[['pneumothorax','pneumothorax.jpg',877,807],['pleural-effusion','pleural-effusion.png',1030,871],['intracranial-haemorrhage','intracranial-haemorrhage.jpg',1200,1484], ...JSON.parse(readFileSync(new URL('../public/pathology/sources.json', import.meta.url),'utf8')).map(i=>[i.id,i.src.split('/').pop(),i.width,i.height])];
     assert.equal(await select.locator('option').count(),cases.length);
