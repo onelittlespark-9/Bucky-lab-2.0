@@ -1,6 +1,7 @@
 // Run against a built Vite preview. Covers the learning and examination entry flows.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {checkPelvisFraming} from './browser-pelvis-framing.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright');
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 try{
@@ -78,6 +79,7 @@ try{
     const clinical=worked.getByRole('img',{name:'Published lateral elbow'});
     await clinical.evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Clinical reference did not render');});
     await hub.getByRole('button',{name:'3. Knowledge check',exact:true}).click();
+    await checkPelvisFraming(hub);
     const first=hub.locator('[data-review-case="chest-bases"]');
     const clipped=first.locator('[data-review-primary] [data-recon="chest-clipped"][data-state="ready"] canvas');
     await clipped.waitFor();
