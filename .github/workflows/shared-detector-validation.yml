@@ -24,10 +24,14 @@ jobs:
       - run: node scripts/validate-elbow-browser.mjs
       - run: BROWSER=webkit node scripts/validate-elbow-browser.mjs
       - run: node scripts/validate-adapted-hip-browser.mjs
+      - run: node scripts/validate-ap-hip-side-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-ap-hip-side-browser.mjs
       - run: node scripts/validate-adapted-shoulder-browser.mjs
       - run: BROWSER=webkit node scripts/validate-adapted-shoulder-browser.mjs
       - run: node scripts/validate-knee-table-browser.mjs
       - run: node scripts/validate-foot-table-browser.mjs
+      - run: node --import tsx scripts/validate-frontal-ankle-browser.ts
+      - run: BROWSER=webkit node --import tsx scripts/validate-frontal-ankle-browser.ts
       - run: node scripts/validate-distal-arm-table-browser.mjs
       - name: Validate every examination renders anatomy and an actual exposure
         run: node --import tsx scripts/validate-all-projection-browser.mjs
