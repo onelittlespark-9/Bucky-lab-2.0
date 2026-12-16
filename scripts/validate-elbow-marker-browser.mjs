@@ -66,7 +66,12 @@ try{
   await openCollimation(page,216,173);
   await select.selectOption('upper-left');
   await page.getByTestId('sim-expose').click();
-  await image.waitFor();assert.equal(await image.getAttribute('data-receptor-marker-samples'),'60');
+  // The 173 mm field starts on row 33's centre (33.5 mm), not
+  // after that row. Three stem samples are therefore retained there.
+  // 13 visible rows of a 3 mm stem and the 24 extra foot cells.
+  const centredCellCount=(46-Math.ceil((240-173)/2-.5))*3+24;
+  assert.equal(centredCellCount,63);
+  await image.waitFor();assert.equal(await image.getAttribute('data-receptor-marker-samples'),String(centredCellCount));
   await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
   if(width===1280&&!web){
    await select.focus();
