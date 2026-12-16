@@ -7,7 +7,8 @@ import {expectStarterCollimation,openCollimation} from './browser-collimation.mj
 const url='http://127.0.0.1:4228',out=process.env.ANKLE_SURFACE_EVIDENCE;
 const local=process.env.ANKLE_SURFACE_BASE_URL;
 const server=local?null:spawn(process.execPath,['node_modules/vite/bin/vite.js',...(process.env.BUCKY_DEV==='1'?[]:['preview']),'--host','127.0.0.1','--port','4228','--strictPort','--bypass-lock'],{stdio:'inherit'});
-// Test the software room canvas before the light field changes its colours.
+// Test uninterrupted skin in the unlit room canvas. The lamp intentionally
+// washes out the RGB contrast used by the skin classifier below.
 async function assertNoSkinHole(room){
  const largest=await room.evaluate(c=>{
   const {width:w,height:h}=c,rgba=c.getContext('2d').getImageData(0,0,w,h).data;
@@ -68,8 +69,19 @@ try{
   await page.getByRole('slider',{name:'Regional joint flexion',exact:true}).fill('20');
   await page.waitForFunction(previous=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==previous,before);
   await expectStarterCollimation(page);
+  // A fresh attempt now begins with a lit 64 mm field. Turn only the lamp
+  // off, wait for the unlit pose to render, and leave the jaws unchanged.
+  const lab=page.getByTestId('regional-xray-room');
+  const lit=await room.evaluate(c=>c.toDataURL());
+  await action(lab.getByRole('button',{name:'Light on',exact:true}));
+  await page.waitForFunction(previous=>{
+   const canvas=document.querySelector('[data-testid="room-3d-canvas"]');
+   return canvas?.dataset.illuminatedPixels==='0'&&canvas.toDataURL()!==previous;
+  },lit);
+  await expectStarterCollimation(page);
   await assertNoSkinHole(room);
   if(out)await room.screenshot({path:out+'/'+width+'-'+projection+'-room.png'});
+  await action(lab.getByRole('button',{name:'Light off',exact:true}));
   await action(page.getByRole('button',{name:'Tube’s-eye only',exact:true}));
   const wait=state=>page.waitForFunction(s=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState===s,state);
   await wait('positioning');
