@@ -23,16 +23,36 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: node scripts/validate-elbow-browser.mjs
       - run: BROWSER=webkit node scripts/validate-elbow-browser.mjs
+      - run: node scripts/validate-elbow-marker-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-elbow-marker-browser.mjs
       - run: node scripts/validate-adapted-hip-browser.mjs
       - run: node scripts/validate-ap-hip-side-browser.mjs
       - run: BROWSER=webkit node scripts/validate-ap-hip-side-browser.mjs
       - run: node scripts/validate-adapted-shoulder-browser.mjs
       - run: BROWSER=webkit node scripts/validate-adapted-shoulder-browser.mjs
+      - run: node scripts/validate-ankle-table-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-ankle-table-browser.mjs
+      - run: node scripts/validate-seated-tilted-shoulder-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-seated-tilted-shoulder-browser.mjs
       - run: node scripts/validate-knee-table-browser.mjs
       - run: node scripts/validate-foot-table-browser.mjs
       - run: node --import tsx scripts/validate-frontal-ankle-browser.ts
       - run: BROWSER=webkit node --import tsx scripts/validate-frontal-ankle-browser.ts
       - run: node scripts/validate-distal-arm-table-browser.mjs
+      - run: node scripts/validate-detector-aperture-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-detector-aperture-browser.mjs
+      - run: node scripts/validate-detector-readout-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-detector-readout-browser.mjs
+      - run: node scripts/validate-upright-cervical-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-upright-cervical-browser.mjs
+      - run: node scripts/validate-forearm-review-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-forearm-review-browser.mjs
+      - run: node scripts/validate-foot-oblique-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-foot-oblique-browser.mjs
+      - run: node scripts/validate-ankle-surface-browser.mjs
+        env:
+          ANKLE_SURFACE_EVIDENCE: browser-artifacts/ankle-surface/chromium
+      - run: BROWSER=webkit node scripts/validate-ankle-surface-browser.mjs
       - name: Validate every examination renders anatomy and an actual exposure
         run: node --import tsx scripts/validate-all-projection-browser.mjs
       - uses: actions/upload-artifact@v4
@@ -41,3 +61,8 @@ jobs:
           name: elbow-browser-evidence
           path: browser-artifacts/
           if-no-files-found: ignore
+      - run: node scripts/validate-frontal-chest-support-browser.mjs
+      - run: node scripts/validate-humerus-table-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-humerus-table-browser.mjs
+      - run: node scripts/validate-shoulder-rotation-browser.mjs
+      - run: BROWSER=webkit node scripts/validate-shoulder-rotation-browser.mjs

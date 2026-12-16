@@ -1,16 +1,34 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {decodeRegionalMesh,poseRegionalMesh,withRegionalEnvelope,type RegionalMesh,type RegionalRegistration} from '../src/core/regional-mesh';
+import {decodeRegionalMesh,poseRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
 import {buildSoftTissueEnvelope} from '../src/core/soft-tissue-envelope';
 import {projectElbow} from '../src/core/mesh-elbow';
 import {regionalDetectorCm,regionalStartingPatientY} from '../src/core/detector-workspace';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
+import {seatFootOnTable} from '../src/core/mesh-table-support';
 import {surfaceTopology} from './pelvis-shared-candidate';
 
 const region='Foot' as const;
 const raw=Uint8Array.from(await readFile('public/anatomy/regional/foot.bin'));
 const registration=JSON.parse(await readFile('public/anatomy/regional/foot.json','utf8')) as RegionalRegistration;
-const mesh={...decodeRegionalMesh(raw.buffer),registration};
+const complete={...decodeRegionalMesh(raw.buffer),registration};
+const newCalfNames=['ta2-2658.l','ta2-2659.l','ta2-2660.l'];
+const removed=new Set(newCalfNames.map(name=>registration.bones.length+registration.muscles.indexOf(name)));
+assert.equal(removed.size,3);
+assert.ok([...removed].every(layer=>layer>=complete.boneCount));
+const removedFaces=complete.layers.filter(l=>removed.has(l)).length;
+assert.equal(removedFaces,4936,'Retain the full three source muscle meshes');
+const positions=new Float32Array(complete.positions.length-removedFaces*9);
+const layers=new Uint16Array(complete.layers.length-removedFaces);
+let out=0;
+for(let i=0;i<complete.layers.length;i++){
+ const l=complete.layers[i];
+ if(removed.has(l))continue;
+ positions.set(complete.positions.subarray(i*9,i*9+9),out*9);
+ layers[out++]=l-[...removed].filter(r=>r<l).length;
+}
+const priorRegistration={...registration,footLegacyGridMin:undefined,muscles:registration.muscles.filter(n=>!newCalfNames.includes(n))};
+const mesh={...complete,positions,layers,structures:complete.structures-removed.size,registration:priorRegistration};
 assert.equal(registration.region,region);
 const updated=withRegionalEnvelope(mesh);
 assert.deepEqual(updated.positions.subarray(0,mesh.positions.length),mesh.positions);
@@ -134,3 +152,72 @@ if(!logOnly){
  assert.ok(topology.triangles<180000);
  console.log('Closed foot topology',topology);
 }
+
+// Comparison against the same pack with precisely the three native calf
+// muscles removed. No clinical reference or unrelated geometry is inferred.
+const restored=withRegionalEnvelope(complete),restoredSkin=restored.positions.subarray(complete.positions.length);
+assert.deepEqual(restored.positions.subarray(0,complete.positions.length),complete.positions);
+assert.deepEqual(restored.layers.subarray(0,complete.layers.length),complete.layers);
+assert.deepEqual(complete.positions.subarray(0,firstTissue*9),mesh.positions.subarray(0,firstTissue*9));
+const restoredInside=examiner(restoredSkin);
+const addedByBand=[0,0,0,0],removedByBand=[0,0,0,0],beforeByBand=[0,0,0,0];
+let distalDisagreement=0;
+for(let z=-35.71;z<478;z+=3.59)for(let y=-135.19;y<115;y+=3.77)for(let x=-61.23;x<66;x+=3.61){
+ const old=insideFinal(x,y,z),next=restoredInside(x,y,z);
+ if(z<80){if(old!==next)distalDisagreement++;continue;}
+ const band=z<150?0:z<220?1:z<360?2:3;
+ beforeByBand[band]+=Number(old);addedByBand[band]+=Number(!old&&next);removedByBand[band]+=Number(old&&!next);
+}
+const restoredTopology=surfaceTopology(restoredSkin);
+console.log({distalDisagreement,addedByBand,removedByBand,beforeByBand,restoredTopology});
+if(!logOnly){
+ assert.equal(distalDisagreement,0,'Keep the toe, heel and distal ankle surface on the prior sampling lattice');
+ assert.ok(addedByBand[2]>2000&&addedByBand[3]>2000,'Restore calf tissue in the original deficient source bands');
+ assert.ok(removedByBand.reduce((a,b)=>a+b)<80,'Do not remove a substantial previously enveloped volume');
+ assert.equal(restoredTopology.components,1);
+ assert.ok(restoredTopology.triangles<200000);
+}
+
+const insideNative=[...removed].map(layer=>{
+ // Probe one source layer at a time so overlaps are not treated as air.
+ const count=complete.layers.filter(l=>l===layer).length,triangles=new Float32Array(count*9);
+ let j=0;
+ for(let i=0;i<complete.layers.length;i++)if(complete.layers[i]===layer){
+  triangles.set(complete.positions.subarray(i*9,i*9+9),j);j+=9;
+ }
+ return examiner(triangles);
+});
+let nativeWitnesses=0,nativeCovered=0;
+for(let z=220.25;z<365;z+=4.17)for(let y=-131.39;y<-45;y+=3.98)for(let x=-57.56;x<48;x+=4.21){
+ if(insideFinal(x,y,z)||!insideNative.some(inside=>inside(x,y,z)))continue;
+ nativeWitnesses++;nativeCovered+=Number(restoredInside(x,y,z));
+}
+console.log({nativeWitnesses,nativeCovered});
+if(!logOnly){
+ assert.ok(nativeWitnesses>6500,'Previous air must correspond to unrepresented native tissue');
+ assert.equal(nativeCovered,nativeWitnesses,'The new envelope must cover the native witness tissue');
+}
+
+const acquisition=[];
+for(const [view,rotation] of [['DP',0],['Oblique',0],['Lateral',0],['Lateral',25]] as const){
+ const geometry={beam:'vertical' as const,detectorWidthMm:detector.width,detectorHeightMm:detector.height};
+ const before=seatFootOnTable(poseRegionalMesh(updated,region,view,rotation,0,0),geometry).pose;
+ const after=seatFootOnTable(poseRegionalMesh(restored,region,view,rotation,0,0),geometry).pose;
+ let clipped=0;
+ for(let i=0;i<firstTissue*9;i+=3){
+  if(!target.includes(after.layers[Math.floor(i/9)]))continue;
+  const [x,y,z]=after.positions.subarray(i,i+3),m=sid/(sid-z);
+  clipped+=Number(Math.abs(x*m)>=detector.width/2||Math.abs(y*m)>=detector.height/2||z<0);
+ }
+ // At the deliberately malrotated witness, compare the apertures and
+ // attenuation rather than treating clipping as a positioning success.
+ if(rotation===0)assert.equal(clipped,0);
+ const settings={view:'AP' as const,rotation,flexion:0,patientX:0,patientY:0,kVp:preset.exposure.kVp,mAs:preset.exposure.mAs,sidCm,
+ field:{x:0,y:0,...detector},detector:{grid:false,seed:1,quantumNoise:false}};
+ const a=projectElbow(dummy,settings,before,detector),b=projectElbow(dummy,settings,after,detector);
+ assert.deepEqual(a.fieldMask,b.fieldMask);
+ const changed=b.lineIntegral.reduce((n,v,i)=>n+Number(Math.abs(v-a.lineIntegral[i])>.01),0);
+ assert.ok(changed>100,"Shared calf geometry must change the measured exposure");
+ acquisition.push({view,rotation,clipped,changed});
+}
+console.log({acquisition});

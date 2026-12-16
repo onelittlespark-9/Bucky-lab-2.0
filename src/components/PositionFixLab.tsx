@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type AnkleOverlap,type FixPoint} from '../core/position-fix';
+import {POSITION_FIX_CASES,FIX_LIMITS,axialDirection,caseAdjustment,clampAdjustment,fixPosition,type Adjustment,type AnkleOverlap,type FixCoverage,type FixPoint} from '../core/position-fix';
 import './PositionFixLab.css';
 
-type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];ankleOverlap?:AnkleOverlap;pixels:Uint8ClampedArray};
+type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint[];tableSupportMm:number;coverage?:FixCoverage[];ankleOverlap?:AnkleOverlap;pixels:Uint8ClampedArray};
 type Output=Frame|{sequence:number;id:string;error:string};
 type Key=keyof Adjustment;
 type GapAxis='horizontal'|'vertical';
@@ -17,7 +17,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  const drag=useRef<{x:number;y:number;across:number;axial:number;width:number;height:number}|null>(null);
  const p=fixPosition(exercise),wrist=p.region==='Wrist',axialSign=axialDirection(p.region);
  const isAnkleRotation=exercise.id==='ankle-rotation';
- const gapAxis:GapAxis|undefined=exercise.exam==='knee-lateral'?(exercise.control==='angle'?'vertical':'horizontal'):undefined;
+ const gapAxis:GapAxis|undefined=exercise.id==='knee-angle'?'vertical':exercise.id==='knee-rotation'?'horizontal':undefined;
  useEffect(()=>{
   const w=new Worker(new URL('../workers/position-fix.worker.ts',import.meta.url),{type:'module'});
   worker.current=w;
@@ -70,6 +70,17 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  function check(){
   const target=caseAdjustment(exercise,true),key=exercise.control,tolerance=key==='rotation'||key==='angle'?4:9;
   const other=(Object.keys(target) as Key[]).find(k=>k!==key&&Math.abs(movement[k]-target[k])>(k==='rotation'||k==='angle'?5:12));
+  if(exercise.id==='knee-centring'&&!other){
+   const gap=centringOffset(image);
+   if(!gap)return setAnswer('The joint marker is unavailable for this image. Try reloading the exercise.');
+   if(Math.hypot(gap.x,gap.y)<=9)return setAnswer('Close to this model’s worked setup. Check that the necessary anatomy is still included.');
+   return setAnswer('Not yet near this model’s worked setup. The joint is '+(Math.abs(gap.y)>Math.abs(gap.x)?(gap.y>0?'below':'above'):(gap.x>0?'right of':'left of'))+' the field centre. Move the anatomy towards the centre rather than changing its rotation.');
+  }
+  const clipped=image?.coverage?.filter(c=>c.outsideMm>0.001).map(c=>c.label);
+  if(exercise.id==='ankle-lateral-heel'&&!other&&clipped?.length){
+   setAnswer('Not yet near this model’s worked setup. Still cut off: '+clipped.join(' and ')+'. Move the leg towards the top of the image and recheck.');
+   return;
+  }
   setAnswer(other?'Compare the original error with the effect of moving '+OFF_AXIS[other]+'. One adjustment can introduce a second error.':
    Math.abs(movement[key]-target[key])<=tolerance?'Close to this model’s worked setup. Check the landmarks in both images before deciding whether you would repeat.':
    'Not yet near this model’s worked setup. Follow the named landmarks and try a small change in '+OFF_AXIS[key]+'.');
@@ -98,7 +109,9 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
     <FixFrame frame={image} showPoints={reveal} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
     {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':condyleGap(image,gapAxis)}</strong> now; <strong>{condyleGap(reference,gapAxis)}</strong> worked.</p>}
-    {reveal&&exercise.id==='wrist-centring'&&<p data-testid="position-fix-centring-distance">Midcarpal dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
+    {reveal&&exercise.id==='ankle-centring'&&<p data-testid="position-fix-ankle-offset">Talar dot, side to side from the field cross: <strong>{status?'updating…':ankleOffset(image)}</strong> now; <strong>{ankleOffset(reference)}</strong> worked.</p>}
+    {reveal&&(exercise.id==='wrist-centring'||exercise.id==='knee-centring')&&<p data-testid="position-fix-centring-distance">{exercise.id==='wrist-centring'?'Midcarpal':'Knee joint'} dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
+    {reveal&&exercise.id==='ankle-lateral-heel'&&<AnkleCoverage frame={status?undefined:image} testId="position-fix-ankle-live-coverage"/>}
     {reveal&&isAnkleRotation&&<p data-testid="position-fix-ankle-overlap">Sampled tibia–fibula overlap: <strong>{status?'updating…':error?'not available':ankleOverlapLabel(image)}</strong> now; <strong>{ankleOverlapLabel(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>requestMovement({...movement},'Preparing simulated X-ray…')}>Retry image</button></>}
@@ -123,6 +136,9 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
    {isAnkleRotation&&<p>The amber bar shows where the tibia and fibula overlap at one sampled level above the talus. Try turning the whole limb medially, then back, and compare the two images. Check the joint space around the talus as well. The bar isn’t a clinical measurement or a repeat threshold.</p>}
    {gapAxis&&<p>The two dots mark the sampled edges of the model’s femoral condyles. The dashed lines compare their {gapAxis==='horizontal'?'side-to-side positions, not their heights':'heights, not their side-to-side positions'}. The gap is measured on the simulated detector, not on the patient, and isn’t a clinical repeat threshold.</p>}
+   {exercise.id==='ankle-centring'&&<p>The blue dot marks the centre of the model talus’s projected outline bounds, and the white cross marks the field centre. Compare their sideways separation. Move the whole leg, leaving rotation and tube angle unchanged. This is not a measurement of the joint space or a clinical centring target.</p>}
+   {exercise.id==='knee-centring'&&<p>The blue dot is the model’s knee joint estimate. The white cross is the centre of the exposed field. Moving the limb changes where the joint lands; rotating the limb or angling the tube changes the projection instead.</p>}
+   {exercise.id==='ankle-lateral-heel'&&<><p>The dots locate the model’s heel and fifth-metatarsal base. The readout compares their projected edges with the fixed exposure field. These two checks alone do not establish a satisfactory lateral ankle X-ray.</p><AnkleCoverage frame={reference} testId="position-fix-ankle-worked-coverage"/></>}
    <p><a href={exercise.source} target="_blank" rel="noopener noreferrer">Read the positioning evidence</a></p>
    <button type="button" onClick={()=>requestMovement(caseAdjustment(exercise,true))}>Try the worked setup</button></div>
    <FixFrame frame={reference} showPoints showAnkle={isAnkleRotation} gapAxis={gapAxis} label="Worked simulated X-ray"/>
@@ -131,10 +147,27 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <button type="button" onClick={()=>onPractise(exercise.exam)}>Practise this examination in Radiography</button>
  </section>;
 }
-function centringDistance(frame?:Frame){
+function AnkleCoverage({frame,testId}:{frame?:Frame;testId:string}){
+ if(!frame)return <p data-testid={testId}>Checking model coverage…</p>;
+ if(!frame.coverage?.length)return <p data-testid={testId}>Model coverage unavailable.</p>;
+ return <ul data-testid={testId} aria-label="Two projected bone checks">
+  {frame.coverage.map(({label,outsideMm})=><li key={label}>{label}: {outsideMm<=0.001?'within field':`${Math.max(1,Math.round(outsideMm))} mm beyond field`}</li>)}
+ </ul>;
+}
+function ankleOffset(frame?:Frame){
  const [point,target]=frame?.points??[];
  if(!frame||!point||target?.kind!=='target')return 'not available';
- return Math.round(Math.hypot((point.x-target.x)*frame.width,(point.y-target.y)*frame.height))+' mm';
+ const mm=Math.round((point.x-target.x)*frame.width);
+ return mm===0?'0 mm sideways':Math.abs(mm)+' mm to the '+(mm<0?'left':'right');
+}
+function centringOffset(frame?:Frame){
+ const [point,target]=frame?.points??[];
+ if(!frame||!point||target?.kind!=='target')return null;
+ return {x:(point.x-target.x)*frame.width,y:(point.y-target.y)*frame.height};
+}
+function centringDistance(frame?:Frame){
+ const d=centringOffset(frame);
+ return d?Math.round(Math.hypot(d.x,d.y))+' mm':'not available';
 }
 function condylePair(frame?:Frame){
  const [a,b]=frame?.points??[];
@@ -170,7 +203,7 @@ function FixFrame({frame,label,pointer,showPoints,gapAxis,showAnkle}:{frame?:Fra
   const image=ctx.createImageData(frame.width,frame.height);image.data.set(frame.pixels);ctx.putImageData(image,0,0);
  },[frame]);
  return <figure className="position-fix-image"><figcaption>{label}</figcaption>
-  <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} aria-label={label} className={pointer?'position-fix-draggable':''}/>
+  <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} data-table-support-mm={frame?.tableSupportMm.toFixed(3)} aria-label={label} className={pointer?'position-fix-draggable':''}/>
   {gapAxis&&<CondyleGuides frame={frame} axis={gapAxis}/>}
   {showAnkle&&frame?.ankleOverlap&&frame.ankleOverlap.mm>0&&
    <svg className="position-fix-gap-guides position-fix-ankle-guide" data-testid="position-fix-ankle-guide" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">

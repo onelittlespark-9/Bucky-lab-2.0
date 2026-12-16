@@ -42,6 +42,10 @@ export function manifoldJointEnvelope(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:nu
   if(z>0)visit(i-plane);if(z<nz-1)visit(i+plane);
  }
  const base=lowPass(Float32Array.from(outside,v=>1-v),dims),jointField=lowPass(lowPass(base,dims),dims);
+ // The proximal calf is reconstructed from many adjacent muscle surfaces.
+ // Suppress the small ridges in their voxelised union without rounding the
+ // malleoli, heel or toes. Reuse the joint filter, not extra passes that
+ // can erode a thin calf bridge into a through-hole.
  const field=new Float32Array(n);
  for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){
   const i=z*plane+y*nx+x;
@@ -49,7 +53,9 @@ export function manifoldJointEnvelope(solid:Uint8Array,[nx,ny,nz]:Vec3,origin:nu
   // changes are restricted to the envelope surrounding the ankle hinge.
   const r=Math.hypot((origin[0]+x*step-joint[0])*.8,origin[1]+y*step-joint[1],origin[2]+z*step-joint[2]);
   const t=ramp((66-r)/35);
-  field[i]=base[i]+(jointField[i]-base[i])*t*t*(3-2*t);
+  const local=base[i]+(jointField[i]-base[i])*t*t*(3-2*t);
+  const calf=ramp((origin[1]+y*step-joint[1]-46)/34);
+  field[i]=local+(jointField[i]-local)*calf*calf*(3-2*calf);
  }
  return interpolateClosedEnvelope(field,[nx,ny,nz],origin,step);
 }

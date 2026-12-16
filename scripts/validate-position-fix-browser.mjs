@@ -1,12 +1,14 @@
+import {expectStarterCollimation} from './browser-collimation.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
 import {openCollimation} from './browser-collimation.mjs';
 const isWebKit=process.env.BROWSER==='webkit';
+const caseIds=['knee-rotation','knee-angle','knee-centring','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring','ankle-lateral-heel'];
 const target=process.env.POSITION_FIX_DIST??'dist',out=process.env.POSITION_FIX_EVIDENCE??'/tmp/position-fix-browser';
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4199','--strictPort','--bypass-lock','--outDir',target],{stdio:'inherit'});
-const url='http://127.0.0.1:4199';
+const server=process.env.POSITION_FIX_URL?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4199','--strictPort','--bypass-lock','--outDir',target],{stdio:'inherit'});
+const url=process.env.POSITION_FIX_URL??'http://127.0.0.1:4199';
 let browser;
 try{
  await mkdir(out,{recursive:true});
@@ -21,19 +23,33 @@ try{
   await page.locator('[data-learning-area="position-fix"]').click();
   const select=page.getByLabel('Choose a positioning problem'),live=page.getByTestId('position-fix-live'),work=page.getByTestId('position-fix-worked');
   const image=l=>l.evaluate(c=>c.toDataURL());
+  const ankleOffset=page.getByTestId('position-fix-ankle-offset');
+  const dragLive=async(dx,dy)=>{
+   await live.scrollIntoViewIfNeeded();
+   const b=await live.boundingBox(),x=b.x+b.width*.55,y=b.y+b.height*.55;
+   if(width===390&&!isWebKit){
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+   }else{
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:3});await page.mouse.up();
+   }
+  };
   const hasFrame=(test,seq=0)=>page.waitForFunction(([test,seq])=>Number(document.querySelector('[data-testid="'+test+'"]')?.dataset.render)>seq,[test,seq]);
-  for(const id of ['knee-rotation','knee-angle','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring']){
+  for(const id of caseIds){
    await select.selectOption(id);await hasFrame('position-fix-live');
    const original=await image(live),old=Number(await live.getAttribute('data-render'));
    assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
    assert.equal(await page.getByTestId('position-fix-ankle-guide').count(),0);
    assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
    assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
+   assert.equal(await ankleOffset.count(),0);
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
    await page.getByText(/Not yet near this model/).waitFor();
    await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
    assert.notEqual(await image(work),original);
-   if(id.startsWith('knee-')){
+   if(id==='knee-rotation'||id==='knee-angle'){
     const rotation=id==='knee-rotation',axis=rotation?'horizontal':'vertical';
     assert.equal(await page.getByTestId('position-fix-landmark').count(),4);
     const guides=page.getByTestId('position-fix-gap-guides');
@@ -65,6 +81,34 @@ try{
    }else{
     assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
     assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
+   }
+   if(id.startsWith('knee-'))assert.equal(await page.getByTestId('position-fix-landmark').count(),4);
+   if(id==='knee-centring'){
+    const proof=page.getByTestId('position-fix-centring-distance');
+    const liveFrame=page.locator('.position-fix-layout'),workedFrame=page.getByRole('region',{name:'Worked correction'});
+    const cross=l=>l.locator('[aria-label="Exposure field centre"]');
+    const dot=l=>l.locator('[aria-label="Model knee joint region"]');
+    const measure=async()=>(await proof.innerText()).match(/\d+ mm/g)?.map(n=>parseInt(n));
+    const offsets=await measure();
+    assert.ok(offsets?.length===2&&offsets[0]>=70&&offsets[1]<=1);
+    assert.equal(await cross(liveFrame).getAttribute('style'),await cross(workedFrame).getAttribute('style'));
+    assert.notEqual(await dot(liveFrame).getAttribute('style'),await dot(workedFrame).getAttribute('style'));
+    await page.getByText(/joint is below/).waitFor();
+    await page.getByRole('button',{name:'Move cranially',exact:true}).click();
+    await hasFrame('position-fix-live',old);
+    assert.ok((await measure())[0]<offsets[0],'An upward whole-limb move must close the measured gap');
+    const beforeDrag=Number(await live.getAttribute('data-render'));
+    const beforeDistance=(await measure())[0];
+    await dragLive(0,-34);await hasFrame('position-fix-live',beforeDrag);
+    assert.ok((await measure())[0]<beforeDistance,'One-pointer upward drag must move the projected joint towards the cross');
+    const beforeOvershoot=Number(await live.getAttribute('data-render'));
+    const control=page.getByRole('slider',{name:'Cranial / caudal movement'});
+    await control.fill('75');await hasFrame('position-fix-live',beforeOvershoot);
+    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
+    await page.getByText(/joint is above/).waitFor();
+    if(width===390) {
+     await workedFrame.screenshot({path:out+'/knee-centring-worked-phone.png'});
+    }
    }
    if(id==='wrist-centring'){
     const liveLandmarks=page.locator('.position-fix-layout').getByTestId('position-fix-landmark');
@@ -107,6 +151,37 @@ try{
     assert.match(await readout.innerText(),/not in view now/);
     assert.equal(await guide.count(),1,'A clipped live view must hide its overlap bar');
    }else assert.equal(await page.getByTestId('position-fix-ankle-overlap').count(),0);
+   if(id==='ankle-rotation')assert.equal(await page.getByTestId('position-fix-landmark').count(),0);
+   if(id==='ankle-centring'){
+    const liveWrap=page.locator('.position-fix-layout'),workedWrap=page.getByRole('region',{name:'Worked correction'});
+    const mark=l=>l.locator('[aria-label="Model talus bounds centre"]');
+    const target=l=>l.locator('[aria-label="Exposure field centre"]');
+    assert.equal(await target(liveWrap).getAttribute('style'),await target(workedWrap).getAttribute('style'));
+    assert.notEqual(await mark(liveWrap).getAttribute('style'),await mark(workedWrap).getAttribute('style'));
+    const values=async()=>(await ankleOffset.innerText()).match(/\d+ mm/g)?.map(x=>parseInt(x));
+    const d=await values();assert.ok(d?.length===2&&d[0]>55&&d[1]===0);
+    assert.match(await ankleOffset.locator('strong').first().innerText(),/to the right/);
+    if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/ankle-centring-phone.png'});
+    await page.getByRole('button',{name:'Move anatomy left',exact:true}).click();
+    await hasFrame('position-fix-live',old);
+    assert.ok((await values())[0]<d[0],'Moving towards the cross should reduce the horizontal offset');
+    const preOver=Number(await live.getAttribute('data-render'));
+    await page.getByRole('slider',{name:'Side-to-side centring'}).fill('-62');
+    await hasFrame('position-fix-live',preOver);
+    assert.match(await ankleOffset.locator('strong').first().innerText(),/to the left/);
+   }
+   if(id==='ankle-lateral-heel'){
+    const liveCoverage=page.getByTestId('position-fix-ankle-live-coverage'),workedCoverage=page.getByTestId('position-fix-ankle-worked-coverage');
+    const distances=async()=> (await liveCoverage.innerText()).match(/\d+ mm beyond/g)?.map(x=>parseInt(x));
+    const before=await distances();
+    assert.ok(before?.length===2&&before.every(x=>x>=25));
+    assert.equal(await workedCoverage.getByText('within field',{exact:false}).count(),2);
+    await page.getByRole('button',{name:'Move caudally',exact:true}).click();await hasFrame('position-fix-live',old);
+    assert.ok((await distances()).every((x,i)=>x>before[i]));
+    const after=Number(await live.getAttribute('data-render'));
+    await page.getByRole('button',{name:'Move cranially',exact:true}).click();await hasFrame('position-fix-live',after);
+    if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/ankle-heel-phone.png'});
+   }
    if(id==='knee-rotation'&&width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/knee-worked.png'});
    const preWorked=Number(await live.getAttribute('data-render'));
    await page.getByRole('button',{name:'Try the worked setup',exact:true}).click();await hasFrame('position-fix-live',preWorked);
@@ -117,17 +192,8 @@ try{
    await page.getByRole('button',{name:'Reset error',exact:true}).click();await hasFrame('position-fix-live',moved);
    assert.equal(await image(live),original);
   }
-  await live.scrollIntoViewIfNeeded();
-  const b=await live.boundingBox(),x=b.x+b.width*.55,y=b.y+b.height*.55;
   const old=Number(await live.getAttribute('data-render')),original=await image(live);
-  if(width===390&&!isWebKit){
-   const cdp=await page.context().newCDPSession(page);
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-28,y:y+24}]});
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
-  }else{
-   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-28,y+24,{steps:3});await page.mouse.up();
-  }
+  await dragLive(-28,24);
   await hasFrame('position-fix-live',old);
   assert.notEqual(await image(live),original);
   const afterDrag=Number(await live.getAttribute('data-render'));
@@ -136,7 +202,8 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'Practise this examination in Radiography'}).click();
   await page.getByTestId('regional-workspace').waitFor();
-  assert.equal(await page.getByTestId('sim-expose').isDisabled(),true,'Do not carry training adjustments or exposure into the simulator');
+  await expectStarterCollimation(page);
+  assert.equal(await page.locator('canvas[data-render-state=exposed]').count(),0,'Do not carry the training exposure into the simulator');
   const acquisitions=[];
   for(const view of ['AP','Mortise']){
    await page.goto(url);
@@ -157,7 +224,38 @@ try{
    if(width===390)await detector.screenshot({path:out+'/ankle-'+view+'-exposure.png'});
   }
   assert.notEqual(...acquisitions,'AP and mortise must render distinct acquired images');
+  for(const [id,rot,a,y,roomAttr,expected] of [
+   ['knee-rotation',30,-75,-75,'data-knee-support-mm','5.171'],
+   ['wrist-centring',-32,-75,75,'data-distal-arm-support-mm','19.746'],
+  ]){
+   await page.goto(url);await page.getByRole('button',{name:'Learning',exact:true}).click();
+   await page.getByRole('searchbox',{name:'Search learning topics'}).fill('Position Fix');
+   await page.locator('[data-learning-area="position-fix"]').click();
+   await select.selectOption(id);await hasFrame('position-fix-live');
+   const baseline=await image(live);
+   assert.equal(await live.getAttribute('data-table-support-mm'),'0.000');
+   let seq=Number(await live.getAttribute('data-render'));
+   await page.getByRole('slider',{name:'Medial / lateral rotation',exact:true}).fill(String(rot));
+   await hasFrame('position-fix-live',seq);
+   seq=Number(await live.getAttribute('data-render'));
+   await page.getByRole('slider',{name:id==='wrist-centring'?'Proximal / distal movement':'Cranial / caudal movement',exact:true}).fill(String(a));
+   await hasFrame('position-fix-live',seq);
+   assert.notEqual(await image(live),baseline);
+   assert.equal(await live.getAttribute('data-table-support-mm'),expected);
+   await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
+   assert.ok(await page.getByTestId('position-fix-landmark').count()>=2);
+   assert.equal(await work.getAttribute('data-table-support-mm'),'0.000');
+   await page.getByRole('button',{name:'Practise this examination in Radiography'}).click();
+   const room=page.getByTestId('regional-workspace');
+   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
+   assert.equal(await room.getAttribute(roomAttr),'0.000');
+   await expectStarterCollimation(page);
+   await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill(String(rot));
+   await page.getByRole('slider',{name:'Vertical position (mm)',exact:true}).fill(String(y));
+   assert.equal(await room.getAttribute(roomAttr),expected);
+   console.log(width,id,'lesson and room clearance correction match:',expected,'mm');
+  }
   assert.deepEqual(errors,[]);
-  await page.close();console.log(width,'six live cases, corrections, keyboard, drag and fresh radiography verified');
+  await page.close();console.log(width,caseIds.length,'live cases, corrections, keyboard, drag and fresh radiography verified');
  }
-}finally{await browser?.close();server.kill();}
+}finally{await browser?.close();server?.kill();}

@@ -88,7 +88,7 @@ export function ExposureReferenceLibrary({initialId='chest-pa-erect', mode='refe
    <article><h3>Positioning</h3><ul>{entry.positioning.map(x=><li key={x}>{x}</li>)}</ul></article>
    <article><h3>Expected anatomy</h3><ul>{entry.expectedAnatomy.map(x=><li key={x}>{x}</li>)}</ul></article>
    <article><h3>Check for rotation</h3><ul>{entry.rotationChecks.map(x=><li key={x}>{x}</li>)}</ul></article>
-   <article><h3>Image evaluation criteria</h3><ul>{entry.qualityChecks.map(x=><li key={x}>{x}</li>)}</ul></article>
+   <article><h3>Image evaluation criteria</h3><ul>{[...entry.qualityChecks,...(entry.clinicalOnlyQualityChecks??[])].map(x=><li key={x}>{x}</li>)}</ul></article>
   </div>
   {projectionExposure(entry.id)&&<ProjectionExposureDetails key={entry.id} guide={projectionExposure(entry.id)!} compact/>}
   <p className="reference-source-note">{entry.sourceNote}</p>

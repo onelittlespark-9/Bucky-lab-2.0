@@ -1,10 +1,10 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {REVIEW_BANK,REVIEW_STEPS,WORKED_REVIEW,WORKED_STEPS,type ReviewCase} from '../core/platecaann-practice';
-import {ABDOMEN_LATERAL_EDGE_FRACTION} from '../core/learning-evidence';
+import {ABDOMEN_LATERAL_EDGE_FRACTION,PA_REVIEW_LOWER_EDGE_MM} from '../core/learning-evidence';
 import type {ReviewImage} from '../core/learning-radiograph';
 
-function Recon({image,title,onReady,evidence}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'}) {
-  const canvas=useRef<HTMLCanvasElement>(null);
+function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'|'pa-removed'|'pa-edge';detail?:boolean}) {
+  const canvas=useRef<HTMLCanvasElement>(null),detailCanvas=useRef<HTMLCanvasElement>(null);
   const [phase,setPhase]=useState<'loading'|'ready'|'error'>('loading'),[retry,setRetry]=useState(0);
   useEffect(()=>{
     let active=true;
@@ -15,21 +15,37 @@ function Recon({image,title,onReady,evidence}: {image:ReviewImage;title:string;o
       c.width=width;c.height=height;
       const frame=ctx.createImageData(width,height);
       frame.data.set(pixels);ctx.putImageData(frame,0,0);
+      const crop=detailCanvas.current;
+      if(crop){
+        const x=Math.floor(width*.43),y=Math.floor(height*.48);
+        crop.width=Math.ceil(width*.57)-x;crop.height=crop.width;
+        crop.getContext('2d')?.drawImage(c,x,y,crop.width,crop.height,0,0,crop.width,crop.height);
+      }
       setPhase('ready');onReady?.(true);
     }).catch(()=>{if(active){setPhase('error');onReady?.(false);}});
     return ()=>{active=false;};
-  },[image,retry,onReady]);
+  },[image,retry,onReady,detail]);
+  const pa=evidence==='pa-removed'||evidence==='pa-edge';
+  const line=100*PA_REVIEW_LOWER_EDGE_MM/(canvas.current?.height??430);
   return <figure className="recon-figure" data-recon={image} data-state={phase}>
     <figcaption><strong>{title}</strong><small>Simulated plain-film projection · Bucky Lab anatomy</small></figcaption>
     {phase==='loading'&&<p role="status">Reconstructing X-ray…</p>}
     {phase==='error'&&<p role="alert">The simulator image could not load. <button type="button" onClick={()=>{setPhase('loading');setRetry(r=>r+1);}}>Retry X-ray</button></p>}
     <div className="recon-detector-frame">
       <canvas ref={canvas} hidden={phase!=='ready'} role="img" aria-label={title+', simulated X-ray'}/>
-      {evidence&&phase==='ready'&&<svg data-evidence={evidence} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={evidence==='edge'?'Original beam edge':'Region available after opening the lateral jaw'}>
+      {evidence&&!pa&&phase==='ready'&&<svg data-evidence={evidence} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={evidence==='edge'?'Original beam edge':'Region available after opening the lateral jaw'}>
         {evidence==='strip'&&<rect x="0" y="0" width={100*ABDOMEN_LATERAL_EDGE_FRACTION} height="100" fill="#ffc45c" fillOpacity=".13"/>}
         <line x1={100*ABDOMEN_LATERAL_EDGE_FRACTION} x2={100*ABDOMEN_LATERAL_EDGE_FRACTION} y1="0" y2="100" stroke="#ffc45c" strokeWidth="2" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/>
       </svg>}
+      {pa&&phase==='ready'&&<svg data-evidence={evidence} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={evidence==='pa-removed'?'Original inferior field strip omitted in the second acquisition':'Raised lower beam edge'}>
+        {evidence==='pa-removed'&&<rect x="0" y={line} width="100" height={100-line} fill="#ffc45c" fillOpacity=".15"/>}
+        <line x1="0" x2="100" y1={line} y2={line} stroke="#ffc45c" strokeWidth="2" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/>
+      </svg>}
     </div>
+    {detail&&<div className="recon-grain-detail" hidden={phase!=='ready'}>
+      <small>Matched centre detail · enlarged</small>
+      <canvas ref={detailCanvas} data-noise-detail role="img" aria-label={title+', enlarged matching detail'}/>
+    </div>}
   </figure>;
 }
 
@@ -41,11 +57,11 @@ const clinical={
 function Comparison({c}:{c:ReviewCase}){
   const [compare,setCompare]=useState(false),[reference,setReference]=useState(false),[referenceError,setReferenceError]=useState(false);
   const source=c.clinical?clinical[c.clinical]:undefined;
-  const abdomenEvidence=c.id==='abdomen-field';
+  const abdomenEvidence=c.id==='abdomen-field',grainDetail=c.id==='chest-noise',paEvidence=c.id==='chest-lower-field';
   return <div className="recon-compare">
     <button type="button" aria-expanded={compare} onClick={()=>setCompare(v=>!v)}>{compare?'Hide':'Show'} simulator comparison</button>
     {source&&<button type="button" aria-expanded={reference} onClick={()=>{setReferenceError(false);setReference(v=>!v);}}>{reference?'Hide':'Show'} clinical reference</button>}
-    {compare&&<>{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className="recon-layout recon-pair"><Recon image={c.image} title="Original case radiograph" evidence={abdomenEvidence?'edge':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} evidence={abdomenEvidence?'strip':undefined}/></div></>}
+    {compare&&<>{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':undefined}/></div></>}
     {reference&&source&&<figure className="recon-figure"><figcaption><strong>{source.title}</strong><small>Different subject; for anatomy and projection comparison only.</small></figcaption>
       {referenceError?<p role="status">The local reference did not load. Use the source link below.</p>:<img src={'/clinical-reference/'+c.clinical+'.jpg'} alt={source.title} onError={()=>setReferenceError(true)}/>}
       <p><a href={source.sourceUrl} target="_blank" rel="noreferrer">Original by {source.author}</a> · <a href={source.licenceUrl} target="_blank" rel="noreferrer">{source.licence}</a></p>

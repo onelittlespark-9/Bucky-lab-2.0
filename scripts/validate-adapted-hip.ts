@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {Ray,Vector3} from 'three';
+import {Box3,Ray,Vector3} from 'three';
 import {readFile} from 'node:fs/promises';
 import {decodeRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
-import {DETECTOR,detectorLocal,hipBeamPath,hipLandmarks,oppositeHipFemur,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,trolleyPoint,TROLLEY_DECK,turn,type V} from '../src/core/adapted-hip';
+import {DETECTOR,detectorLocal,hipBeamPath,hipDeckCoverage,hipLandmarks,oppositeHipFemur,hipPatientPoint,initialHipSetup,projectHipDetector,referenceHipSetup,setupGeometry,trolleyPoint,TROLLEY_DECK,turn,type V} from '../src/core/adapted-hip';
+import {hipOppositeFemurCoverage} from "../src/core/adapted-hip-femur";
 import {hipDetectorSurface,hipOpticalFrame,renderHipDetector} from "../src/core/adapted-hip-optics";
 import {renderRoomSurface} from "../src/core/room-surface-projection";
 import {roomSurfaceNormals} from "../src/core/room-surface-normals";
@@ -44,6 +45,30 @@ for(const side of ['Left','Right'] as const){
  const alignedPath=hipBeamPath(ref,a,m,opposite);
  assert.ok(alignedPath?.oppositeFemur,'Geometrically centred pose still projects through the opposite femur');
  assert.equal(alignedPath.deck,null);
+ const coverage=hipDeckCoverage(ref,a)!;
+ assert.equal(coverage.total,300*240);
+ assert.equal(coverage.blocked,1684,'A centred beam can miss the deck while its lower panel sightlines hit');
+ assert.equal(coverage.mask[120*300+150],0);
+ assert.ok(coverage.mask.slice(230*300).some(n=>n===1),'Deck must show on lower detector rows');
+ for(const setup of [ref,{...ref,height:650},{...ref,height:900,x:18,z:-22,yaw:15},{...ref,height:970,receiverYaw:ref.receiverYaw+12}]){
+  const g=setupGeometry(setup,side,m),map=hipDeckCoverage(setup,g)!;
+  const deck=new Box3(new Vector3(...TROLLEY_DECK.min),new Vector3(...TROLLEY_DECK.max));
+  const local=(p:V)=>new Vector3(...turn([p[0]-setup.x,p[1]-setup.height,p[2]-setup.z],-setup.yaw));
+  const source=local(g.source),crossing=new Vector3();
+  let checked=0;
+  for(let y=0;y<240;y++)for(let x=0;x<300;x++){
+   const panel=g.centre.map((v,i)=>v+g.horizontal[i]*(x+.5-150)+(i===1?119.5-y:0)) as V;
+   const delta=local(panel).sub(source),testRay=new Ray(source,delta.clone().normalize());
+   const entry=testRay.intersectBox(deck,crossing);
+   const intersects=deck.containsPoint(source)||!!entry&&entry.distanceTo(source)<=delta.length();
+   assert.equal(map.mask[y*300+x],Number(intersects));
+   checked+=Number(intersects);
+  }
+  assert.equal(map.blocked,checked);
+  if(setup.height===650)assert.equal(checked,0);
+  if(setup.height===900)assert.ok(checked>coverage.blocked);
+ }
+
  const origin=new Vector3(...a.source),ray=new Ray(origin,new Vector3(...a.ray)),limit=origin.distanceTo(new Vector3(...a.impact!));
  let independentlyMeasured=Infinity;
  const testPoint=new Vector3();
@@ -68,11 +93,45 @@ for(const side of ['Left','Right'] as const){
  const miss={...ref,receiverY:ref.receiverY+130};
  assert.equal(hipBeamPath(miss,setupGeometry(miss,side,m),m,opposite),null,'An infinite plane hit outside the panel is not checked');
  assert.equal(hipBeamPath(ref,{...a,impact:null},m,opposite),null);
+ assert.equal(hipDeckCoverage(miss,setupGeometry(miss,side,m)),null);
+ assert.equal(hipDeckCoverage(ref,{...a,sid:-1}),null);
  const sign=side==='Left'?1:-1;
  // With mock triangles beyond the panel, the finite segment never reports a hit.
  const surfaceX=a.impact![0]+sign*50+m.midline;
  const fake=new Float32Array([surfaceX,a.impact![2]-200,m.posterior+30,surfaceX,a.impact![2]+300,m.posterior+30,surfaceX,a.impact![2]+50,m.posterior+240]);
  assert.equal(hipBeamPath(ref,a,m,fake)?.oppositeFemur,null);
+ const exact=hipOppositeFemurCoverage(ref,a,m,opposite)!;
+ assert.ok(exact.covered>=16950&&exact.covered<=16953);
+ assert.equal(exact.mask[120*300+150],1);
+ const offCentre={...ref,height:800},offCentreG=setupGeometry(offCentre,side,m);
+ assert.equal(hipBeamPath(offCentre,offCentreG,m,opposite)?.oppositeFemur,null);
+ assert.equal(hipOppositeFemurCoverage(offCentre,offCentreG,m,opposite)?.covered,17104);
+ assert.equal(hipOppositeFemurCoverage(miss,setupGeometry(miss,side,m),m,opposite),null);
+ const vertex=(x:number,y:number,d:number)=>{
+  const world=a.centre.map((v,i)=>v+x*a.horizontal[i]+d*a.towardSource[i]+(i===1?y:0)) as V;
+  const local=turn(world.map((v,i)=>v-[ref.x,ref.height,ref.z][i]) as V,-ref.yaw);
+  return [local[0]+m.midline,local[2],local[1]+m.posterior];
+ };
+ const tri=(depths:number[])=>new Float32Array([...vertex(-65,-40,depths[0]),...vertex(48,-30,depths[1]),...vertex(0,60,depths[2])]);
+ for(const outOfSlab of [tri([-40,-40,-40]),tri([a.sid+40,a.sid+40,a.sid+40])])
+  assert.equal(hipOppositeFemurCoverage(ref,a,m,outOfSlab)?.covered,0,'Bone outside the finite segment is excluded');
+ const spanning=tri([-40,80,100]);
+ assert.ok(hipOppositeFemurCoverage(ref,a,m,spanning)!.covered>0);
+ for(const [s,g,surface] of [[ref,a,opposite],[offCentre,offCentreG,opposite],[ref,a,spanning]] as const){
+  const raster=hipOppositeFemurCoverage(s,g,m,surface)!;
+  const source=new Vector3(...g.source),crossing=new Vector3();
+  const triangles=[];
+  for(let i=0;i<surface.length;i+=9)triangles.push([0,3,6].map(k=>new Vector3(...hipPatientPoint([surface[i+k],surface[i+k+1],surface[i+k+2]],s,m))));
+  for(let y=4;y<240;y+=11)for(let x=3;x<300;x+=13){
+   const panel=g.centre.map((v,i)=>v+g.horizontal[i]*(x+.5-150)+(i===1?119.5-y:0)) as V;
+   const delta=new Vector3(...panel).sub(source),length=delta.length();
+   const testRay=new Ray(source,delta.normalize());
+   const found=triangles.some(([a,b,c])=>{const hit=testRay.intersectTriangle(a,b,c,false,crossing);return !!hit&&hit.distanceTo(source)<=length;});
+   assert.equal(raster.mask[y*300+x],Number(found),side+' opposite femur ray at '+x+','+y);
+  }
+ }
+ console.log(side,'aligned opposite femur detector cells',exact.covered,'of',exact.total,'; central-ray miss still covers 17104');
+
  console.log(side,'aligned ray crosses opposite femur before hip at',alignedPath.oppositeFemur.map(v=>v.toFixed(2)).join(', '),'; raised deck and off-panel cases verified');
 }
 

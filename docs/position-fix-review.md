@@ -84,3 +84,49 @@ image is rendering the measurement shows “updating…” and Check my
 correction is disabled. The same image still supports dragging and
 keyboard adjustment; no changes were made to detector physics, source
 geometry, grading tolerance or the Radiography handoff.
+## Ankle mortise centring: show the direction of the error
+
+In the off-centre case, revealing the worked correction adds a blue
+dot for the centre of the model talus's projected bounds and a white
+cross for the fixed exposure field centre. Both the learner and worked
+frames show the marks, and the feedback reports horizontal offset and
+detector-side direction. Tilting the tube or rotating the leg is not
+part of the worked correction. The separate mortise rotation exercise
+does not gain a centring overlay or a joint-space measurement.
+
+The dot comes from the posed talus triangles used by the actual
+exposure, with the same focal-point projection. The source's left
+talus is registered as `ta2-1448.l` ([FIPAT TA2, p. 53](https://fipat.library.dal.ca/wp-content/uploads/2020/09/FIPAT-TA2-Part-2.pdf#page=33)).
+The centre of those bounds is a model landmark, not a mark on the
+talar dome, a clinical centring point, or a way to judge mortise opening.
+
+In this geometry the starting landmark is 56.74 mm right of centre.
+The worked setup translates the same limb and leaves a 0.07 mm
+horizontal offset. Overcorrecting puts the landmark 75.84 mm left.
+The field mask remains identical. With the same anatomy inputs, the
+first eleven fault/worked frames are byte-identical against the
+previous release, including the initial ankle fault frame and both
+rotation frames. Only the centred ankle worked frame changes, as
+expected from its adjusted shared pose. The regression also checks a
+partial correction and explicitly disables the mark if the talus label
+is unavailable.
+
+## Lateral ankle: heel and fifth-metatarsal base cut off
+
+The seventh exercise starts with the left ankle too low in the fixed
+exposure field. The learner moves the same posed leg towards the top
+of the image, not the tube or the displayed pixels. Rotation, tube
+angle, collimation, detector response and the anatomy source are matched
+between fault and worked example. Trying the opposite direction makes
+the two structures more clipped.
+
+In worked comparison, the live and worked panels show the modeled
+calcaneus and fifth-metatarsal base and the maximum protrusion beyond
+the field edge in millimetres. The first uses the complete calcaneus
+mesh; the second samples the proximal 12 mm of the registered fifth
+metatarsal in native atlas coordinates. In the test case the estimates
+go from 34.24 and 28.14 mm outside to both within the field. This is a
+two-structure educational comparison, not clinical acceptance or a
+numeric repeat threshold. Also review the distal leg, ankle joint and
+overall alignment. See the [Royal College of Radiologists audit
+criteria](https://www.rcr.ac.uk/career-development/audit-quality-improvement/auditlive-radiology-templates/adequacy-of-ankle-radiographs-in-trauma/).
