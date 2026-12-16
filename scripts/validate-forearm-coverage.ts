@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import {FOREARM_OFF_RECEPTOR_MM} from '../src/core/learning-evidence';
 import {readFile} from 'node:fs/promises';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
-import {forearmTarget,intersection,teachingTarget,type Field} from '../src/core/manual-exposure';
+import {forearmEndCoverage,forearmTarget,intersection,teachingTarget,type Field} from '../src/core/manual-exposure';
 import {decodeRegionalMesh,withRegionalEnvelope,poseRegionalMesh,type RegionalRegistration} from '../src/core/regional-mesh';
 import {buildSoftTissueEnvelope} from '../src/core/soft-tissue-envelope';
 import {surfaceTopology} from './pelvis-shared-candidate';
@@ -61,6 +62,30 @@ for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Forearm')){
   console.log(p.id,{rotation,roughness,areaRatio,support,dz,count});
  }
  const neutral=poseRegionalMesh(mesh,'Forearm',p.projection,0,0,0);
+ const guide=teachingTarget(p,neutral,w,h,cfg),ends=guide.forearmEnds;
+ assert.ok(ends);
+ const {elbow,wrist}=ends;
+ assert.ok(elbow.y+elbow.height<wrist.y,'The two native joint-end bands must be separate');
+ for(const [endName,box] of Object.entries(ends)){
+  assert.equal(forearmEndCoverage(box,full,w,h),'fits');
+  const isElbow=endName==='elbow',cutY=isElbow?box.y+5:box.y+box.height-5;
+  const cut=isElbow?{...full,y:cutY,height:h-cutY}:{...full,height:cutY};
+  const other=isElbow?wrist:elbow;
+  assert.ok(intersection(cut,guide.field)/(guide.field.width*guide.field.height)>.95,'High combined overlap can still clip one end');
+  assert.equal(forearmEndCoverage(box,cut,w,h),'clipped');
+  assert.equal(forearmEndCoverage(other,cut,w,h),'fits');
+  const image=projectElbow(dummy,{...cfg,field:cut},neutral,{width:w,height:h});
+  const fullImage=projectElbow(dummy,cfg,neutral,{width:w,height:h});
+  assert.ok(fullImage.lineIntegral.some((v,i)=>{
+   const x=i%w+.5,y=Math.floor(i/w)+.5;
+   return v>.2&&!image.fieldMask[i]&&x>=box.x&&x<box.x+box.width&&y>=box.y&&y<box.y+box.height;
+  }),'A high-overlap cut must lose real attenuating rays at the named end');
+  assert.equal(forearmEndCoverage(box,{...full,y:other.y,height:other.height},w,h),'outside-field');
+  const moved=poseRegionalMesh(mesh,'Forearm',p.projection,0,0,isElbow?100:-100);
+  const translated=teachingTarget(p,moved,w,h,cfg).forearmEnds!;
+  assert.equal(forearmEndCoverage(translated[isElbow?'elbow':'wrist'],full,w,h),'off-receptor');
+  console.log(p.id,endName,{box,cut,overlap:intersection(cut,guide.field)/(guide.field.width*guide.field.height)});
+ }
  const target=forearmTarget(p,neutral,w,h,cfg);
  assert.ok(target,'Forearm joint labels loaded');
  assert.equal(intersection(full,target),target.width*target.height,'Both joints, the complete shafts and their teaching margin must fit at the default position');
@@ -84,6 +109,19 @@ for(const p of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Forearm')){
  const moved=poseRegionalMesh(mesh,'Forearm',p.projection,0,15,25);
  const movedTarget=teachingTarget(p,moved,w,h,{...cfg,patientX:15,patientY:25}).field;
  assert.ok(movedTarget.x>target.x+12&&movedTarget.y<target.y-20,'The aid must follow the actual positioned bones');
+ if(p.id==='forearm-ap'){
+  const y=FOREARM_OFF_RECEPTOR_MM;
+  const displaced=poseRegionalMesh(mesh,'Forearm',p.projection,0,0,y);
+  const manual={...cfg,patientY:y};
+  const box=forearmTarget(p,displaced,w,h,manual);
+  assert.ok(box&&box.y<-16&&box.y+box.height<h,'The elbow end exceeds the receptor, not the wrist');
+  const before=projectElbow(dummy,manual,displaced,{width:w,height:h});
+  assert.deepEqual(before.fieldMask,exposed.fieldMask);
+  assert.ok(before.fieldMask.every(v=>v===1),'No jaw closed in either lesson exposure');
+  const top=(v:Float32Array)=>v.slice(0,w*18).reduce((n,a)=>n+Number(a>.2),0);
+  assert.ok(top(before.lineIntegral)>200&&top(before.lineIntegral)>1.5*top(exposed.lineIntegral),'The cut at the receptor edge must come from positioning');
+  console.log('Forearm knowledge check',{offReceptorY:box.y,topBandBefore:top(before.lineIntegral),topBandAfter:top(exposed.lineIntegral)});
+ }
  const close=forearmTarget(p,neutral,w,h,{...cfg,sidCm:70});
  assert.ok(close&&close.height>target.height,'The same target must respond to acquisition magnification');
  console.log(p.id,'complete joint target',target,'previously cropped tissue pixels',nearElbow.excluded,nearWrist.excluded);

@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {BoxGeometry} from 'three';
@@ -68,3 +69,38 @@ for(const v of ['AP','Mortise','Lateral'])for(const f of [-35,-15,0,25,45,60]){
 }
 
 console.log('Validated one closed ankle envelope with',triangles,'triangles across 18 view/pose combinations');
+
+// A fixed source-frame checksum protects the lower ankle, heel and toes from
+// calf smoothing. It covers complete faces at least 6 mm below the blend.
+const skin=modern.positions.subarray(m.positions.length);
+const distal:number[]=[];
+for(let i=0;i<skin.length;i+=9)
+ if(Math.max(skin[i+1],skin[i+4],skin[i+7])<h.pivot[1]+40)
+  for(let k=0;k<9;k++)distal.push(skin[i+k]);
+const bytes=Buffer.alloc(distal.length*4);
+distal.forEach((v,i)=>bytes.writeFloatLE(v,i*4));
+assert.equal(distal.length/9,30846);
+assert.equal(createHash('sha256').update(bytes).digest('hex'),'c644144bdb2c640b6e789696d42617f324fe753f890eea3c27c62c097758c0e0');
+
+for(const [view,limit,minWidth,maxWidth] of [
+ ['AP',.047,68,93],['Mortise',.045,66,88],['Lateral',.047,70,93],
+] as const){
+ const {positions}=poseRegionalMesh(modern,'Ankle',view,0,0,0,0,h.distalLayers,h.pivot,h.axis,h.distalDirection);
+ const start=Math.ceil(h.pivot[1]+57),last=Math.floor(h.pivot[1]+133);
+ const lo=Array<number>(last-start+1).fill(Infinity),hi=lo.map(()=>-Infinity);
+ // Intersect the triangle edges with 1 mm cross-sections. Curvature noise
+ // should fall without erasing the width of the existing calf silhouette.
+ for(let i=m.positions.length;i<positions.length;i+=9)for(let k=0;k<9;k+=3){
+  const a=i+k,b=i+(k+3)%9,x=positions[a],y=positions[a+1],dy=positions[b+1]-y;
+  if(!dy)continue;
+  for(let row=Math.max(start,Math.ceil(Math.min(y,y+dy)));row<=Math.min(last,Math.floor(Math.max(y,y+dy)));row++){
+   const q=x+(positions[b]-x)*(row-y)/dy,j=row-start;
+   lo[j]=Math.min(lo[j],q);hi[j]=Math.max(hi[j],q);
+  }
+ }
+ const widths=hi.map((x,i)=>x-lo[i]);
+ assert.ok(widths.every(w=>w>=minWidth&&w<=maxWidth));
+ const noise=Math.sqrt([lo,hi].reduce((sum,r)=>sum+r.slice(1,-1).reduce((acc,x,j)=>acc+(r[j]-2*x+r[j+2])**2,0),0)/(2*(lo.length-2)));
+ assert.ok(noise<limit,view+' calf contour has visible high-frequency stepping');
+ console.log(view,'calf contour RMS',noise,'mm');
+}

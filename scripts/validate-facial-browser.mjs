@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const reference=process.env.FACE_BASELINE_DIST;
 const detectorOnly=process.env.FACE_DETECTOR_ONLY==='1';
@@ -46,7 +46,7 @@ try{
     const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
     const wait=state=>page.waitForFunction(s=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState===s},state,{timeout:60000});
     await wait('positioning');
-    await expectClosedCollimation(page);
+    await expectStarterCollimation(page);
     const beforeEye=await snap(eye);
     await save('eye',beforeEye);
     await openCollimation(page);

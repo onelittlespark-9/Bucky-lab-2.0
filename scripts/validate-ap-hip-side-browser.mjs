@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium,webkit} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const base=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4193';
 const server=process.env.BUCKY_BASE_URL?null:spawn(process.execPath,
@@ -38,12 +38,12 @@ try{
    assert.ok(Number(await canvas.getAttribute('data-attenuating-pixels'))>15000);
    return await frame();
   };
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
   assert.equal(await left.getAttribute('aria-pressed'),'true');
   await current('positioning');const leftSetup=await frame();
   const leftFilm=await shoot('Left');
   await right.click();
-  await expectClosedCollimation(page);await current('positioning');
+  await expectStarterCollimation(page);await current('positioning');
   assert.equal(await label.count(),0,'A side switch must clear the old exposure');
   assert.equal(await right.getAttribute('aria-pressed'),'true');
   assert.notEqual(await frame(),leftSetup,'The selected side changes the posed source');
@@ -52,7 +52,7 @@ try{
   await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
   await page.getByRole('button',{name:'Start fresh manual attempt',exact:true}).click();
   assert.equal(await right.getAttribute('aria-pressed'),'true');
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
   await page.getByRole('slider',{name:'Patient rotation (°)',exact:true}).fill('15');
   await shoot('Right');
   await page.getByLabel('Image evidence and rationale').fill('Model test of side and whole-patient rotation.');
@@ -62,7 +62,7 @@ try{
   assert.match(await review.innerText(),/Whole-patient rotation 15°/);
   assert.match(await review.innerText(),/does not assess independent femoral rotation/);
   await left.click();
-  await expectClosedCollimation(page);await current('positioning');
+  await expectStarterCollimation(page);await current('positioning');
   assert.equal(await label.count(),0);assert.equal(await review.count(),0);
   assert.equal(await frame(),leftSetup,'Returning to the left restores the original neutral patient pose');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));

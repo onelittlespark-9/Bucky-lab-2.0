@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const before=process.env.CHEST_EXTERIOR_BASELINE;
 assert.ok(before,'CHEST_EXTERIOR_BASELINE must be the exact prior production build');
@@ -30,7 +30,7 @@ try{
    await exams.locator('.area-card').filter({has:page.getByText(name,{exact:true})}).click();
    const room=page.getByTestId('room-3d-canvas'),workspace=page.getByTestId('regional-workspace');
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    assert.equal(await workspace.getAttribute('data-anatomy-source'),id==='lat'?'atlas':'radregistry-credited-candidate');
    const full=page.getByRole('button',{name:'Full patient surface',exact:true});
    const roomCode=await room.evaluate(c=>c.toDataURL());

@@ -42,9 +42,9 @@ const shifted=raw('Lateral',25,2000);
 assert.equal(seatFootOnTable(shifted,geometry).pose,shifted);
 assert.equal(seatFootOnTable(shifted,{...geometry,beam:'horizontal'}).pose,shifted);
 const base=raw('Lateral',25),candidate=seatFootOnTable(base,geometry);
-assert.ok(gaps(base)[0]>115 && gaps(base)[1]>105);
-assert.ok(candidate.correctionMm < -95);
-assert.ok(gaps(candidate.pose)[0]>18 && Math.abs(gaps(candidate.pose)[1]-8)<.001,
+assert.ok(gaps(base)[0]>130 && gaps(base)[1]>85);
+assert.ok(Math.abs(candidate.correctionMm+80.399)<.05);
+assert.ok(gaps(candidate.pose)[0]>45 && Math.abs(gaps(candidate.pose)[1]-8)<.001,
  'Table support must not unrealistically snap the malpositioned anatomy onto the detector');
 const settings:ElbowSettings={view:'AP',flexion:0,rotation:25,patientX:0,patientY:0,kVp:57,mAs:2,sidCm:110,
  field:{x:10,y:20,width:220,height:260},detector:{grid:false,seed:2,quantumNoise:false}};

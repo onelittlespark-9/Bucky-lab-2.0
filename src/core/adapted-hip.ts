@@ -155,3 +155,33 @@ export function hipBeamPath(setup:HipSetup,g:HipGeometry,m:HipLandmarks,opposite
  return {deck:point(deck),oppositeFemur:point(oppositeFemur)};
 }
 export type HipBeamPath=ReturnType<typeof hipBeamPath>;
+
+/** Model the deck only, along the finite sightline from the focal spot to
+ * each 1 mm receptor cell centre. This is not a collimated exposure. */
+export function hipDeckCoverage(setup:HipSetup,g:HipGeometry){
+ if(!g.impact||g.sid<=0)return null;
+ const hit=detectorLocal(g.impact,g),{width,height}=DETECTOR;
+ if(Math.abs(hit[0])>width/2||Math.abs(hit[1])>height/2)return null;
+ const o=turn(sub(g.source,[setup.x,setup.height,setup.z]),-setup.yaw);
+ const centre=turn(sub(g.centre,g.source),-setup.yaw),across=turn(g.horizontal,-setup.yaw);
+ const d:V=[0,0,0],mask=new Uint8Array(width*height);
+ let blocked=0,path='';
+ for(let row=0;row<height;row++){
+  d[1]=centre[1]+height/2-row-.5;
+  let from=-1,last=-1;
+  for(let col=0;col<width;col++){
+   const offset=col+.5-width/2;
+   d[0]=centre[0]+offset*across[0];d[2]=centre[2]+offset*across[2];
+   if(firstBoxHit(o,d,1,TROLLEY_DECK.min,TROLLEY_DECK.max)===null)continue;
+   mask[row*width+col]=1;blocked++;
+   if(from<0)from=col;last=col;
+  }
+  // A finite rectangular deck projects to a convex silhouette on the
+  // near receptor. Contiguous runs also keep the SVG small on phones.
+  if(from>=0){
+   const len=last-from+1;
+   path+='M'+(from-width/2)+' '+(row-height/2)+'h'+len+'v1h-'+len+'Z';
+  }
+ }
+ return {blocked,total:width*height,mask,path};
+}

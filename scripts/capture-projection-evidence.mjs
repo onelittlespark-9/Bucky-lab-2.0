@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions.ts';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url=process.env.BUCKY_BASE_URL||'http://127.0.0.1:4177';
 const output=process.env.BUCKY_EVIDENCE_DIR||'browser-artifacts/projection-evidence';
@@ -63,7 +63,7 @@ try{
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
    const eye=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='positioning');
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    entry.positioning=await save(eye,p.id+'-positioning');
    const dock=page.getByTestId('exposure-dock');
    entry.technique=(await dock.locator('.exposure-dock-info').innerText()).split('\n').slice(0,3).join(' · ');

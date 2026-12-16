@@ -1,9 +1,11 @@
+import {detectorSampleBounds} from './detector-aperture';
+import {smoothLateralCervicalDisplay} from './cervical-detector-display';
 import {parseAbdomenLandmarks,type AbdomenLandmark} from './abdomen-field-guide';
 import type {RegionalMesh} from './regional-mesh';
 import {densityRegionSlug,type RegisteredDensityRegion} from './registered-density-regions';
 import type {ElbowSettings} from './mesh-elbow';
 import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
-import {simulateDetector} from './detector-physics';
+import {detectorPrimaryTransmission,simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
 import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
 import {DENSITY_ROOM_CONTEXT_DIR,DENSITY_ROOM_CONTEXT_FRAME,densitySourcePoint} from './density-source-frame';
@@ -96,6 +98,27 @@ export function sampleRegisteredHU(hu:Int16Array,nx:number,ny:number,nz:number,x
  const ab=a+fy*(b-a),cd=c+fy*(d-c);
  return ab+fz*(cd-ab);
 }
+// Interpolate the existing per-voxel coefficients, not a fictional material
+// created by averaging HU across an abrupt boundary before classification.
+// The table maps every signed 16-bit HU value to the existing clamped model.
+function attenuationLookup(table:Float32Array){
+ return Float32Array.from({length:65536},(_,i)=>table[Math.max(0,Math.min(4095,i-32768+1024))]);
+}
+function sampleAttenuation(hu:Int16Array,nx:number,ny:number,nz:number,x:number,y:number,z:number,tables:Float32Array[],sum:Float64Array){
+ x=Math.min(nx-1,Math.max(0,x));y=Math.min(ny-1,Math.max(0,y));z=Math.min(nz-1,Math.max(0,z));
+ const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z),row=nx,plane=nx*ny,i=(iz*ny+iy)*nx+ix;
+ const dx=ix+1<nx?1:0,dy=iy+1<ny?row:0,dz=iz+1<nz?plane:0,fx=x-ix,fy=y-iy,fz=z-iz;
+ const a=hu[i]+32768,b=hu[i+dx]+32768,c=hu[i+dy]+32768,d=hu[i+dy+dx]+32768;
+ const e=hu[i+dz]+32768,f=hu[i+dz+dx]+32768,g=hu[i+dz+dy]+32768,h=hu[i+dz+dy+dx]+32768;
+ if(a===b&&a===c&&a===d&&a===e&&a===f&&a===g&&a===h){
+  sum[0]+=tables[0][a];sum[1]+=tables[1][a];sum[2]+=tables[2][a];return;
+ }
+ for(let k=0;k<3;k++){
+  const s=tables[k],ab=s[a]+fx*(s[b]-s[a]),cd=s[c]+fx*(s[d]-s[c]),ef=s[e]+fx*(s[f]-s[e]),gh=s[g]+fx*(s[h]-s[g]);
+  const lo=ab+fy*(cd-ab),hi=ef+fy*(gh-ef);
+  sum[k]+=lo+fz*(hi-lo);
+ }
+}
 export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:number){
  const d=p.density,[nx,ny,nz]=d.dimensions,n=w*h,mask=new Uint8Array(n),line=new Float32Array(n),signal=new Float32Array(n),sid=Math.max(700,(s.sidCm??110)*10),tan=Math.tan((s.tubeAngleDeg??0)*Math.PI/180);
  const spectrum=chestSpectrum(s.kVp),tables=spectrum.map(e=>Float32Array.from({length:4096},(_,i)=>{
@@ -107,16 +130,25 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   const mineral=Math.max(0,hu-100)/1000;
   return e.soft*(1+Math.min(hu,100)/1000)+mineral*Math.max(0,e.cortex-e.soft);
  }));
- const f=s.field,dims=d.dimensions;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  if(x<f.x||x>=f.x+f.width||y<f.y||y>=f.y+f.height)continue;
+ // Qualify this change one registered region at a time. Spine and pelvis
+ // still take the old path; there are no changes to the volume or patient.
+ const mixing=d.region==='Abdomen'?tables.map(attenuationLookup):null,sum=new Float64Array(3);
+ const {x0,y0,x1,y1}=detectorSampleBounds(s.field,w,h),dims=d.dimensions;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
   const i=y*w+x;mask[i]=1;const {a,b}=abdomenRayPose(p,x+.5-w/2,h/2-y-.5,sid,tan),v=b.map((q,k)=>q-a[k]);
   let lo=0,hi=1;
   for(let k=0;k<3;k++){if(Math.abs(v[k])<1e-9){if(a[k]<-.5||a[k]>dims[k]-.5){hi=-1;break;}}else{const t0=(-.5-a[k])/v[k],t1=(dims[k]-.5-a[k])/v[k];lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}
   if(hi>lo){
    const distance=Math.hypot(sid,x+.5-w/2,h/2-y-.5+sid*tan)*(hi-lo),steps=Math.max(1,Math.ceil(distance/2)),dt=(hi-lo)/steps,mm=distance/steps;
    let t0=0,t1=0,t2=0;
-   for(let j=0;j<steps;j++){
+   if(mixing){
+    sum.fill(0);
+    for(let j=0;j<steps;j++){
+     const t=lo+(j+.5)*dt;
+     sampleAttenuation(d.hu,nx,ny,nz,a[0]+v[0]*t,a[1]+v[1]*t,a[2]+v[2]*t,mixing,sum);
+    }
+    t0=sum[0];t1=sum[1];t2=sum[2];
+   }else for(let j=0;j<steps;j++){
     const t=lo+(j+.5)*dt;
     const hu=sampleRegisteredHU(d.hu,nx,ny,nz,a[0]+v[0]*t,a[1]+v[1]*t,a[2]+v[2]*t);
     const index=Math.max(0,Math.min(4095,Math.round(hu)+1024));t0+=tables[0][index];t1+=tables[1][index];t2+=tables[2][index];
@@ -126,7 +158,12 @@ export function projectAbdomenDensity(p:AbdomenPose,s:ElbowSettings,w:number,h:n
   }
   signal[i]=relativeDetectorFluence(line[i],s.mAs,s.sidCm??110);
  }
- const response=s.detector?simulateDetector(line,mask,w,h,{...s.detector,incidentCounts:Math.max(1,14000*s.mAs/3*Math.pow(180/(s.sidCm??110),2)*Math.pow(s.kVp/100,1.5))}):null;
+ const incidentCounts=Math.max(1,14000*s.mAs/3*Math.pow(180/(s.sidCm??110),2)*Math.pow(s.kVp/100,1.5));
+ const response=s.detector?simulateDetector(line,mask,w,h,{...s.detector,incidentCounts}):null;
  const displayLine=response?.displayLine??line;
- return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage(d.region??'Abdomen',displayLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
+ // Only the registered lateral cervical route opts into transmitted
+ // scatter. AP and any other density route keep their exact display path.
+ const imageLine=d.region==='Cervical spine'&&response&&s.detector?.scatterModel==='transmitted-single-scatter'&&s.detector.quantumNoise!==false
+  ?smoothLateralCervicalDisplay(response,line,mask,w,h,incidentCounts*detectorPrimaryTransmission(s.detector.grid)):displayLine;
+ return {width:w,height:h,surface:new Uint8ClampedArray(n*4),radiograph:processRegionalImage(d.region??'Abdomen',imageLine,line,mask,w,h,response?.expectedLine??line),lineIntegral:line,displayLine,fieldMask:mask,detectorSignal:signal,detectorResponse:response};
 }

@@ -3,12 +3,12 @@ import{RADIOGRAPHIC_POSITIONS,type RadiographicPosition}from'./radiographic-posi
 export interface ExposureReferenceEntry{
  id:string;region:string;projection:string;title:string;
  centringPoint:string;areaOfInterest:string;expectedAnatomy:string[];
- rotationChecks:string[];qualityChecks:string[];positioning:string[];
+ rotationChecks:string[];qualityChecks:string[];clinicalOnlyQualityChecks?:string[];positioning:string[];
  exposure:{kVp:number;mAs:number;sidCm:number;grid:boolean;aec:boolean};
  positionImage?:string;collimationImage?:string;sourceNote:string;
 }
 
-type Guidance={centringPoint:string;areaOfInterest:string;expectedAnatomy:string[];rotationChecks:string[];qualityChecks:string[]};
+type Guidance={centringPoint:string;areaOfInterest:string;expectedAnatomy:string[];rotationChecks:string[];qualityChecks:string[];clinicalOnlyQualityChecks?:string[]};
 
 const generic=(p:RadiographicPosition):Guidance=>({
  centringPoint:'Centre to the middle of the requested anatomy using palpable external landmarks.',
@@ -19,7 +19,7 @@ const generic=(p:RadiographicPosition):Guidance=>({
 });
 
 const G:Record<string,Partial<Guidance>>={
- 'chest-pa-erect':{centringPoint:'MSP at approximately T7, around the inferior angle of the scapulae.',areaOfInterest:'Both lungs from apices to costophrenic angles, including lateral chest margins, hila and cardiac silhouette.',expectedAnatomy:['Both lung fields','Apices and costophrenic angles','Trachea and hila','Cardiac and mediastinal contours','Ribs, clavicles and thoracic spine'],rotationChecks:['Medial clavicular heads should be approximately equidistant from the thoracic spinous processes.','Thoracic cage should be symmetric without one hemithorax appearing markedly wider.'],qualityChecks:['Scapulae projected largely clear of the lungs.','Adequate inspiration, normally demonstrated by good lung expansion.','Apices and both costophrenic angles included.','Thoracic vertebrae are faintly visible through the heart/mediastinum without overexposure.']},
+ 'chest-pa-erect':{centringPoint:'MSP at approximately T7, around the inferior angle of the scapulae.',areaOfInterest:'Both lungs from apices to costophrenic angles, including lateral chest margins, hila and cardiac silhouette.',expectedAnatomy:['Both lung fields','Apices and costophrenic angles','Trachea and hila','Cardiac and mediastinal contours','Ribs, clavicles and thoracic spine'],rotationChecks:['Medial clavicular heads should be approximately equidistant from the thoracic spinous processes.','Thoracic cage should be symmetric without one hemithorax appearing markedly wider.'],qualityChecks:['Scapulae projected largely clear of the lungs.','Apices and both costophrenic angles included.','Thoracic vertebrae are faintly visible through the heart/mediastinum without overexposure.'],clinicalOnlyQualityChecks:['Assess inspiratory effort by reviewing lung expansion on a clinical PA image.']},
  'chest-ap':{centringPoint:'MSP at approximately T7.',areaOfInterest:'Entire thorax including both apices and costophrenic angles.',expectedAnatomy:['Both lungs','Heart and mediastinum','Hila','Diaphragms and costophrenic angles'],rotationChecks:['Medial clavicles should be approximately equidistant from the spine.','Check thoracic symmetry.']},
  'chest-lateral-erect':{centringPoint:'Mid-coronal plane at approximately T7.',areaOfInterest:'Entire lungs from apices to posterior costophrenic angles.',expectedAnatomy:['Retrosternal clear space','Heart','Hila','Posterior ribs','Costophrenic angles'],rotationChecks:['Posterior ribs should be close to superimposed.','Sternum should be seen in profile.']},
  'abdomen-ap-supine':{centringPoint:'MSP at the level of the iliac crests.',areaOfInterest:'Abdomen from the upper abdomen to the symphysis pubis, adjusted to the clinical indication.',expectedAnatomy:['Bowel gas pattern','Renal outlines when visible','Psoas margins','Lumbar spine','Pelvic structures'],rotationChecks:['Spinous processes should be centred within vertebral bodies and iliac wings should be reasonably symmetric.']},
@@ -62,7 +62,7 @@ const G:Record<string,Partial<Guidance>>={
 function build(p:RadiographicPosition):ExposureReferenceEntry{
  const g={...generic(p),...(G[p.id]??{})} as Guidance;
  const images={positionImage:`/reference/${p.id}-position.svg`,collimationImage:`/reference/${p.id}-collimation.svg`};
- return{id:p.id,region:p.region,projection:p.projection,title:`${p.region} · ${p.projection}`,centringPoint:g.centringPoint,areaOfInterest:g.areaOfInterest,expectedAnatomy:g.expectedAnatomy,rotationChecks:g.rotationChecks,qualityChecks:g.qualityChecks,positioning:p.patientInstructions.length?p.patientInstructions:p.pose.notes.length?p.pose.notes:['Position the patient according to the selected projection and keep the required anatomy close to the receptor.'],exposure:{kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,grid:!!p.exposure.grid,aec:!!p.exposure.aec},...images,sourceNote:'Positioning criteria are paraphrased from standard radiographic positioning guidance, including Clark’s Positioning in Radiography. Exposure factors are Bucky Lab departmental examples for an average adult and are not a universal clinical technique chart.'};
+ return{id:p.id,region:p.region,projection:p.projection,title:`${p.region} · ${p.projection}`,centringPoint:g.centringPoint,areaOfInterest:g.areaOfInterest,expectedAnatomy:g.expectedAnatomy,rotationChecks:g.rotationChecks,qualityChecks:g.qualityChecks,clinicalOnlyQualityChecks:g.clinicalOnlyQualityChecks,positioning:p.patientInstructions.length?p.patientInstructions:p.pose.notes.length?p.pose.notes:['Position the patient according to the selected projection and keep the required anatomy close to the receptor.'],exposure:{kVp:p.exposure.kVp,mAs:p.exposure.mAs,sidCm:p.exposure.sidCm,grid:!!p.exposure.grid,aec:!!p.exposure.aec},...images,sourceNote:'Positioning criteria are paraphrased from standard radiographic positioning guidance, including Clark’s Positioning in Radiography. Exposure factors are Bucky Lab departmental examples for an average adult and are not a universal clinical technique chart.'};
 }
 export const EXPOSURE_REFERENCE_LIBRARY=RADIOGRAPHIC_POSITIONS.map(build);
 export function exposureReference(id:string){return EXPOSURE_REFERENCE_LIBRARY.find(x=>x.id===id)??EXPOSURE_REFERENCE_LIBRARY[0]}

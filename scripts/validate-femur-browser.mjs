@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const base=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4177';
 const original=process.env.FEMUR_BASELINE_URL,output=process.env.FEMUR_EVIDENCE_DIR??'/tmp/femur-browser';
@@ -21,7 +21,7 @@ try{
    await page.locator('.exam-selection .area-card').filter({has:page.getByText(region,{exact:true})}).click();
    await page.locator('.exam-selection .area-card').filter({has:page.getByText(projection,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0,null,{timeout:60000});
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
   }
   async function eye(){
    await page.getByRole('button',{name:'Tube’s-eye only',exact:true}).click();
@@ -65,7 +65,7 @@ try{
    await distal.click();
    assert.equal(await distal.getAttribute('aria-pressed'),'true');
    assert.equal(await page.getByRole('slider',{name:'Vertical position (mm)'}).inputValue(),'105');
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
    await capture(inspect,key+'-distal-eye');await expose();
    assert.ok(await save.isEnabled());
    const second=await capture(inspect,key+'-distal-ray');
