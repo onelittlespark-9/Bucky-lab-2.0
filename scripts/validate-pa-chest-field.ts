@@ -95,14 +95,14 @@ assert.deepEqual(firstReview,wide);
 assert.deepEqual({...secondReview,height:h},firstReview,'Only the lower edge can change');
 assert.equal(secondReview.height,PA_REVIEW_LOWER_EDGE_MM);
 const teaching=check(secondReview);
-assert.ok(teaching.allLungsFit&&teaching.belowLungsMm!>4&&teaching.belowLungsMm!<8);
+assert.ok(teaching.allLungsFit&&teaching.belowLungsMm!>6&&teaching.belowLungsMm!<8);
 const beam=(field:typeof wide)=>projectElbow({triangles:[],medial:[0,0,0],lateral:[1,0,0]},{...s,field},pose,{width:w,height:h});
-const open=beam(firstReview),narrow=beam(secondReview);
+const open=beam(firstReview),learningTight=beam(secondReview);
 let retained=0;
- for(let i=0;i<narrow.fieldMask.length;i++){
+ for(let i=0;i<learningTight.fieldMask.length;i++){
   const inside=Math.floor(i/w)+.5<PA_REVIEW_LOWER_EDGE_MM;
-  assert.equal(narrow.fieldMask[i],Number(inside));
-  if(inside){assert.equal(narrow.lineIntegral[i],open.lineIntegral[i]);retained++;}
+  assert.equal(learningTight.fieldMask[i],Number(inside));
+  if(inside){assert.equal(learningTight.lineIntegral[i],open.lineIntegral[i]);retained++;}
  }
  assert.ok(retained>0&&retained<w*h);
  console.log('Matched PA learner pair preserves known lung bounds and primary rays; only lower field changes.');

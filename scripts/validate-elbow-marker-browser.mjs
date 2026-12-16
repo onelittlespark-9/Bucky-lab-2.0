@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
-import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
+import {closeCollimationForComparison,expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 const web=process.env.BROWSER==='webkit',port=web?4207:4208,url='http://127.0.0.1:'+port;
 const out=process.env.ELBOW_MARKER_EVIDENCE??'browser-artifacts';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort','--bypass-lock','--outDir',process.env.ELBOW_MARKER_DIST??'dist'],{stdio:'inherit'});
@@ -29,6 +29,7 @@ try{
   for(const [placing,fieldWidth,fieldHeight,count] of [[false,170,150,0],[true,170,150,0],[true,260,170,57],[true,260,200,72]]){
    await enter(view);
    if(placing){
+    await closeCollimationForComparison(page);
     await select.selectOption('upper-left');await preview.waitFor();
     assert.equal(await preview.locator('rect').count(),2);
     assert.ok(await page.getByTestId('sim-expose').isDisabled(),'A marker never opens the jaws');

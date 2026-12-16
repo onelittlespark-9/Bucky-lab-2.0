@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 const url=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4173';
 const baseline=process.env.HAND_BASELINE_URL,out=process.env.HAND_EVIDENCE_DIR;
@@ -26,7 +26,7 @@ try{
    await page.locator('.exam-selection .area-card').filter({has:page.getByText(region,{exact:true})}).click();
    await page.locator('.exam-selection .area-card').filter({has:page.getByText(projection,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>400);
-   await expectClosedCollimation(page);
+   await expectStarterCollimation(page);
   };
   const run=async(base,region,projection,id,rotation=0,x=0,y=0)=>{
    await open(base,region,projection);

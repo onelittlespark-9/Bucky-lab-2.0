@@ -249,8 +249,7 @@ try{
    const room=page.getByTestId('regional-workspace');
    await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
    assert.equal(await room.getAttribute(roomAttr),'0.000');
-   assert.equal(await page.getByLabel('Collimation width (mm)',{exact:true}).inputValue(),'0');
-   assert.equal(await page.getByTestId('sim-expose').isDisabled(),true);
+   await expectStarterCollimation(page);
    await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill(String(rot));
    await page.getByRole('slider',{name:'Vertical position (mm)',exact:true}).fill(String(y));
    assert.equal(await room.getAttribute(roomAttr),expected);

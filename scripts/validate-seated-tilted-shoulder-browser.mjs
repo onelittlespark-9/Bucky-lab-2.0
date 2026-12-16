@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 const web=process.env.BROWSER==='webkit',port=web?'4211':'4212',url='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',port,'--strictPort','--bypass-lock','--outDir',process.env.TILTED_SHOULDER_DIST??'dist'],{stdio:'inherit'});
 const out=process.env.TILTED_SHOULDER_EVIDENCE??'browser-artifacts';
@@ -58,7 +58,7 @@ try{
   await page.getByRole('button',{name:/Seated shoulder · Tilted receptor/}).waitFor();
   await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready');
-  await expectClosedCollimation(page);await openCollimation(page);await page.getByTestId('sim-expose').click();
+  await expectStarterCollimation(page);await openCollimation(page);await page.getByTestId('sim-expose').click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState==='exposed');
   assert.deepEqual(errors,[]);await page.close();
   console.log(width,'seated tilt, finite panel, chair, no exposure credit, fresh AP exposure control');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium,webkit} from 'playwright';
-import {expectClosedCollimation,openCollimation} from './browser-collimation.mjs';
+import {expectStarterCollimation,openCollimation} from './browser-collimation.mjs';
 
 // Use the built app, not an isolated slider or synthetic projection.
 const base=process.env.BUCKY_BASE_URL??'http://127.0.0.1:4194';
@@ -27,7 +27,7 @@ try{
   await page.getByRole('button',{name:/^Shoulder\s+AP/}).click();
   await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.dataset.anatomyState==='ready');
-  await expectClosedCollimation(page);
+  await expectStarterCollimation(page);
   const limitation=page.getByTestId('shoulder-arm-rotation-limit');
   assert.match(await limitation.innerText(),/does not rotate the upper arm independently/);
   const yaw=page.getByRole('slider',{name:'Patient rotation (°)',exact:true});
