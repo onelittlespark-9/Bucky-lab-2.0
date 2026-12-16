@@ -6,7 +6,7 @@ import {seatFootOnTable,supportMeshOnTable} from '../core/mesh-table-support';
 import {isRigidLateralSpine,supportRigidLateralSpine,supportUprightCervicalLateral} from '../core/rigid-spine-support';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,AbdomenLandmarkCoverage,PaChestFieldReview,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
-import {manualStart,starterField,collimationOpen,intersection,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
+import {manualStart,starterField,collimationOpen,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
@@ -21,7 +21,7 @@ import {facialContactText} from '../core/facial-contact';
 import {regionalScatterModel} from '../core/detector-physics';
 import {processChestImage} from '../core/chest-image';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
-import {femurFieldLabel,femurFieldTarget,femurStartingY,type FemurField} from '../core/femur-fields';
+import {assessFemurCapture,femurFieldLabel,femurFieldTarget,femurStartingY,type FemurField} from '../core/femur-fields';
 import {FemurFieldReview,type FemurImages} from './FemurFieldReview';
 import {PaScapularOverlay,PaScapularReview} from './PaScapularReview';
 import {paScapularOverlap} from '../core/pa-scapular-overlap';
@@ -99,12 +99,8 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,detector:{grid,seed,scatterStrength:.08,scatterModel},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  
  const target=useMemo<TeachingTarget|null>(()=>!posed?null:isFemur?femurFieldTarget(posed,model?.registration?.bones??[],femurPart,w,h,sid,angle):teachingTarget(position,posed,w,h,settings,model?.registration?.sourceKind),[position,posed,model,isFemur,femurPart,w,h,sid,angle,x,y]);
- const femurCoverage=useMemo(()=>{
-  if(!isFemur||!target||!exposed)return false;
-  const f=settings.field,left=Math.max(0,f.x),top=Math.max(0,f.y);
-  const captured={x:left,y:top,width:Math.max(0,Math.min(w,f.x+f.width)-left),height:Math.max(0,Math.min(h,f.y+f.height)-top)};
-  return intersection(captured,target.field)>=target.field.width*target.field.height-1e-6;
- },[isFemur,target,exposed,w,h,field]);
+ const femurCoverage=useMemo(()=>isFemur&&target&&exposed
+  ?assessFemurCapture(target.field,settings.field,w,h):null,[isFemur,target,exposed,w,h,field]);
  const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
  const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed,scatterModel]);
  const scapularReviewReady=!!target?.paChest&&exposed&&reviewed&&mode==='manual'&&!usedAid;
@@ -183,8 +179,11 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={updateField}/>}
  {isFemur&&exposed&&result&&<section className="manual-acquisition" aria-label="Femur field review">
   <h3>{femurFieldLabel[femurPart]} image</h3>
-  <p data-testid="femur-field-coverage">{femurCoverage?'The projected joint end and overlap target fit within this field.':'Part of this field’s planned joint or shaft target is cut off. Reposition or recollimate before saving.'}</p>
-  <button type="button" disabled={!femurCoverage} onClick={()=>setFemurImages(images=>({...images,[femurPart]:result.radiograph}))}>Save this field</button>
+  <p data-testid="femur-field-coverage" data-coverage={femurCoverage?.status??'unavailable'}>{!femurCoverage?'The model coverage guide is unavailable for this field.':
+   femurCoverage.status==='fits'?'The projected joint end and overlap target fit within the captured detector area.':
+   femurCoverage.status==='off-detector'?`The planned target extends past the detector (${femurCoverage.edges.join(', ')}). Reposition the model. Opening the jaws cannot recover it.`:
+   `The planned target is cut off by the collimation (${femurCoverage.edges.join(', ')}). Adjust the field before saving.`}</p>
+  <button type="button" disabled={femurCoverage?.status!=='fits'} onClick={()=>setFemurImages(images=>({...images,[femurPart]:result.radiograph}))}>Save this field</button>
  </section>}
  {isFemur&&<FemurFieldReview images={femurImages} w={w} h={h} onClear={()=>setFemurImages({})}/>}
  {showAOI&&!exposed&&target?.paChest&&<PaChestFieldReview target={target.paChest} field={settings.field} w={w} h={h}/>}

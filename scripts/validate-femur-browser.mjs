@@ -66,7 +66,30 @@ try{
    assert.equal(await distal.getAttribute('aria-pressed'),'true');
    assert.equal(await page.getByRole('slider',{name:'Vertical position (mm)'}).inputValue(),'105');
    await expectStarterCollimation(page);
-   await capture(inspect,key+'-distal-eye');await expose();
+   await capture(inspect,key+'-distal-eye');
+   if(projection==='AP'){
+    await expose(350,379);
+    assert.equal(await page.getByTestId('femur-field-coverage').getAttribute('data-coverage'),'jaw-cutoff');
+    assert.match(await page.getByTestId('femur-field-coverage').innerText(),/bottom/);
+    assert.ok(await save.isDisabled());
+    assert.ok(await inspect.evaluate(c=>{
+     const rgba=c.getContext('2d').getImageData(0,404,c.width,1).data;
+     return rgba.every((x,i)=>x===(i%4===3?255:8));
+    }),'No captured detector cells in row 404');
+    await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+    await expose(350,380);
+    assert.ok(await save.isEnabled(),'One additional row restores the planned margin');
+    await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+   }
+   const vertical=page.getByRole('slider',{name:'Vertical position (mm)'});
+   await vertical.fill('240');
+   await expose();
+   assert.equal(await page.getByTestId('femur-field-coverage').getAttribute('data-coverage'),'off-detector');
+   assert.match(await page.getByTestId('femur-field-coverage').innerText(),/Opening the jaws cannot recover it/);
+   assert.ok(await save.isDisabled());
+   await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+   await vertical.fill('105');
+   await expose();
    assert.ok(await save.isEnabled());
    const second=await capture(inspect,key+'-distal-ray');
    assert.notEqual(first,second,'Changing patient position must change the acquired image');
