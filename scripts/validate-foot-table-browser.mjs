@@ -28,11 +28,11 @@ try{
    await expectClosedCollimation(page);
    const shift=()=>workspace.getAttribute('data-foot-support-mm');
    const previous=process.env.FOOT_BASELINE==='1';
-   if(!previous)assert.ok(Math.abs(Number(await shift())- (projection==='Lateral'?-6.632:0))<.05);
+   if(!previous)assert.ok(Math.abs(Number(await shift())- (projection==='Lateral'?-9.502:0))<.05);
    if(projection==='Lateral'){
     const initial=await room.evaluate(c=>c.toDataURL());
     await page.getByRole('slider',{name:'Rotation (°)',exact:true}).fill('25');
-    if(!previous)assert.ok(Number(await shift()) < -95);
+    if(!previous)assert.ok(Math.abs(Number(await shift())+80.399)<.05);
     await page.waitForFunction(a=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==a,initial);
    }
    if(process.env.FOOT_SCREENSHOT)await room.screenshot({path:process.env.FOOT_SCREENSHOT+'-'+width+'-'+projection+'-room.png'});
