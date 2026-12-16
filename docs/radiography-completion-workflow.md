@@ -631,3 +631,9 @@ L2 held draft [#118](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/118)
 ### 16 December: captured femur field review
 
 [R3 draft #119](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/119) guards saving the AP and lateral femur fields using the acquisition's sampled detector area, and differentiates jaw cutoff from a target off the detector. For the registered distal AP case, the old 379 mm centred field would save even though row 404 is not irradiated and the planned 8 mm margin extends into it. A 380 mm field captures that row. The validator checks the actual field mask; Chromium phone and desktop cover cutoff, fully open off-detector, corrected pair capture and rotation invalidation in both projections. No change to rays, anatomy, acquisition output or assessment/clinical readiness. Full hosted checks pending. Main/live remain build 367.
+
+[Draft #119](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/119) subsequently cleared all four hosted checks and remains held.
+
+### 16 December: ankle skin articulation, offline only
+
+[A1/A2 draft #120](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/120) reproduced an ankle bone–skin mismatch using the exact live pack. Of 26,617 sample vertices, the two-axis test detects only fibula escapes at the failing baseline settings (72 at −35°, 90 at +60°). No sampled local skin inversion was required. Moving the shared soft-tissue/skin blend towards the foot improves the fibula at some poses but causes heel bone escape at +60°, so all three trials were rejected. Before changing motion, use local support near both fibula and heel, preserve shared internal/exterior motion and run contact, containment and matched exposures. No acquisition, production or clinical qualification change.
