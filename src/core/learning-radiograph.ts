@@ -1,3 +1,4 @@
+import {paRotationGuide,type PaRotationGuide} from './pa-rotation-guide';
 import {ABDOMEN_LATERAL_EDGE_FRACTION,paReviewField,FOREARM_OFF_RECEPTOR_MM} from './learning-evidence';
 import {regionalScatterModel} from './detector-physics';
 import {regionalDetectorCm} from './detector-workspace';
@@ -15,7 +16,7 @@ let chest: ReturnType<typeof loadChestSource> | undefined;
 const reusable = <T>(load: () => Promise<T>, reset: () => void) => load().catch(error => { reset(); throw error; });
 const emptyMesh: ElbowModel = {triangles:[], medial:[0,0,0], lateral:[1,0,0]};
 
-async function projectReviewImage(id: ReviewImage) {
+async function projectReviewImage(id: ReviewImage):Promise<{width:number;height:number;pixels:Uint8ClampedArray;rotationGuide?:PaRotationGuide|null}> {
   const isChest = id.startsWith('chest-'), lateral = id==='elbow-lateral'||id==='elbow-clipped';
   const isAbdomen=id.startsWith('abdomen-'),isForearm=id.startsWith('forearm-');
   const projection = RADIOGRAPHIC_POSITIONS.find(p=>p.id===(isForearm?'forearm-ap':isAbdomen?'abdomen-ap-supine':isChest?'chest-pa-erect':lateral?'elbow-lateral':'elbow-ap'));
@@ -36,7 +37,10 @@ async function projectReviewImage(id: ReviewImage) {
     const posed=poseRegionalMesh(model,'Chest','PA erect',rotation,0,0);
     const technique=paPair?{...settings,detector:{...settings.detector!,scatterModel:regionalScatterModel('Chest','PA erect',model.registration?.sourceKind)}}:settings;
     const result=projectElbow(emptyMesh,technique,posed,{width:w,height:h});
-    return {width:w,height:h,pixels:orientRadiograph(result.radiograph,w,h,!!chestDisplayOrientation(posed,'PA erect')?.flip)};
+    const flip=!!chestDisplayOrientation(posed,'PA erect')?.flip;
+    const rotationGuide=id==='chest-slight-rotation'||id==='chest-pa'
+      ?paRotationGuide(model,posed,w,h,technique,flip,result.fieldMask):undefined;
+    return {width:w,height:h,pixels:orientRadiograph(result.radiograph,w,h,flip),rotationGuide};
   }
   if(isAbdomen){
     // Match the actual AP abdomen workspace: same registered density,

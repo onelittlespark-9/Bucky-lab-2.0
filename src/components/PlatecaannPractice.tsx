@@ -1,14 +1,16 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {REVIEW_BANK,REVIEW_STEPS,WORKED_REVIEW,WORKED_STEPS,type ReviewCase} from '../core/platecaann-practice';
 import {ABDOMEN_LATERAL_EDGE_FRACTION,PA_REVIEW_LOWER_EDGE_MM} from '../core/learning-evidence';
+import type {PaRotationGuide} from '../core/pa-rotation-guide';
 import type {ReviewImage} from '../core/learning-radiograph';
 
-function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'|'pa-removed'|'pa-edge';detail?:boolean}) {
+function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'|'pa-removed'|'pa-edge'|'pa-rotation';detail?:boolean}) {
   const canvas=useRef<HTMLCanvasElement>(null),detailCanvas=useRef<HTMLCanvasElement>(null);
+  const [guide,setGuide]=useState<PaRotationGuide|null>(null);
   const [phase,setPhase]=useState<'loading'|'ready'|'error'>('loading'),[retry,setRetry]=useState(0);
   useEffect(()=>{
     let active=true;
-    void import('../core/learning-radiograph').then(m=>m.reconstructReviewImage(image)).then(({width,height,pixels})=>{
+    void import('../core/learning-radiograph').then(m=>m.reconstructReviewImage(image)).then(({width,height,pixels,rotationGuide})=>{
       if(!active) return;
       const c=canvas.current,ctx=c?.getContext('2d');
       if(!c || !ctx) throw new Error('Image canvas unavailable');
@@ -21,10 +23,11 @@ function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:s
         crop.width=Math.ceil(width*.57)-x;crop.height=crop.width;
         crop.getContext('2d')?.drawImage(c,x,y,crop.width,crop.height,0,0,crop.width,crop.height);
       }
+      setGuide(evidence==='pa-rotation'?rotationGuide??null:null);
       setPhase('ready');onReady?.(true);
     }).catch(()=>{if(active){setPhase('error');onReady?.(false);}});
     return ()=>{active=false;};
-  },[image,retry,onReady,detail]);
+  },[image,retry,onReady,detail,evidence]);
   const pa=evidence==='pa-removed'||evidence==='pa-edge';
   const line=100*PA_REVIEW_LOWER_EDGE_MM/(canvas.current?.height??430);
   return <figure className="recon-figure" data-recon={image} data-state={phase}>
@@ -33,7 +36,7 @@ function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:s
     {phase==='error'&&<p role="alert">The simulator image could not load. <button type="button" onClick={()=>{setPhase('loading');setRetry(r=>r+1);}}>Retry X-ray</button></p>}
     <div className="recon-detector-frame">
       <canvas ref={canvas} hidden={phase!=='ready'} role="img" aria-label={title+', simulated X-ray'}/>
-      {evidence&&!pa&&phase==='ready'&&<svg data-evidence={evidence} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={evidence==='edge'?'Original beam edge':'Region available after opening the lateral jaw'}>
+      {(evidence==='edge'||evidence==='strip')&&phase==='ready'&&<svg data-evidence={evidence} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={evidence==='edge'?'Original beam edge':'Region available after opening the lateral jaw'}>
         {evidence==='strip'&&<rect x="0" y="0" width={100*ABDOMEN_LATERAL_EDGE_FRACTION} height="100" fill="#ffc45c" fillOpacity=".13"/>}
         <line x1={100*ABDOMEN_LATERAL_EDGE_FRACTION} x2={100*ABDOMEN_LATERAL_EDGE_FRACTION} y1="0" y2="100" stroke="#ffc45c" strokeWidth="2" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/>
       </svg>}
@@ -41,12 +44,30 @@ function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:s
         {evidence==='pa-removed'&&<rect x="0" y={line} width="100" height={100-line} fill="#ffc45c" fillOpacity=".15"/>}
         <line x1="0" x2="100" y1={line} y2={line} stroke="#ffc45c" strokeWidth="2" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/>
       </svg>}
+      {guide&&phase==='ready'&&<RotationOverlay guide={guide}/>}
     </div>
+    {guide&&phase==='ready'&&<small data-testid="pa-rotation-gaps">Horizontal gaps, image left / right: {guide.gapsMm.map(n=>n.toFixed(1)).join(' / ')} mm on the simulated detector.</small>}
+    {evidence==='pa-rotation'&&!guide&&phase==='ready'&&<small>Model landmarks unavailable for this image.</small>}
     {detail&&<div className="recon-grain-detail" hidden={phase!=='ready'}>
       <small>Matched centre detail · enlarged</small>
       <canvas ref={detailCanvas} data-noise-detail role="img" aria-label={title+', enlarged matching detail'}/>
     </div>}
   </figure>;
+}
+
+function RotationOverlay({guide}:{guide:PaRotationGuide}){
+  const {width,height,clavicles:[left,right],spine}=guide;
+  const y=Math.max(left.y,right.y,spine.y)+20;
+  return <svg data-evidence="pa-rotation" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Gold rings: medial clavicles. Blue diamond: posterior T3 midline. Horizontal lines compare the two projected gaps.">
+    <g fill="none" stroke="#ffc45c" strokeWidth="2">
+      {[left,right].map(p=><g key={p.x}><circle cx={p.x} cy={p.y} r="5"/><path d={`M${p.x} ${p.y+6} V${y+4}`} strokeDasharray="3 3"/></g>)}
+      <path d={`M${left.x} ${y} H${spine.x} M${spine.x} ${y} H${right.x}`}/>
+    </g>
+    <g fill="#9cddff" stroke="#152b38" strokeWidth="1">
+      <path d={`M${spine.x} ${spine.y-5} l5 5 -5 5 -5 -5 Z`}/>
+      <rect x={spine.x-1.5} y={y-6} width="3" height="12"/>
+    </g>
+  </svg>;
 }
 
 const clinical={
@@ -57,11 +78,11 @@ const clinical={
 function Comparison({c}:{c:ReviewCase}){
   const [compare,setCompare]=useState(false),[reference,setReference]=useState(false),[referenceError,setReferenceError]=useState(false);
   const source=c.clinical?clinical[c.clinical]:undefined;
-  const abdomenEvidence=c.id==='abdomen-field',grainDetail=c.id==='chest-noise',paEvidence=c.id==='chest-lower-field';
+  const abdomenEvidence=c.id==='abdomen-field',grainDetail=c.id==='chest-noise',paEvidence=c.id==='chest-lower-field',rotationEvidence=c.id==='chest-adequacy';
   return <div className="recon-compare">
     <button type="button" aria-expanded={compare} onClick={()=>setCompare(v=>!v)}>{compare?'Hide':'Show'} simulator comparison</button>
     {source&&<button type="button" aria-expanded={reference} onClick={()=>{setReferenceError(false);setReference(v=>!v);}}>{reference?'Hide':'Show'} clinical reference</button>}
-    {compare&&<>{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':undefined}/></div></>}
+    {compare&&<>{rotationEvidence&&<p><strong>Why the MSP matters:</strong> Turning the patient takes the median sagittal plane away from perpendicular to the detector. Here only patient rotation changes; centring, field and exposure settings stay fixed. Gold rings mark the model’s medial clavicle ends; the blue diamond marks its posterior T3 midline. Compare the horizontal gaps. These are model landmarks, not a threshold for repeating a clinical image.</p>}{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':rotationEvidence?'pa-rotation':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':rotationEvidence?'pa-rotation':undefined}/></div></>}
     {reference&&source&&<figure className="recon-figure"><figcaption><strong>{source.title}</strong><small>Different subject; for anatomy and projection comparison only.</small></figcaption>
       {referenceError?<p role="status">The local reference did not load. Use the source link below.</p>:<img src={'/clinical-reference/'+c.clinical+'.jpg'} alt={source.title} onError={()=>setReferenceError(true)}/>}
       <p><a href={source.sourceUrl} target="_blank" rel="noreferrer">Original by {source.author}</a> · <a href={source.licenceUrl} target="_blank" rel="noreferrer">{source.licence}</a></p>
