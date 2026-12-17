@@ -447,12 +447,6 @@ try{
   assert.equal(await hub.locator('[data-projection-exposure="wrist-lateral"]').count(),1);
   await hub.getByRole('button',{name:'All learning areas'}).click();
   await hub.getByRole('button',{name:'Exposure factors'}).click();
-  await hub.getByLabel('Exposure anatomical area').selectOption('Hand');
-  await hub.getByLabel('Exposure projection').selectOption('hand-oblique');
-  assert.ok(await hub.getByText(/slight overlap of the fourth and fifth heads/).isVisible());
-  assert.ok(await hub.getByText(/ring- and little-finger metacarpal heads is expected/).isVisible());
-  await hub.getByLabel('Exposure projection').selectOption('hand-pa');
-  assert.equal(await hub.getByText(/slight overlap of the fourth and fifth heads/).count(),0);
   await hub.getByLabel('Exposure anatomical area').selectOption('Chest');
   await hub.getByLabel('Exposure projection').selectOption('chest-pa-erect');
   await hub.getByRole('button',{name:'Open this projection in the X-ray workspace'}).click();
@@ -464,7 +458,11 @@ try{
   // The atlas must open the exact projection, including positioning-only exams.
   await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
   await hub.getByLabel('Anatomical region',{exact:true}).selectOption('Hand');
+  await hub.getByLabel('Projection',{exact:true}).selectOption('hand-pa');
+  assert.equal(await hub.getByRole('listitem').filter({hasText:/slight overlap of the fourth and fifth heads/}).count(),0);
   await hub.getByLabel('Projection',{exact:true}).selectOption('hand-oblique');
+  await hub.getByRole('listitem').filter({hasText:/slight overlap of the fourth and fifth heads/}).waitFor();
+  await hub.getByText(/ring- and little-finger metacarpal heads is expected/).waitFor();
   await hub.getByRole('button',{name:/^Practise Hand/}).click();
   assert.match(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),/Hand.*oblique/i);
   await page.getByRole('button',{name:'Learning',exact:true}).click();
