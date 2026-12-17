@@ -54,6 +54,32 @@ const clinical={
   'chest-pa-normal':{title:'Published PA chest',author:'Mikael Häggström',sourceUrl:'https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg',licence:'CC0 1.0',licenceUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
 };
 
+const breathingSource='https://pmc.ncbi.nlm.nih.gov/articles/PMC13418388/#fig3';
+const breathingFrames=[
+  {id:'expiration',label:'Expiration',alt:'During expiration, the lung bases end closer to the dashed blue reference line.'},
+  {id:'inspiration',label:'Inspiration',alt:'During inspiration, both lung bases extend farther below the dashed blue reference line.'},
+] as const;
+
+function PaBreathingComparison(){
+  const [open,setOpen]=useState(false);
+  const id=useId();
+  return <div className="pa-breathing">
+    <button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(v=>!v)}>{open?'Hide':'Show'} breathing comparison</button>
+    <section id={id} hidden={!open} aria-label="Published PA breathing comparison" data-pa-breathing>
+      {open&&<>
+        <h5>What changes when the patient breathes?</h5>
+        <p>These PA frames show the same patient breathing. In the inspiration frame, the diaphragm sits lower. The dashed blue line is a reference, not a beam edge.</p>
+        <div className="pa-breathing-pair">{breathingFrames.map(({id,label,alt})=><figure key={id}>
+          <figcaption><strong>{label}</strong></figcaption>
+          <a href={'/clinical-reference/pa-breathing/'+id+'.png'} target="_blank" rel="noreferrer" aria-label={'Enlarge '+label.toLowerCase()+' frame'}><img width={437} height={440} src={'/clinical-reference/pa-breathing/'+id+'.png'} alt={alt}/></a>
+        </figure>)}</div>
+        <p>Select either image to enlarge. In the simulator, moving the beam edge changes what is included, not the position of the diaphragm.</p>
+        <small><a href={breathingSource} target="_blank" rel="noreferrer">Santibanez et al., CHEST Pulmonary (2024), Fig. 3E</a> · Cropped from the published normal-physiology example · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>
+      </>}
+    </section>
+  </div>;
+}
+
 function Comparison({c}:{c:ReviewCase}){
   const [compare,setCompare]=useState(false),[reference,setReference]=useState(false),[referenceError,setReferenceError]=useState(false);
   const source=c.clinical?clinical[c.clinical]:undefined;
@@ -61,7 +87,7 @@ function Comparison({c}:{c:ReviewCase}){
   return <div className="recon-compare">
     <button type="button" aria-expanded={compare} onClick={()=>setCompare(v=>!v)}>{compare?'Hide':'Show'} simulator comparison</button>
     {source&&<button type="button" aria-expanded={reference} onClick={()=>{setReferenceError(false);setReference(v=>!v);}}>{reference?'Hide':'Show'} clinical reference</button>}
-    {compare&&<>{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':undefined}/></div></>}
+    {compare&&<>{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':undefined}/></div>{paEvidence&&<PaBreathingComparison/>}</>}
     {reference&&source&&<figure className="recon-figure"><figcaption><strong>{source.title}</strong><small>Different subject; for anatomy and projection comparison only.</small></figcaption>
       {referenceError?<p role="status">The local reference did not load. Use the source link below.</p>:<img src={'/clinical-reference/'+c.clinical+'.jpg'} alt={source.title} onError={()=>setReferenceError(true)}/>}
       <p><a href={source.sourceUrl} target="_blank" rel="noreferrer">Original by {source.author}</a> · <a href={source.licenceUrl} target="_blank" rel="noreferrer">{source.licence}</a></p>
