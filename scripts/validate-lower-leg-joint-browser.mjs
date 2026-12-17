@@ -19,7 +19,7 @@ try{
    for(const name of ['Tibia/fibula',projection])
     await exams.locator('.area-card').filter({has:page.getByText(name,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
-   await page.getByRole('button',{name:'Start fresh manual attempt',exact:true}).click();
+   await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
    await page.getByRole('slider',{name:/Vertical position/}).fill(String(y));
    await openCollimation(page,350,height);
    await page.getByTestId('sim-expose').click();
