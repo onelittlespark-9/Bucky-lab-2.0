@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright';
+import {openCollimation} from './browser-collimation.mjs';
+
+const engine=process.env.BROWSER==='webkit'?webkit:chromium;
+const browser=await engine.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:engine===chromium?['--disable-webgl','--disable-gpu','--no-sandbox']:[]});
+const candidate=process.env.BASE_URL??'http://127.0.0.1:4173';
+const baseline=process.env.LOWER_LEG_BASELINE;
+try{
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1,hasTouch:width===390,isMobile:width===390,reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const guide=page.getByTestId('lower-leg-joint-coverage');
+  const canvas=page.getByTestId('registered-detector').locator('canvas');
+  async function capture(url,projection,y,height){
+   await page.goto(url);
+   await page.getByRole('button',{name:'Radiography',exact:true}).click();
+   const exams=page.locator('.exam-selection');
+   for(const name of ['Tibia/fibula',projection])
+    await exams.locator('.area-card').filter({has:page.getByText(name,{exact:true})}).click();
+   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
+   await page.getByRole('button',{name:'Start fresh manual attempt',exact:true}).click();
+   await page.getByRole('slider',{name:/Vertical position/}).fill(String(y));
+   await openCollimation(page,350,height);
+   await page.getByTestId('sim-expose').click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="registered-detector"] canvas')?.dataset.renderState==='exposed');
+   assert.equal(await guide.count(),0,'No coverage answer before independent review');
+   const actual=await canvas.evaluate(el=>el.toDataURL());
+   await page.getByRole('textbox',{name:'Image evidence and rationale'}).fill('I checked whether both joint ends are in the captured frame.');
+   await page.getByRole('region',{name:'Independent PLATECAANN review'}).getByRole('combobox').selectOption('Seek advice or further projections');
+   await page.getByRole('button',{name:'Submit independent review'}).click();
+   return actual;
+  }
+  async function check(knee,ankle){
+   assert.equal(await page.getByTestId('lower-leg-knee-coverage').getAttribute('data-coverage'),knee);
+   assert.equal(await page.getByTestId('lower-leg-ankle-coverage').getAttribute('data-coverage'),ankle);
+   assert.equal(await page.getByText(/% of the teaching target rectangle captured/).count(),0);
+  }
+  for(const projection of ['AP','Lateral']){
+   const old=baseline?await capture(baseline,projection,6,430):null;
+   const current=await capture(candidate,projection,6,430);
+   await check('off-receptor','fits');
+   if(old)assert.equal(current,old,'Coverage feedback must not alter acquired image bytes');
+   await capture(candidate,projection,6,344);
+   await check('off-receptor','clipped');
+   await capture(candidate,projection,-32,430);
+   await check('fits','off-receptor');
+   await page.getByRole('button',{name:'Position patient',exact:true}).click();
+   assert.equal(await guide.count(),0,'Previous coverage must not persist after returning to positioning');
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log(width,'px: AP and lateral review distinguishes field clipping from either off-receptor joint end');
+ }
+}finally{await browser.close();}
