@@ -45,6 +45,7 @@ try{
    assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
    assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
    assert.equal(await ankleOffset.count(),0);
+   assert.equal(await page.getByTestId('position-fix-wrist-rotation').count(),0);
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
    await page.getByText(/Not yet near this model/).waitFor();
    await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
@@ -109,6 +110,28 @@ try{
     if(width===390) {
      await workedFrame.screenshot({path:out+'/knee-centring-worked-phone.png'});
     }
+   }
+   if(id==='wrist-rotation'){
+    const markers=page.getByTestId('position-fix-landmark');
+    const measure=page.getByTestId('position-fix-wrist-rotation');
+    const values=async()=>(await measure.innerText()).match(/\d+\.\d mm/g)?.map(parseFloat);
+    assert.deepEqual(await values(),[12.9,3.7]);
+    assert.equal(await markers.count(),4);
+    const change=async(name,v)=>{
+     const seq=Number(await live.getAttribute('data-render'));
+     await page.getByRole('slider',{name,exact:true}).fill(String(v));
+     await hasFrame('position-fix-live',seq);
+    };
+    await change('Medial / lateral rotation',-23);
+    assert.ok((await values())[0]>12.9);
+    await change('Medial / lateral rotation',-9);
+    assert.ok((await values())[0]<12.9&&(await values())[0]>3.7);
+    await change('Side-to-side centring',75);
+    assert.match(await measure.innerText(),/not available now/);
+    assert.equal(await markers.count(),2,'Show worked markers but not a clipped live pair');
+    await change('Side-to-side centring',0);
+    await change('Medial / lateral rotation',-19);
+    assert.deepEqual(await values(),[12.9,3.7]);
    }
    if(id==='wrist-centring'){
     const liveLandmarks=page.locator('.position-fix-layout').getByTestId('position-fix-landmark');

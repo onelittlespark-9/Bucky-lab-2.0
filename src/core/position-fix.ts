@@ -51,7 +51,7 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08,scatterModel:regionalScatterModel(region,p.projection,model.registration?.sourceKind)},
   field},posed,{width:w,height:h});
  const heel=c.id==='ankle-lateral-heel'?ankleLateralCoverage(model,posed,m.angle,w,h,p.exposure.sidCm,field):undefined;
- const points=c.id==='knee-centring'?kneeCentringPoints(model,posed,m.rotation,m.angle,w,h,p.exposure.sidCm,field):c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):c.id==='ankle-centring'?ankleCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):heel?.points??[];
+ const points=c.id==='knee-centring'?kneeCentringPoints(model,posed,m.rotation,m.angle,w,h,p.exposure.sidCm,field):c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-rotation'?wristRotationPoints(model,posed,m.angle,w,h,p.exposure.sidCm,res.fieldMask):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):c.id==='ankle-centring'?ankleCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):heel?.points??[];
  const ankleOverlap=c.id==='ankle-rotation'?projectedAnkleOverlap(model,posed,m.angle,w,h,p.exposure.sidCm,field):undefined;
  return {res,posed,points,tableSupportMm,coverage:heel?.coverage,ankleOverlap};
 }
@@ -117,6 +117,31 @@ function ankleCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegi
   }
  if(!(xmax>xmin&&ymax>ymin))return [];
  return [{x:(xmin+xmax)/2,y:(ymin+ymax)/2,label:'Model talus bounds centre'},fieldCentrePoint(field,w,h)];
+}
+function wristRotationPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,mask:Uint8Array):FixPoint[]{
+ // Sample both projected outlines on the same captured detector row, just
+ // proximal to their distal tips on this registered wrist. This is not DRUJ
+ // joint space, a carpal alignment metric or a clinical threshold.
+ const layers=['ta2-1210.l','ta2-1230.l'].map(id=>model.registration?.bones.indexOf(id)??-1);
+ if(layers.some(l=>l<0))return [];
+ const project=(t:number,k:number)=>{const i=t*9+k;return projectFixPoint(posed.positions[i]!,posed.positions[i+1]!,posed.positions[i+2]!,angle,w,h,sidCm);};
+ const tris=layers.map(l=>Array.from(posed.layers.keys()).filter(i=>posed.layers[i]===l).map(t=>[0,3,6].map(k=>project(t,k))));
+ const ends=tris.map(ps=>ps.reduce((y,tri)=>Math.min(y,...tri.map(p=>p.y)),Infinity));
+ // Distal tips are uppermost in the simulator's lateral wrist convention.
+ const row=Math.floor(Math.max(...ends)*h+12),y=(row+.5)/h;
+ if(!Number.isInteger(row)||row<0||row>=h)return [];
+ const bounds=tris.map(ps=>{
+  let lo=Infinity,hi=-Infinity;
+  for(const tri of ps)for(let i=0;i<3;i++){
+   const a=tri[i]!,b=tri[(i+1)%3]!;
+   if((a.y<=y&&y<b.y)||(b.y<=y&&y<a.y)){
+    const x=a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);lo=Math.min(lo,x);hi=Math.max(hi,x);
+   }
+  }
+  return [lo,hi] as const;
+ });
+ if(bounds.some(([lo,hi])=>!Number.isFinite(lo)||hi<=lo||lo<0||hi>=1||!mask[row*w+Math.floor(lo*w)]||!mask[row*w+Math.floor(hi*w)]))return [];
+ return bounds.map(([lo,hi],i)=>({x:(lo+hi)/2,y,label:i===0?'Model distal radius outline midpoint':'Model distal ulna outline midpoint'}));
 }
 function wristCentringPoints(model:RegionalMesh,posed:ReturnType<typeof poseRegionalMesh>,angle:number,w:number,h:number,sidCm:number,field:ElbowField):FixPoint[]{
  // Lunate and capitate labels from the same atlas used for the exposure.

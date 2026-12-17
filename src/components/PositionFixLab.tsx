@@ -16,7 +16,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  const worker=useRef<Worker|undefined>(undefined),current=useRef(0),comparison=useRef(0),serial=useRef(0);
  const drag=useRef<{x:number;y:number;across:number;axial:number;width:number;height:number}|null>(null);
  const p=fixPosition(exercise),wrist=p.region==='Wrist',axialSign=axialDirection(p.region);
- const isAnkleRotation=exercise.id==='ankle-rotation';
+ const isAnkleRotation=exercise.id==='ankle-rotation',isWristRotation=exercise.id==='wrist-rotation';
  const gapAxis:GapAxis|undefined=exercise.id==='knee-angle'?'vertical':exercise.id==='knee-rotation'?'horizontal':undefined;
  useEffect(()=>{
   const w=new Worker(new URL('../workers/position-fix.worker.ts',import.meta.url),{type:'module'});
@@ -106,12 +106,13 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p><strong>What to look for:</strong> {exercise.watch}</p>
   <div className="position-fix-layout">
    <div>
-    <FixFrame frame={image} showPoints={reveal} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
+    <FixFrame frame={image} showPoints={reveal&&(!isWristRotation||(!status&&!error))} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
-    {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':condyleGap(image,gapAxis)}</strong> now; <strong>{condyleGap(reference,gapAxis)}</strong> worked.</p>}
+    {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':markerGap(image,gapAxis)}</strong> now; <strong>{markerGap(reference,gapAxis)}</strong> worked.</p>}
     {reveal&&exercise.id==='ankle-centring'&&<p data-testid="position-fix-ankle-offset">Talar dot, side to side from the field cross: <strong>{status?'updating…':ankleOffset(image)}</strong> now; <strong>{ankleOffset(reference)}</strong> worked.</p>}
     {reveal&&(exercise.id==='wrist-centring'||exercise.id==='knee-centring')&&<p data-testid="position-fix-centring-distance">{exercise.id==='wrist-centring'?'Midcarpal':'Knee joint'} dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
     {reveal&&exercise.id==='ankle-lateral-heel'&&<AnkleCoverage frame={status?undefined:image} testId="position-fix-ankle-live-coverage"/>}
+    {reveal&&isWristRotation&&<p data-testid="position-fix-wrist-rotation">Side-to-side distance between the distal bone markers: <strong>{status?'updating…':error?'not available':markerGap(image,'horizontal')}</strong> now; <strong>{markerGap(reference,'horizontal')}</strong> worked.</p>}
     {reveal&&isAnkleRotation&&<p data-testid="position-fix-ankle-overlap">Sampled tibia–fibula overlap: <strong>{status?'updating…':error?'not available':ankleOverlapLabel(image)}</strong> now; <strong>{ankleOverlapLabel(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>requestMovement({...movement},'Preparing simulated X-ray…')}>Retry image</button></>}
@@ -133,6 +134,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   {answer&&<p role="status" className="position-fix-feedback">{answer}</p>}
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
+   {isWristRotation&&<p>The two dots mark the centres of the model’s radius and ulna outlines at one level near the wrist. Compare the distance as you turn the whole forearm and hand. The dots don’t mark the joint space or prove a true lateral. Check the carpal outlines as well.</p>}
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
    {isAnkleRotation&&<p>The amber bar shows where the tibia and fibula overlap at one sampled level above the talus. Try turning the whole limb medially, then back, and compare the two images. Check the joint space around the talus as well. The bar isn’t a clinical measurement or a repeat threshold.</p>}
    {gapAxis&&<p>The two dots mark the sampled edges of the model’s femoral condyles. The dashed lines compare their {gapAxis==='horizontal'?'side-to-side positions, not their heights':'heights, not their side-to-side positions'}. The gap is measured on the simulated detector, not on the patient, and isn’t a clinical repeat threshold.</p>}
@@ -169,18 +171,18 @@ function centringDistance(frame?:Frame){
  const d=centringOffset(frame);
  return d?Math.round(Math.hypot(d.x,d.y))+' mm':'not available';
 }
-function condylePair(frame?:Frame){
+function markerPair(frame?:Frame){
  const [a,b]=frame?.points??[];
  return a&&b&&[a,b].every(p=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)?[a,b] as const:undefined;
 }
-function condyleGap(frame:Frame|undefined,axis:GapAxis){
- const pair=condylePair(frame);
+function markerGap(frame:Frame|undefined,axis:GapAxis){
+ const pair=markerPair(frame);
  if(!frame||!pair)return 'not available';
  const [a,b]=pair;
  return (axis==='horizontal'?Math.abs(a.x-b.x)*frame.width:Math.abs(a.y-b.y)*frame.height).toFixed(1)+' mm';
 }
 function CondyleGuides({frame,axis}:{frame?:Frame;axis:GapAxis}){
- const pair=condylePair(frame);if(!pair)return null;
+ const pair=markerPair(frame);if(!pair)return null;
  const [a,b]=pair,horizontal=axis==='horizontal',guideLength=.055;
  return <svg className="position-fix-gap-guides" data-testid="position-fix-gap-guides" data-axis={axis}
   aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">

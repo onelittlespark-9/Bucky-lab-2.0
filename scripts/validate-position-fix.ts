@@ -50,6 +50,20 @@ try{
    }
    console.log(c.id,'distance down the detector (mm)',dy(old).toFixed(2),'→',dy(fixed).toFixed(2),'→',dy(overshoot).toFixed(2));
   }
+  if(c.id==='wrist-rotation'){
+   const separation=(f:typeof old)=>{
+    assert.deepEqual(f.points.map(p=>p.label),['Model distal radius outline midpoint','Model distal ulna outline midpoint']);
+    const [r,u]=f.points;
+    assert.equal(r!.y,u!.y);
+    for(const p of f.points)assert.equal(f.res.fieldMask[Math.floor(p.y*f.res.height)*f.res.width+Math.floor(p.x*f.res.width)],1);
+    return Math.abs(r!.x-u!.x)*f.res.width;
+   };
+   const wrong=positionFixImage(c,m,{...a,rotation:-23}),part=positionFixImage(c,m,{...a,rotation:-9});
+   const clipped=positionFixImage(c,m,{...a,across:75});
+   assert.ok(separation(wrong)>separation(old)&&separation(old)>separation(part)&&separation(part)>separation(fixed));
+   assert.deepEqual(clipped.points,[]);
+   console.log(c.id,'outline midpoint distance mm',[wrong,old,part,fixed].map(f=>separation(f).toFixed(2)));
+  }
   if(c.id==='wrist-centring'){
    for(const f of frames)assert.deepEqual(f.points.map(x=>x.label),['Model midcarpal region','Exposure field centre']);
    assert.deepEqual(old.points[1],fixed.points[1]);
@@ -111,7 +125,7 @@ try{
    const lastRows=(image:typeof old)=>image.res.lineIntegral.subarray(195*image.res.width,220*image.res.width);
    assert.ok(lastRows(old).some((v,i)=>v-lastRows(fixed)[i]>.1),'Wrong centring moves actual bone signal into the lower field boundary');
    console.log(c.id,old.coverage,'→',fixed.coverage);
-  }else if(c.exam!=='knee-lateral'){
+  }else if(c.exam!=='knee-lateral'&&c.id!=='wrist-rotation'){
    assert.deepEqual(old.points,[]);
    assert.deepEqual(fixed.points,[]);
   }
