@@ -447,6 +447,12 @@ try{
   assert.equal(await hub.locator('[data-projection-exposure="wrist-lateral"]').count(),1);
   await hub.getByRole('button',{name:'All learning areas'}).click();
   await hub.getByRole('button',{name:'Exposure factors'}).click();
+  await hub.getByLabel('Exposure anatomical area').selectOption('Hand');
+  await hub.getByLabel('Exposure projection').selectOption('hand-oblique');
+  assert.ok(await hub.getByText(/slight overlap of the fourth and fifth heads/).isVisible());
+  assert.ok(await hub.getByText(/ring- and little-finger metacarpal heads is expected/).isVisible());
+  await hub.getByLabel('Exposure projection').selectOption('hand-pa');
+  assert.equal(await hub.getByText(/slight overlap of the fourth and fifth heads/).count(),0);
   await hub.getByLabel('Exposure anatomical area').selectOption('Chest');
   await hub.getByLabel('Exposure projection').selectOption('chest-pa-erect');
   await hub.getByRole('button',{name:'Open this projection in the X-ray workspace'}).click();

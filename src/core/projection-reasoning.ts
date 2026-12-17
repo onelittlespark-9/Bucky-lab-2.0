@@ -24,7 +24,7 @@ export const PROJECTION_REASONING:Record<string,string>={
   "wrist-pa": "Pronation with the palm supported reduces motion and shows carpal relationships. Inspect cortical margins, carpal arcs and distal radioulnar alignment.",
   "wrist-lateral": "A true lateral demonstrates distal radial tilt and carpal alignment. Rotation alters apparent dorsal or volar displacement.",
   "hand-pa": "Extend and separate fingers as tolerated so metacarpals and phalanges are not unnecessarily superimposed; inspect joint alignment and cortices.",
-  "hand-oblique": "Obliquity separates metacarpal heads and some phalangeal cortices; excessive rotation creates avoidable overlap.",
+  "hand-oblique": "Compare with the PA view: slight overlap at the ring- and little-finger metacarpal heads is expected on the oblique. Look at the shafts separately; they should not pile up on one another.",
   "hip-ap": "Internal rotation when safe can lengthen the projected femoral neck. In suspected fracture avoid forced rotation and follow trauma protocols.",
   "femur-ap": "Include the required hip and knee relationships, using additional exposures only if necessary to cover the entire bone. Inspect cortical continuity and alignment.",
   "femur-lateral": "The lateral view shows sagittal angulation obscured frontally. In trauma, move equipment instead of forcing the affected leg.",
