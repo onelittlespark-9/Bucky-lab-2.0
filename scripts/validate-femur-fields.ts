@@ -11,6 +11,10 @@ import {projectElbow,type ElbowSettings,type ElbowModel} from '../src/core/mesh-
 import {surfaceTopology} from './pelvis-shared-candidate';
 import {examiner,ripple,minReceptorZ,outlineArea} from './limb-surface-checks';
 
+import {nearestSkinInFootprint} from '../src/core/lateral-detector-contact';
+import {MESH_TABLE_MARGIN_MM,seatFemurOnTable} from '../src/core/mesh-table-support';
+import {detectorHousing,roomTabletop} from '../src/core/room-geometry';
+
 const file=await readFile('public/anatomy/regional/femur.bin');
 const registration=JSON.parse(await readFile('public/anatomy/regional/femur.json','utf8')) as RegionalRegistration;
 const raw={...decodeRegionalMesh(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength) as ArrayBuffer),registration};
@@ -38,6 +42,29 @@ for(const projection of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Femur')){
  const [w,h]=regionalDetectorCm(projection).map(x=>x*10);
  assert.deepEqual([w,h],[350,430]);
  const field={x:0,y:0,width:w,height:h};
+ const equipment={beam:projection.beam,detectorWidthMm:w,detectorHeightMm:h};
+ const clearance=(m:ReturnType<typeof poseRegionalMesh>)=>Math.min(
+  ...[detectorHousing(equipment),roomTabletop(equipment,false)].map(box=>
+   (nearestSkinInFootprint(m.positions,box)?.[2]??Infinity)-box.centre[2]-box.size[2]/2));
+ let checked=0;
+ for(const rotation of [-45,-20,0,20,45])for(const x of [-120,0,120])for(const y of [-240,-105,0,105,240]){
+  const original=poseRegionalMesh(model,'Femur',projection.projection,rotation,x,y);
+  const corrected=seatFemurOnTable(original,equipment);
+  assert.ok(Number.isFinite(clearance(original)));
+  assert.ok(Math.abs(clearance(corrected.pose)-MESH_TABLE_MARGIN_MM)<.001);
+  assert.equal(corrected.pose.layers,original.layers);
+  assert.equal(corrected.pose.colours,original.colours);
+  for(let i=0;i<original.positions.length;i+=3){
+   assert.equal(corrected.pose.positions[i],original.positions[i]);
+   assert.equal(corrected.pose.positions[i+1],original.positions[i+1]);
+   assert.ok(Math.abs(corrected.pose.positions[i+2]-original.positions[i+2]-corrected.correctionMm)<.001);
+  }
+  checked++;
+ }
+ const outside=poseRegionalMesh(model,'Femur',projection.projection,0,2000,0);
+ assert.equal(seatFemurOnTable(outside,equipment).pose,outside);
+ assert.equal(seatFemurOnTable(outside,{...equipment,beam:'horizontal'}).pose,outside);
+ console.log(projection.id,checked,'finite support poses');
  const {sidCm,kVp,mAs}=projection.exposure,tubeAngleDeg=projection.tubeAngleDeg;
  const camera={sidMm:sidCm*10,sourceDistanceMm:sidCm*10,tubeAngleDeg,detectorWidthMm:w,detectorHeightMm:h,beam:projection.beam,field};
  for(const rotation of [-15,0,15]){
@@ -56,12 +83,12 @@ for(const projection of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Femur')){
   }
   assert.ok(low<0&&high>h&&high-low>h+45,'A single default exposure cannot cover the whole bone');
   const outcomes=(['proximal','distal'] as const).map(part=>{
-   const y=femurStartingY(part),m=pose(model,y),target=femurFieldTarget(m,registration.bones,part,w,h,sidCm,tubeAngleDeg);
+   const y=femurStartingY(part),unseated=pose(model,y),{pose:m,correctionMm}=seatFemurOnTable(unseated,equipment),target=femurFieldTarget(m,registration.bones,part,w,h,sidCm,tubeAngleDeg);
    assert.ok(target);
    assert.deepEqual(assessFemurCapture(target.field,field,w,h),{status:'fits',edges:[]},JSON.stringify({part,field:target.field}));
    const clearance=minReceptorZ(m.positions.subarray(raw.positions.length),w,h);
    assert.ok(clearance>=.249);
-   return {part,y,m,target,clearance};
+   return {part,y,m,target,clearance,unseated,correctionMm};
   });
   const [p,d]=outcomes;
   assert.ok(Math.abs(p.target.overlap[0]-p.y-d.target.overlap[0]+d.y)<.0001);
@@ -78,19 +105,26 @@ for(const projection of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Femur')){
   if(rotation===0){
    const s:ElbowSettings={field,view:'AP',rotation,flexion:0,patientX:0,patientY:0,sidCm,kVp,mAs,tubeAngleDeg};
    if(projection.id==='femur-ap'){
-    const halfRow={x:0,y:25.5,width:w,height:379};
+    const halfRow={x:0,y:30.5,width:w,height:369};
     assert.ok(intersection(halfRow,d.target.field)>=d.target.field.width*d.target.field.height-1e-6,'Old continuous coverage would enable saving');
     assert.deepEqual(assessFemurCapture(d.target.field,halfRow,w,h),{status:'jaw-cutoff',edges:['bottom']});
-    assert.deepEqual(assessFemurCapture(d.target.field,{...halfRow,y:25,height:380},w,h),{status:'fits',edges:[]});
+    assert.deepEqual(assessFemurCapture(d.target.field,{...halfRow,y:30,height:370},w,h),{status:'fits',edges:[]});
     const r=projectElbow(dummy,{...s,field:halfRow,patientY:d.y},d.m,{width:w,height:h});
-    assert.ok(r.fieldMask.slice(403*w,404*w).every(n=>n===1));
-    assert.ok(r.fieldMask.slice(404*w,405*w).every(n=>n===0));
+    assert.ok(r.fieldMask.slice(398*w,399*w).every(n=>n===1));
+    assert.ok(r.fieldMask.slice(399*w,400*w).every(n=>n===0));
    }
-   const moved=femurFieldTarget(pose(model,240),registration.bones,'distal',w,h,sidCm,tubeAngleDeg);
+   assert.equal(p.m,p.unseated,'Neutral proximal pose already touches the detector');
+   const gap=projection.id==='femur-ap'?29.530:18.833;
+   assert.ok(Math.abs(d.correctionMm+gap)<.001);
+   assert.ok(Math.abs(clearance(d.unseated)-(gap+.25))<.001);
+   const moved=femurFieldTarget(seatFemurOnTable(pose(model,240),equipment).pose,registration.bones,'distal',w,h,sidCm,tubeAngleDeg);
    assert.ok(moved);
    assert.deepEqual(assessFemurCapture(moved.field,field,w,h).status,'off-detector');
    for(const outcome of outcomes){
     const exposure=projectElbow(dummy,{...s,patientY:outcome.y},outcome.m,{width:w,height:h});
+    const unseated=projectElbow(dummy,{...s,patientY:outcome.y},outcome.unseated,{width:w,height:h});
+    assert.deepEqual(exposure.fieldMask,unseated.fieldMask);
+    assert.equal(exposure.lineIntegral.some((x,i)=>Math.abs(x-unseated.lineIntegral[i])>.01),outcome.part==='distal');
     const masked=projectElbow(dummy,{...s,patientY:outcome.y,field:{...field,height:65}},outcome.m,{width:w,height:h});
     assert.ok(exposure.lineIntegral.reduce((n,v)=>n+Number(v>.5),0)>10000);
     assert.ok(masked.lineIntegral.slice(65*w).every(x=>x===0));

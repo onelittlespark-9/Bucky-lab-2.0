@@ -15,6 +15,12 @@ export function seatFootOnTable(pose: PosedElbow, geometry: Geometry) {
  return alignMeshToTable(pose,geometry,8,true);
 }
 
+/** The femur's globally nearest point may be outside the selected detector.
+ * Settle the same posed anatomy on whichever finite support it actually overlaps. */
+export function seatFemurOnTable(pose: PosedElbow, geometry: Geometry) {
+ return alignMeshToTable(pose,geometry,MESH_TABLE_MARGIN_MM,true);
+}
+
 function alignMeshToTable(pose: PosedElbow, geometry: Geometry, marginMm:number, canLower:boolean) {
  // This solver only moves a shared mesh. A registered density/exterior
  // requires its own transform-aware solver, not a separate skin adjustment.
