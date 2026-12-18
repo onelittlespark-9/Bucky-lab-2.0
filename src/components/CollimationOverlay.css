@@ -22,7 +22,6 @@
 .collimation-grip.grip-centre::after{width:22px;height:22px;border-radius:50%;border:1px solid #fff;
  background:linear-gradient(#fff,#fff) center/14px 2px no-repeat,linear-gradient(#fff,#fff) center/2px 14px no-repeat,#142638b0}
 .collimation-assist{margin:0 0 8px;font-size:13px;line-height:1.4;color:#dceaf8}
-#collimation-controls{scroll-margin-top:142px}
 .field-glints{position:absolute;inset:0;overflow:hidden}
 .field-glints i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 4px 1px #fff9,0 0 8px 2px #e4f6ff73;
  animation:beam-twinkle ease-in-out infinite;transform:translate(-50%,-50%) scale(.5);opacity:.18}
