@@ -9,7 +9,7 @@ import {loadAbdomenDensity,type AbdomenDensity} from './abdomen-density';
 import {registeredDensityRegion} from './registered-density-regions';
 export type RegionalRegistration={region:MeshRegion;bones:string[];muscles:string[];connective?:string[];materials?:('bone'|'envelope'|'lung'|'airway'|'soft')[];displayY?:[number,number];source?:string;licence?:string;referenceSex?:string;sourceKind?:string;hipMidlineX?:number;footAnkleZ?:number;footLegacyGridMin?:number[];poseReview?:LateralPoseReview;hinge?:{pivot:[number,number,number];axis:[number,number,number];distalLayers:number[];distalDirection:[number,number,number]}};
 export type LateralPoseReview={schema:1;angleDegrees:0|165;releaseEligible:false;referencePackSha256:string;crossings:0;signedVolumeErrorPercent:number;geometryGate:true};
-export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array};
+export type RegionalMesh={positions:Float32Array;layers:Uint16Array;structures:number;boneCount:number;registration?:RegionalRegistration;abdomenDensity?:AbdomenDensity;densityRoomSkin?:Float32Array;densityPositioningSkin?:Float32Array;densityRoomContext?:Float32Array};
 export function decodeRegionalMesh(buffer:ArrayBuffer):RegionalMesh{
  const v=new DataView(buffer);if(v.byteLength<16||v.getUint32(0,true)!==0x32474d52)throw Error('Missing regional anatomy binary');
  const count=v.getUint32(4,true),structures=v.getUint32(8,true),boneCount=v.getUint32(12,true);
@@ -71,7 +71,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
   }
   return out;
  }
- const densityRoomSkin=poseOpticalSkin(mesh.densityRoomSkin),densityRoomContext=poseOpticalSkin(mesh.densityRoomContext);
+ const densityRoomSkin=poseOpticalSkin(mesh.densityRoomSkin),densityRoomContext=poseOpticalSkin(mesh.densityRoomContext),densityPositioningSkin=poseOpticalSkin(mesh.densityPositioningSkin);
  const connectiveSet=new Set(mesh.registration?.connective??[]);
  const tissueNames=mesh.registration?[...mesh.registration.bones,...mesh.registration.muscles]:[];
  // Chest coefficients are relative to the soft-tissue envelope: aerated lung
@@ -84,7 +84,7 @@ export function poseRegionalMesh(mesh:RegionalMesh,region:MeshRegion,projection:
  const skinLayer=mesh.registration?.materials?.indexOf('envelope')??-1;
  const facialContact=facialGuide&&facialSupport&&skinLayer>=0?measureFacialContact(mesh.positions,mesh.layers,skinLayer,positions,facialSupport.widthMm,facialSupport.heightMm):undefined;
  const regionalMaterials=tissueNames.map((name,i)=>classifyRegionalMaterial(name,mesh.registration?.materials?.[i],i<mesh.boneCount,connectiveSet.has(name)));
- return {shoulderJoint,facialGuide,facialContact,densityRoomSkin,densityRoomContext,abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,forearmBoneNames:region==='Forearm'?mesh.registration?.bones:undefined,footBoneNames:region==='Foot'?mesh.registration?.bones:undefined,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chestAirwayDepth:region==='Chest'&&mesh.registration?.sourceKind==='radregistry-credited-candidate'&&/^(AP|PA)\b/i.test(projection),chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
+ return {shoulderJoint,facialGuide,facialContact,densityRoomSkin,densityRoomContext,densityPositioningSkin,abdomenPose:mesh.abdomenDensity?{density:mesh.abdomenDensity,cos:c,sin:s,x,y,z:depthOffset}:undefined,regionalMaterials,intervalLayers:region==='Abdomen'?tissueNames.map((n,i)=>/^(colon|small_intestine|stomach)$/.test(n)||regionalMaterials[i]==='gas'):undefined,radiographRegion:region,positions,colours,layers:mesh.layers,boneCount:mesh.boneCount,forearmBoneNames:region==='Forearm'?mesh.registration?.bones:undefined,footBoneNames:region==='Foot'?mesh.registration?.bones:undefined,materialWeights,connectiveLayers:tissueNames.flatMap((n,i)=>connectiveSet.has(n)?[i]:[]),regionalEnvelopeLayer:region!=='Chest'&&mesh.registration?.materials?.includes('envelope')?mesh.registration.materials.indexOf('envelope'):undefined,regionalBackgroundSoftFraction:region==='Abdomen'?.8:0,chestLayerNames:region==='Chest'?tissueNames:undefined,chestProcessing:region==='Chest',chestView:region==='Chest'&&lateral?'lateral':undefined,chestAirwayDepth:region==='Chest'&&mesh.registration?.sourceKind==='radregistry-credited-candidate'&&/^(AP|PA)\b/i.test(projection),chordLayers:region==='Chest'?tissueNames.map(n=>['skin','lung_l','lung_r','heart'].includes(n)):region==='Abdomen'?regionalMaterials.map(m=>m==='envelope'||m==='gas'||m==='organ'||m==='lung'||m==='fat'):undefined,lungChordLayers:region==='Chest'?tissueNames.flatMap((n,i)=>n==='lung_l'||n==='lung_r'?[i]:[]):undefined,heartChordLayer:region==='Chest'&&tissueNames.includes('heart')?tissueNames.indexOf('heart'):undefined};
 }
 
 /** Area-weighted surface centroid. The capsule supplies a model joint
@@ -127,11 +127,11 @@ export function fullFrontalChestExterior(pose:PosedElbow,registration:RegionalRe
 }
 
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
-export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
+export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false,tubeEye=false){
  // The density shell is already a full regional crop. Do not reclip it
  // at a fixed world height as the user translates the patient.
  if(pose.densityRoomSkin){
-  const skin=showSuperiorContext&&opacity===1&&pose.densityRoomContext?pose.densityRoomContext:pose.densityRoomSkin,colours=new Float32Array(skin.length);
+  const skin=showSuperiorContext&&opacity===1&&pose.densityRoomContext?pose.densityRoomContext:(tubeEye?pose.densityPositioningSkin:undefined)??pose.densityRoomSkin,colours=new Float32Array(skin.length);
   for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
   const detail=opacity<1?displaySubset(pose,Uint8Array.from(pose.layers,l=>l===0?1:0),1):{positions:new Float32Array(0),colours:new Float32Array(0)};
   return {...detail,kind:'triangles' as const,skin:{positions:skin,colours,opacity}};

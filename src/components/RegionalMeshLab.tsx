@@ -107,7 +107,9 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const scapularReview=useMemo(()=>scapularReviewReady&&posed&&result?paScapularOverlap(posed,w,h,{sidCm:sid,tubeAngleDeg:angle},result.fieldMask):null,
   [scapularReviewReady,posed,result,w,h,sid,angle]);
  const processed=useMemo(()=>exposed&&region==='Chest'&&result&&(brightness!==0||contrast!==1||detail!==1)?processChestImage(result.displayLine,result.fieldMask,w,h,{brightness,contrast,detail,view:posed?.chestView,lateralTransfer:scatterModel}):null,[exposed,region,result,w,h,brightness,contrast,detail,posed?.chestView,scatterModel]);
- const torsoPreview=useMemo(()=>!exposed&&anatomy?renderPositioningSurface(anatomy,geometry,viewport.scale,viewport.offsetYmm):null,[exposed,torso,anatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
+ const tubeEyeAnatomy=useMemo(()=>posed?.densityPositioningSkin&&model?.registration
+  ?atlasTorsoDisplay(posed,model.registration,showMuscles,skinOpacity,false,true):anatomy,[posed,model,showMuscles,skinOpacity,anatomy]);
+ const torsoPreview=useMemo(()=>!exposed&&tubeEyeAnatomy?renderPositioningSurface(tubeEyeAnatomy,geometry,viewport.scale,viewport.offsetYmm):null,[exposed,torso,tubeEyeAnatomy,sid,angle,w,h,viewport.scale,viewport.offsetYmm]);
  useEffect(()=>{const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
   const preview=!exposed?torsoPreview:null, pixels=exposed?(processed??result?.radiograph):preview?.data;
   c.width=preview?.width??w;c.height=preview?.height??h;
