@@ -1,6 +1,7 @@
 import {regionalScatterModel} from './detector-physics';
 import {regionalDetectorCm} from './detector-workspace';
-import {supportMeshOnTable} from './mesh-table-support';
+import {footDpTarget} from './foot-dp-field';
+import {seatFootOnTable,supportMeshOnTable} from './mesh-table-support';
 import {type ElbowField,type ElbowModel,projectElbow} from './mesh-elbow';
 import type {MeshRegion} from './mesh-regions';
 import {RADIOGRAPHIC_POSITIONS} from './radiographic-positions';
@@ -22,6 +23,7 @@ export const POSITION_FIX_CASES:readonly Case[]=[
  {id:'ankle-rotation',exam:'ankle-mortise',name:'Ankle mortise: joint space obscured',problem:'The starting view is closer to AP than the target mortise, with more lateral overlap.',watch:'Compare the tibiotalar and lateral joint spaces and the overlap of the distal tibia and fibula.',steps:'Rotate the whole lower limb medially towards a mortise view rather than twisting just the foot. Compare small adjustments: the aim is to see the joint space, not to force a universal angle or remove every trace of overlap.',control:'rotation',fault:{rotation:-16},source:ankle},
  {id:'ankle-centring',exam:'ankle-mortise',name:'Ankle mortise: joint off-centre',problem:'The mortise is angled sensibly but the joint is too close to one side of the field.',watch:'Locate the talar dome and both malleoli. See whether the joint moves together when you drag, without changing its shape.',steps:'Move the leg across the field until the ankle joint is centred. Keep rotation and tube angle still. Check both malleoli and the joint space after the move.',control:'across',fault:{across:62},reference:{across:9},source:ankle},
  {id:'ankle-lateral-heel',exam:'ankle-lateral',name:'Lateral ankle: heel clipped',problem:'The ankle is side-on, but the lower edge of the field cuts through the heel and the base of the fifth metatarsal.',watch:'Find the back of the calcaneus and the bump at the base of the fifth metatarsal. Check where they meet the lower edge of the exposed area.',steps:'Move the whole lower leg towards the top of the image. Keep limb rotation and tube angle still. Compare how the heel and fifth-metatarsal base come back into the field. Also check the distal tibia and fibula and joint alignment before accepting an image.',control:'axial',fault:{axial:-66},source:'https://www.rcr.ac.uk/career-development/audit-quality-improvement/auditlive-radiology-templates/adequacy-of-ankle-radiographs-in-trauma/'},
+ {id:'foot-dp-angle',exam:'foot-dp',name:'DP foot: midfoot overlap',problem:'The foot is flat and the midfoot is in the field, but in this setup the bones overlap more than in the target DP view.',watch:'Find the bases of the metatarsals. Compare their outlines with the adjacent tarsal bones as you change one control at a time.',steps:'Keep the sole supported and the foot still. In this model, angle the beam 10° towards the heel and compare the midfoot with the starting image. Dragging the foot can move the metatarsal base on the detector, but cannot reproduce the same projection. Some hindfoot overlap remains. This exercise compares setups, not whether to repeat a clinical exposure.',control:'angle',fault:{angle:0},reference:{angle:-10},source:'https://www.bofas.org.uk/hyperbook/radiology/1-radiographic-views'},
 ];
 export const FIX_LIMITS:Record<Key,number>={rotation:35,across:75,axial:75,angle:24};
 export function clampAdjustment(key:Key,value:number){return Number.isFinite(value)?Math.round(Math.max(-FIX_LIMITS[key],Math.min(FIX_LIMITS[key],value))):0;}
@@ -41,17 +43,21 @@ export function positionFixImage(c:Case,model:RegionalMesh,m:Adjustment){
  const rawPose=poseRegionalMesh(model,region,p.projection,m.rotation,m.across,axial,flexion,hinge?.distalLayers,hinge?.pivot,hinge?.axis,hinge?.distalDirection);
  // Match Radiography's finite tabletop and detector clearance before
  // generating either the learner's radiograph or its revealed landmarks.
- const {pose:posed,correctionMm:tableSupportMm}=region==='Knee'||region==='Wrist'
-  ?supportMeshOnTable(rawPose,{detectorWidthMm:w,detectorHeightMm:h,beam:p.beam})
+ const support={detectorWidthMm:w,detectorHeightMm:h,beam:p.beam};
+ const {pose:posed,correctionMm:tableSupportMm}=region==='Foot'?seatFootOnTable(rawPose,support):region==='Knee'||region==='Wrist'
+  ?supportMeshOnTable(rawPose,support)
   :{pose:rawPose,correctionMm:0};
  // Fixes change the pose or actual source angle, never the acquired bitmap.
  // Hold the field and detector response settings constant for comparison.
- const field={x:Math.round(w*.12),y:Math.round(h*.08),width:Math.round(w*.76),height:Math.round(h*.84)};
+ const field=c.id==='foot-dp-angle'?{x:10,y:20,width:w-20,height:h-40}:{x:Math.round(w*.12),y:Math.round(h*.08),width:Math.round(w*.76),height:Math.round(h*.84)};
  const res=projectElbow(noElbow,{view:'AP',rotation:m.rotation,flexion,patientX:m.across,patientY:axial,tubeAngleDeg:m.angle,sidCm:p.exposure.sidCm,
   kVp:p.exposure.kVp,mAs:p.exposure.mAs,detector:{grid:!!p.exposure.grid,seed:73,quantumNoise:false,scatterStrength:.08,scatterModel:regionalScatterModel(region,p.projection,model.registration?.sourceKind)},
   field},posed,{width:w,height:h});
  const heel=c.id==='ankle-lateral-heel'?ankleLateralCoverage(model,posed,m.angle,w,h,p.exposure.sidCm,field):undefined;
- const points=c.id==='knee-centring'?kneeCentringPoints(model,posed,m.rotation,m.angle,w,h,p.exposure.sidCm,field):c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):c.id==='ankle-centring'?ankleCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):heel?.points??[];
+ const foot=c.id==='foot-dp-angle'?footDpTarget(posed,w,h,p.exposure.sidCm,m.angle)?.centering:undefined;
+ const footPoints:FixPoint[]=foot&&foot.x>=0&&foot.x<w&&foot.y>=0&&foot.y<h&&res.fieldMask[Math.floor(foot.y)*w+Math.floor(foot.x)]
+  ?[{x:foot.x/w,y:foot.y/h,label:'Model third metatarsal base'}]:[];
+ const points=c.id==='foot-dp-angle'?footPoints:c.id==='knee-centring'?kneeCentringPoints(model,posed,m.rotation,m.angle,w,h,p.exposure.sidCm,field):c.id.startsWith('knee-')?kneeContourPoints(model,posed,c.control==='angle'?'inferior':'posterior',m.angle,w,h,p.exposure.sidCm):c.id==='wrist-centring'?wristCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):c.id==='ankle-centring'?ankleCentringPoints(model,posed,m.angle,w,h,p.exposure.sidCm,field):heel?.points??[];
  const ankleOverlap=c.id==='ankle-rotation'?projectedAnkleOverlap(model,posed,m.angle,w,h,p.exposure.sidCm,field):undefined;
  return {res,posed,points,tableSupportMm,coverage:heel?.coverage,ankleOverlap};
 }

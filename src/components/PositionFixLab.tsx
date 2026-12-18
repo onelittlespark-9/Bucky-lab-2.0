@@ -16,6 +16,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  const worker=useRef<Worker|undefined>(undefined),current=useRef(0),comparison=useRef(0),serial=useRef(0);
  const drag=useRef<{x:number;y:number;across:number;axial:number;width:number;height:number}|null>(null);
  const p=fixPosition(exercise),wrist=p.region==='Wrist',axialSign=axialDirection(p.region);
+ const isFootAngle=exercise.id==='foot-dp-angle';
  const isAnkleRotation=exercise.id==='ankle-rotation';
  const gapAxis:GapAxis|undefined=exercise.id==='knee-angle'?'vertical':exercise.id==='knee-rotation'?'horizontal':undefined;
  useEffect(()=>{
@@ -76,6 +77,9 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
    if(Math.hypot(gap.x,gap.y)<=9)return setAnswer('Close to this model’s worked setup. Check that the necessary anatomy is still included.');
    return setAnswer('Not yet near this model’s worked setup. The joint is '+(Math.abs(gap.y)>Math.abs(gap.x)?(gap.y>0?'below':'above'):(gap.x>0?'right of':'left of'))+' the field centre. Move the anatomy towards the centre rather than changing its rotation.');
   }
+  if(isFootAngle&&(other||movement.angle>0)){
+   setAnswer(other?'Not yet near this model’s worked setup. Reset the foot and change only the direction of the beam.':'Not yet near this model’s worked setup. Compare the midfoot after angling the beam in the opposite direction.');return;
+  }
   const clipped=image?.coverage?.filter(c=>c.outsideMm>0.001).map(c=>c.label);
   if(exercise.id==='ankle-lateral-heel'&&!other&&clipped?.length){
    setAnswer('Not yet near this model’s worked setup. Still cut off: '+clipped.join(' and ')+'. Move the leg towards the top of the image and recheck.');
@@ -88,15 +92,15 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  const display=(key:Key)=>{
   const n=movement[key],a=Math.abs(n);
   if(key==='rotation')return n===0?'0° relative to preset':a+'° '+(n>0?'medial turn':'lateral turn')+' from preset';
-  if(key==='angle')return n===0?'0°':a+'° '+(n>0?'towards top':'towards bottom');
+  if(key==='angle')return n===0?'0°':a+'° '+(isFootAngle?(n>0?'towards toes':'towards heel'):(n>0?'towards top':'towards bottom'));
   if(key==='across')return n===0?'0 mm':a+' mm detector '+(n>0?'right':'left');
-  return n===0?'0 mm':a+' mm '+(wrist?(n>0?'proximal':'distal'):(n>0?'cranial':'caudal'));
+  return n===0?'0 mm':a+' mm '+(wrist?(n>0?'proximal':'distal'):isFootAngle?(n>0?'towards toes':'towards heel'):(n>0?'cranial':'caudal'));
  };
  const controls:{key:Key;label:string;down:string;up:string;step:number}[]=[
   {key:'rotation',label:'Medial / lateral rotation',down:'Turn laterally',up:'Turn medially',step:2},
   {key:'across',label:'Side-to-side centring',down:'Move anatomy left',up:'Move anatomy right',step:5},
-  {key:'axial',label:wrist?'Proximal / distal movement':'Cranial / caudal movement',down:wrist?'Move distally':'Move caudally',up:wrist?'Move proximally':'Move cranially',step:5},
-  {key:'angle',label:'Tube angle (top / bottom)',down:'Angle towards detector bottom',up:'Angle towards detector top',step:2},
+  {key:'axial',label:wrist?'Proximal / distal movement':isFootAngle?'Toes / heel movement':'Cranial / caudal movement',down:wrist?'Move distally':isFootAngle?'Move foot towards heel':'Move caudally',up:wrist?'Move proximally':isFootAngle?'Move foot towards toes':'Move cranially',step:5},
+  {key:'angle',label:isFootAngle?'Tube angle (toes / heel)':'Tube angle (top / bottom)',down:isFootAngle?'Angle towards heel':'Angle towards detector bottom',up:isFootAngle?'Angle towards toes':'Angle towards detector top',step:2},
  ];
  return <section className="position-fix" aria-label="Position Fix exercises">
   <label>Choose a positioning problem<select value={id} onChange={e=>choose(e.target.value)}>
@@ -106,7 +110,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p><strong>What to look for:</strong> {exercise.watch}</p>
   <div className="position-fix-layout">
    <div>
-    <FixFrame frame={image} showPoints={reveal} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
+    <FixFrame frame={image} showPoints={reveal&&(!isFootAngle||(!status&&!error))} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
     <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
     {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':condyleGap(image,gapAxis)}</strong> now; <strong>{condyleGap(reference,gapAxis)}</strong> worked.</p>}
     {reveal&&exercise.id==='ankle-centring'&&<p data-testid="position-fix-ankle-offset">Talar dot, side to side from the field cross: <strong>{status?'updating…':ankleOffset(image)}</strong> now; <strong>{ankleOffset(reference)}</strong> worked.</p>}
@@ -134,6 +138,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   {reveal&&<section aria-label="Worked correction" className="position-fix-solution">
    <div><h2>How to correct it</h2><p>{exercise.steps}</p>
    {exercise.id==='wrist-centring'&&<p>The blue dot estimates the midcarpal region between the lunate and capitate. The white cross is the centre of the exposure field. Drag the whole wrist towards it without changing the rotation.</p>}
+   {isFootAngle&&<p>The dot tracks the model’s third metatarsal base. Try dragging the foot until the dot is at the same height in both images, without changing the beam. Then reset and try the beam angle instead. Matching the dot alone does not match the bone outlines.</p>}
    {isAnkleRotation&&<p>The amber bar shows where the tibia and fibula overlap at one sampled level above the talus. Try turning the whole limb medially, then back, and compare the two images. Check the joint space around the talus as well. The bar isn’t a clinical measurement or a repeat threshold.</p>}
    {gapAxis&&<p>The two dots mark the sampled edges of the model’s femoral condyles. The dashed lines compare their {gapAxis==='horizontal'?'side-to-side positions, not their heights':'heights, not their side-to-side positions'}. The gap is measured on the simulated detector, not on the patient, and isn’t a clinical repeat threshold.</p>}
    {exercise.id==='ankle-centring'&&<p>The blue dot marks the centre of the model talus’s projected outline bounds, and the white cross marks the field centre. Compare their sideways separation. Move the whole leg, leaving rotation and tube angle unchanged. This is not a measurement of the joint space or a clinical centring target.</p>}
