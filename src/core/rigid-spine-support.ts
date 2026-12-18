@@ -60,6 +60,8 @@ function alignRigidDensity(pose:PosedElbow,blocks:readonly ReturnType<typeof det
  const {abdomenPose}=pose;
  if(!abdomenPose)return {pose,correctionMm:0};
  let correctionMm=Math.max(0,marginMm-nearestDensityDepth(abdomenPose));
+ // The interpolated tube-eye contour rides with the pose below. Contact
+ // and ray origin still use the established physical support buffers.
  const shell=pose.densityRoomContext??pose.densityRoomSkin;
  if(shell)for(const block of blocks){
   const front=block.centre[2]+block.size[2]/2;
@@ -72,6 +74,7 @@ function alignRigidDensity(pose:PosedElbow,blocks:readonly ReturnType<typeof det
  const lift=(p:Float32Array)=>{const q=p.slice();for(let i=2;i<q.length;i+=3)q[i]+=correctionMm;return q;};
  return {correctionMm,pose:{...pose,positions:lift(pose.positions),
   densityRoomSkin:pose.densityRoomSkin&&lift(pose.densityRoomSkin),
+  densityPositioningSkin:pose.densityPositioningSkin&&lift(pose.densityPositioningSkin),
   densityRoomContext:pose.densityRoomContext&&lift(pose.densityRoomContext),
   abdomenPose:{...abdomenPose,z:abdomenPose.z+correctionMm}}};
 }

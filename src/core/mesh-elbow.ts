@@ -51,7 +51,7 @@ export function elbowPhysicalPoint(model:ElbowModel,settings:ElbowSettings,p:Poi
  const angle=(settings.rotation+(settings.view==='Lateral'?90:0))*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
  return [v.y*1000+settings.patientX,-(v.x*cs-v.z*sn)*1000-settings.patientY,(v.x*sn+v.z*cs)*1000+ELBOW_RECEPTOR_OFFSET_MM];
 }
-export interface PosedElbow {shoulderJoint?:Point;facialGuide?:PosedFacialGuide;facialContact?:FacialContact;densityRoomSkin?:Float32Array;densityRoomContext?:Float32Array;abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;forearmBoneNames?:readonly string[];footBoneNames?:readonly string[];materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chestAirwayDepth?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
+export interface PosedElbow {shoulderJoint?:Point;facialGuide?:PosedFacialGuide;facialContact?:FacialContact;densityRoomSkin?:Float32Array;densityPositioningSkin?:Float32Array;densityRoomContext?:Float32Array;abdomenPose?:AbdomenPose;regionalMaterials?:readonly RegionalMaterial[];intervalLayers?:readonly boolean[];radiographRegion?:RadiographRegion;positions:Float32Array;colours:Float32Array;layers:Uint16Array;boneOnly?:boolean;boneCount?:number;forearmBoneNames?:readonly string[];footBoneNames?:readonly string[];materialWeights?:readonly number[];chestProcessing?:boolean;chestView?:'lateral';chestAirwayDepth?:boolean;chordLayers?:readonly boolean[];lungChordLayers?:readonly number[];heartChordLayer?:number;chestLayerNames?:readonly string[];regionalEnvelopeLayer?:number;regionalBackgroundSoftFraction?:number;connectiveLayers?:readonly number[]}
 export function poseElbow(model:ElbowModel,settings:ElbowSettings):PosedElbow{
  const tris=model.triangles.filter(t=>!t.tissue||settings.showMuscles!==false);
  const positions=new Float32Array(tris.length*9),colours=new Float32Array(positions.length),layers=new Uint16Array(tris.length);
@@ -210,10 +210,11 @@ export function poseElbowWithEnvelope(model:ElbowModel,settings:ElbowSettings):P
 }
 
 // Skin opacity is display-only; never filter the acquisition buffer.
-export function elbowEnvelopeDisplay(pose:PosedElbow,opacity:number){
+export function elbowEnvelopeDisplay(pose:PosedElbow,opacity:number,bonesOnly=false){
  const positions:number[]=[],colours:number[]=[],skinPositions:number[]=[],skinColours:number[]=[];
  for(let i=0;i<pose.layers.length;i++){
   const skin=pose.layers[i]===pose.regionalEnvelopeLayer,o=i*9;
+  if(!skin&&bonesOnly&&pose.layers[i]>=(pose.boneCount??3))continue;
   (skin?skinPositions:positions).push(...pose.positions.subarray(o,o+9));
   (skin?skinColours:colours).push(...pose.colours.subarray(o,o+9));
  }

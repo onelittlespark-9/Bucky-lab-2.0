@@ -1,3 +1,4 @@
+import {AnatomyDisplay,POSITIONING_SKIN_OPACITY} from './AnatomyDisplay';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
 import {manualStart,starterField,collimationOpen,teachingTarget,type ExposureMode} from '../core/manual-exposure';
@@ -18,7 +19,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  const [mode,setMode]=useState<ExposureMode>('preset'),[showAOI,setShowAOI]=useState(false);
  const [model,setModel]=useState<ElbowModel|null>(null),[error,setError]=useState(''),[exposed,setExposed]=useState(false);
  const [requested,setSettings]=useState<ElbowSettings>({view,flexion:view==='Lateral'?90:0,rotation:0,patientX:0,patientY:0,field:starterField(w,h),kVp:position.exposure.kVp,mAs:position.exposure.mAs,tubeAngleDeg:position.tubeAngleDeg,sidCm:position.exposure.sidCm,detector:{grid:!!position.exposure.grid,seed:1,scatterStrength:.08}});
- const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(1);
+ const [retry,setRetry]=useState(0),[skinOpacity,setSkinOpacity]=useState(POSITIONING_SKIN_OPACITY);
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);loadElbowMesh().then(m=>{if(alive)setModel(m)}).catch(e=>{if(alive)setError(String(e))});return()=>{alive=false}},[retry]);
  const neutral=useMemo(()=>model?poseElbowWithEnvelope(model,{...requested,rotation:0,patientX:0,patientY:0}):null,[model,requested.view,requested.flexion]);
@@ -29,7 +30,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
    (rotation||settings.patientX||settings.patientY?poseElbowWithEnvelope(model,settings):neutral):null,
    [model,limits,neutral,rotation,settings.patientX,settings.patientY]);
  const rotationLimited=rotation!==requested.rotation;
- const anatomy=useMemo(()=>posed?elbowEnvelopeDisplay(posed,skinOpacity):null,[posed,skinOpacity]);
+ const anatomy=useMemo(()=>posed?elbowEnvelopeDisplay(posed,skinOpacity,true):null,[posed,skinOpacity]);
  const geometry={sidMm:(settings.sidCm??position.exposure.sidCm)*10,sourceDistanceMm:(settings.sidCm??position.exposure.sidCm)*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:settings.tubeAngleDeg??0,beam:position.beam,field:{x:settings.field.x/w*100,y:settings.field.y/h*100,width:settings.field.width/w*100,height:settings.field.height/h*100}};
  const preview=useMemo(()=>!exposed&&anatomy?renderPositioningSurface(anatomy,geometry):null,[exposed,anatomy,settings.sidCm,settings.tubeAngleDeg]);
  const target=useMemo(()=>posed?teachingTarget(position,posed,w,h,settings):null,[position,posed,settings]);
@@ -70,7 +71,7 @@ export function ElbowMeshLab({position,onBack,onAccept}:{position:RadiographicPo
  </div></details>
  {rotationLimited&&<p role="status" data-testid="elbow-detector-limit">Requested {requested.rotation}°. Rotation stops at {rotation}° for this bend so the arm stays above the detector. This is a limit of the model, not a clinical angle.</p>}
  {limits&&!limits.clearsAtNeutral&&<p role="alert">This bend does not clear the detector. Adjust elbow flexion before exposing.</p>}
- {!exposed&&<details><summary>Anatomy display</summary><button type="button" onClick={()=>setSkinOpacity(v=>v===1?0:1)}>{skinOpacity===1?'Show internal anatomy':'Show patient surface'}</button><label>Skin opacity <input aria-label="Elbow skin opacity" type="range" min="0" max="1" step=".05" value={skinOpacity} onChange={e=>setSkinOpacity(+e.target.value)}/><output>{Math.round(skinOpacity*100)}%</output></label></details>}
+ {!exposed&&<AnatomyDisplay opacity={skinOpacity} onOpacity={setSkinOpacity} sliderLabel="Elbow skin opacity"/>}
  <div className="stage-actions"><button onClick={()=>setExposed(false)}>Position</button></div>
  {exposed&&mode==='manual'&&!usedAid&&reviewed&&<details><summary>Compare with clinical reference</summary><ExposureReferenceLibrary key={position.id} initialId={position.id} mode="review"/></details>}
  {showAOI&&<details><summary>Positioning guidance</summary><ul>{position.patientInstructions.map((s,i)=><li key={i}>{s}</li>)}</ul></details>}
