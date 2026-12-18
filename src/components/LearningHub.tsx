@@ -16,7 +16,7 @@ const AREAS = [
   {id: 'curriculum', title: 'Clinical radiography: from referral to image review', summary: 'Learn to position patients, select exposures, review images using PLATECAANN and work safely.'},
   {id: 'physics-course', title: 'Imaging Physics from Atoms to Advanced Modalities', summary: 'Study atoms, X-ray production, CT, ultrasound, MRI, fluoroscopy and nuclear medicine.'},
   ...LEARNING_MODULES.map(m => ({id: m.topic, title: m.title, summary: m.summary})),
-  {id:'position-fix',title:'Position Fix',summary:'Correct common positioning errors and compare live simulated X-rays for the knee, wrist and ankle.'},
+  {id:'position-fix',title:'Position Fix',summary:'Correct common positioning errors and compare live simulated X-rays for the knee, wrist, ankle and foot.'},
   {id: 'reference', title: 'Examination reference', summary: 'Find written positioning, centring, collimation and image evaluation guidance by projection.'},
   {id: 'reporting', title: 'Image critique & reporting', summary: 'Review reconstructed X-rays, compare clinical references and practise deciding when a repeat is justified.'},
 ];

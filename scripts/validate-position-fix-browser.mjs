@@ -5,7 +5,7 @@ import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
 import {openCollimation} from './browser-collimation.mjs';
 const isWebKit=process.env.BROWSER==='webkit';
-const caseIds=['knee-rotation','knee-angle','knee-centring','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring','ankle-lateral-heel'];
+const caseIds=['knee-rotation','knee-angle','knee-centring','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring','foot-dp-angle','ankle-lateral-heel'];
 const target=process.env.POSITION_FIX_DIST??'dist',out=process.env.POSITION_FIX_EVIDENCE??'/tmp/position-fix-browser';
 const server=process.env.POSITION_FIX_URL?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4199','--strictPort','--bypass-lock','--outDir',target],{stdio:'inherit'});
 const url=process.env.POSITION_FIX_URL??'http://127.0.0.1:4199';
@@ -45,6 +45,7 @@ try{
    assert.equal(await page.getByTestId('position-fix-knee-gap').count(),0);
    assert.equal(await page.getByTestId('position-fix-gap-guides').count(),0);
    assert.equal(await ankleOffset.count(),0);
+   assert.equal(await page.getByTestId('position-fix-wrist-rotation').count(),0);
    await page.getByRole('button',{name:'Check my correction',exact:true}).click();
    await page.getByText(/Not yet near this model/).waitFor();
    await page.getByRole('button',{name:'Show worked correction',exact:true}).click();await hasFrame('position-fix-worked');
@@ -110,6 +111,28 @@ try{
      await workedFrame.screenshot({path:out+'/knee-centring-worked-phone.png'});
     }
    }
+   if(id==='wrist-rotation'){
+    const markers=page.getByTestId('position-fix-landmark');
+    const measure=page.getByTestId('position-fix-wrist-rotation');
+    const values=async()=>(await measure.innerText()).match(/\d+\.\d mm/g)?.map(parseFloat);
+    assert.deepEqual(await values(),[12.9,3.7]);
+    assert.equal(await markers.count(),4);
+    const change=async(name,v)=>{
+     const seq=Number(await live.getAttribute('data-render'));
+     await page.getByRole('slider',{name,exact:true}).fill(String(v));
+     await hasFrame('position-fix-live',seq);
+    };
+    await change('Medial / lateral rotation',-23);
+    assert.ok((await values())[0]>12.9);
+    await change('Medial / lateral rotation',-9);
+    assert.ok((await values())[0]<12.9&&(await values())[0]>3.7);
+    await change('Side-to-side centring',75);
+    assert.match(await measure.innerText(),/not available now/);
+    assert.equal(await markers.count(),2,'Show worked markers but not a clipped live pair');
+    await change('Side-to-side centring',0);
+    await change('Medial / lateral rotation',-19);
+    assert.deepEqual(await values(),[12.9,3.7]);
+   }
    if(id==='wrist-centring'){
     const liveLandmarks=page.locator('.position-fix-layout').getByTestId('position-fix-landmark');
     const workedLandmarks=page.getByRole('region',{name:'Worked correction'}).getByTestId('position-fix-landmark');
@@ -169,6 +192,24 @@ try{
     await page.getByRole('slider',{name:'Side-to-side centring'}).fill('-62');
     await hasFrame('position-fix-live',preOver);
     assert.match(await ankleOffset.locator('strong').first().innerText(),/to the left/);
+   }
+   if(id==='foot-dp-angle'){
+    const spot=page.getByTestId('position-fix-landmark');
+    const rows=()=>spot.evaluateAll(items=>items.map(el=>parseFloat(el.style.top)));
+    assert.equal(await spot.count(),2);
+    const [start,worked]=await rows();assert.ok(worked-start>2);
+    const step=async(label)=>{const seq=Number(await live.getAttribute('data-render'));
+     await page.getByRole('button',{name:label,exact:true}).click();await hasFrame('position-fix-live',seq);};
+    await step('Angle towards toes');assert.ok((await rows())[0]<start);
+    await step('Reset error');
+    const seq=Number(await live.getAttribute('data-render'));
+    await page.getByRole('slider',{name:'Toes / heel movement',exact:true}).fill(String(Math.trunc((start-worked)*3)));
+    await hasFrame('position-fix-live',seq);
+    assert.ok(Math.abs((await rows())[0]-worked)<.06);
+    assert.notEqual(await image(live),await image(work),'Matching detector location does not match the projection');
+    await step('Reset error');
+    await step('Angle towards heel');assert.ok((await rows())[0]>start);
+    if(width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/foot-dp-worked.png'});
    }
    if(id==='ankle-lateral-heel'){
     const liveCoverage=page.getByTestId('position-fix-ankle-live-coverage'),workedCoverage=page.getByTestId('position-fix-ankle-worked-coverage');

@@ -1,3 +1,4 @@
+import {lowerLegJointBounds,type LowerLegEnds} from './lower-leg-joint-coverage';
 import {footObliqueTarget} from './foot-oblique-field';
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import type {RadiographicPosition} from './radiographic-positions';
@@ -10,7 +11,7 @@ import {exposureReference} from './exposure-reference-library';
 export type FieldPoint={x:number;y:number};
 export type Field=FieldPoint&{width:number;height:number};
 export type ForearmEnds=Record<'elbow'|'wrist',Field>;
-export type TeachingTarget={field:Field;forearmEnds?:ForearmEnds;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];paChest?:PaChestField;basis:string};
+export type TeachingTarget={field:Field;forearmEnds?:ForearmEnds;lowerLegEnds?:LowerLegEnds;footObliqueBones?:Field;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];paChest?:PaChestField;basis:string};
 export type ExposureMode='preset'|'manual';
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export const closedField=(w:number,h:number):Field=>({x:w/2,y:h/2,width:0,height:0});
@@ -82,7 +83,7 @@ export function forearmEndCoverage(end:Field,field:Field,w:number,h:number){
  if(intersection({x:0,y:0,width:w,height:h},end)<area-1e-6)return 'off-receptor';
  return intersection(captured,end)>=area-1e-6?'fits':intersection(captured,end)>1e-6?'clipped':'outside-field';
 }
-export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings,sourceKind?:string):TeachingTarget{
+export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:number,h:number,s:ElbowSettings,sourceKind?:string,boneNames?:readonly string[]):TeachingTarget{
  if(position.id==='chest-pa-erect'&&sourceKind==='radregistry-credited-candidate'){
   const paChest=paChestField(pose,w,h,s);
   if(paChest)return {field:paChest.field,paChest,basis:PA_FIELD_BASIS};
@@ -119,6 +120,10 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
  }
  const elbow=position.region==='Elbow',fraction=elbow?.72:.8;
  const field={x:(1-fraction)*w/2+s.patientX,y:(1-fraction)*h/2+(elbow?s.patientY:-s.patientY),width:w*fraction,height:h*fraction};
+ if((position.id==='tibfib-ap'||position.id==='tibfib-lateral')&&boneNames){
+  const lowerLegEnds=lowerLegJointBounds(pose,boneNames,w,h,(s.sidCm??position.exposure.sidCm)*10,s.tubeAngleDeg??position.tubeAngleDeg);
+  if(lowerLegEnds)return {field,lowerLegEnds,basis:'Knee and ankle feedback uses the projected model bones and sampled detector field. The centring target is still approximate.'};
+ }
  if(position.id==='shoulder-ap'&&pose.shoulderJoint){
   const sid=(s.sidCm??position.exposure.sidCm)*10;
   const [rx,ry]=receptorPoint(pose.shoulderJoint,{sidMm:sid,sourceDistanceMm:sid,tubeAngleDeg:s.tubeAngleDeg??position.tubeAngleDeg,

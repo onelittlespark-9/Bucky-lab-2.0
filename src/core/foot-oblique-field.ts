@@ -1,5 +1,6 @@
 import type {PosedElbow} from './mesh-elbow';
-import type {TeachingTarget} from './manual-exposure';
+import {detectorSampleBounds} from './detector-aperture';
+import type {Field,TeachingTarget} from './manual-exposure';
 import {receptorPoint} from './room-surface-projection';
 
 const third='ta2-x-third-metatarsal-bone.l';
@@ -31,6 +32,17 @@ export function footObliqueTarget(pose:PosedElbow,w:number,h:number,sidCm:number
   }
  }
  if(!Number.isFinite(bx)||!(right>left&&bottom>top))return null;
- return {field:{x:left-8,y:top-8,width:right-left+16,height:bottom-top+16},centering:{x:(bx+bx1)/2,y:(by+by1)/2},
+ return {field:{x:left-8,y:top-8,width:right-left+16,height:bottom-top+16},centering:{x:(bx+bx1)/2,y:(by+by1)/2},footObliqueBones:{x:left,y:top,width:right-left,height:bottom-top},
   basis:'Projected foot bones plus an 8 mm teaching margin, excluding the lower leg. The centring cross estimates the base of the third metatarsal from the posed bone.'};
+}
+
+export function footObliqueBeyondReceptor(f:Field,w:number,h:number){
+ return f.x<0||f.y<0||f.x+f.width>w||f.y+f.height>h;
+}
+export function footObliqueCapture(bones:Field,guide:Field,field:Field,w:number,h:number){
+ if(footObliqueBeyondReceptor(bones,w,h))return 'off-receptor';
+ const area=detectorSampleBounds(field,w,h);
+ const fits=(f:Field)=>f.x>=area.x0&&f.y>=area.y0&&f.x+f.width<=area.x1&&f.y+f.height<=area.y1;
+ if(!fits(bones))return 'bone-clipped';
+ return fits(guide)?'guide-captured':'margin-only';
 }
