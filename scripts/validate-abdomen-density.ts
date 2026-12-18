@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {renderRoomSurface} from '../src/core/room-surface-projection';
 import {readFile} from 'node:fs/promises';
 import {densityMesh,projectAbdomenDensity,sampleRegisteredHU,abdomenRayPose,type AbdomenPose,type AbdomenDensity} from '../src/core/abdomen-density';
 import {chestSpectrum} from '../src/core/chest-physics';
@@ -40,10 +42,57 @@ for(const region of REGISTERED_DENSITY_REGIONS){
 const root='public/anatomy/registered-'+densityRegionSlug(region),meta=JSON.parse(await readFile(root+'/source.json','utf8')),bytes=await readFile(root+'/density.bin');
 const data=new Int16Array(bytes.length/2);for(let i=0;i<data.length;i++)data[i]=bytes.readInt16LE(i*2);
 const mesh=densityMesh({region,hu:data,dimensions:meta.dimensions,spacingMm:meta.spacingMm,centre:meta.centre});
+if(region==='Abdomen'){
+ const positions=mesh.densityRoomSkin!;
+ const g={sidMm:1100,tubeAngleDeg:0,sourceDistanceMm:1100,detectorWidthMm:500,detectorHeightMm:470,field:{x:0,y:0,width:100,height:100},beam:'vertical' as const};
+ const {depth,width,height,visible}=renderRoomSurface({positions,colours:new Float32Array(positions.length),kind:'triangles'},g,1,0,true,([x,y])=>[x,y]);
+ const jumps:number[]=[];
+ // Frontal optical samples at 1 mm, excluding the cropped ends and the
+ // lateral margins. Compare second differences of depth, not pixel lighting.
+ for(let y=16;y<height-16;y++)for(let x=60;x<width-60;x++){
+  const i=y*width+x;
+  const k=Math.max(Math.abs(depth[i-1]-2*depth[i]+depth[i+1]),Math.abs(depth[i-width]-2*depth[i]+depth[i+width]));
+  if(Number.isFinite(k))jumps.push(k);
+ }
+ jumps.sort((a,b)=>a-b);
+ assert.ok(jumps.length>120000&&visible>177000&&visible<183000,'Keep the registered abdominal silhouette and depth coverage');
+ const p95=jumps[Math.floor(jumps.length*.95)];
+ assert.ok(p95<.55,`Reduce voxel stair-stepping; prior pinned source P95 was 0.692 mm, got ${p95}`);
+ assert.ok(positions.length/9<180000,'Bound mobile optical triangle count');
+ assert.equal(createHash('sha256').update(new Uint8Array(mesh.positions.buffer)).digest('hex'),
+  'f146d323d5810bf325078947528e55de277297f0bc6cd3148f340d45bafd7b5f','Keep the exact existing contact-proxy vertices');
+ console.log('Abdomen partial-volume optical surface',{visible,p95,triangles:positions.length/9});
+}
+if(region==='Lumbar spine'){
+ const previous=mesh.densityRoomSkin!,continuous=mesh.densityPositioningSkin!;
+ assert.ok(continuous.length/9<180000,'Bound the optical surface size');
+ const g={sidMm:1100,tubeAngleDeg:0,sourceDistanceMm:1100,detectorWidthMm:500,detectorHeightMm:470,field:{x:0,y:0,width:100,height:100},beam:'vertical' as const};
+ for(const side of [false,true]){
+  const profiles=[previous,continuous].map(source=>{
+   const positions=source.slice();
+   if(side)for(let i=0;i<positions.length;i+=3){const x=positions[i];positions[i]=-positions[i+2];positions[i+2]=x;}
+   const {depth,width,height,visible}=renderRoomSurface({positions,colours:new Float32Array(positions.length),kind:'triangles'},g,1,0,true,([x,y])=>[x,y]);
+   const steps:number[]=[];
+   for(let y=16;y<height-16;y++)for(let x=60;x<width-60;x++){
+    const i=y*width+x,k=Math.max(Math.abs(depth[i-1]-2*depth[i]+depth[i+1]),Math.abs(depth[i-width]-2*depth[i]+depth[i+width]));
+    if(Number.isFinite(k))steps.push(k);
+   }
+   steps.sort((a,b)=>a-b);
+   return {visible,p95:steps[Math.floor(steps.length*.95)]};
+  });
+  assert.ok(profiles[1].visible/profiles[0].visible>.97,'Keep the optical anatomy coverage');
+  assert.ok(profiles[1].p95<profiles[0].p95*.8,'Reduce large depth steps in frontal and side profiles');
+  console.log('Lumbar optical profile',side?'side':'front',profiles);
+ }
+}else assert.equal(mesh.densityPositioningSkin,undefined,'Do not change other regions');
 const pose=poseRegionalMesh(mesh,region,'AP',0,0,0);
 assert.ok(pose.abdomenPose?.density===mesh.abdomenDensity);
 const registration=mesh.registration!;
 const skin=atlasTorsoDisplay(pose,registration,false,1).skin;
+if(region==='Lumbar spine'){
+ assert.equal(skin.positions,pose.densityRoomSkin);
+ assert.equal(atlasTorsoDisplay(pose,registration,false,1,false,true).skin.positions,pose.densityPositioningSkin);
+}
 const legacy={...mesh,densityRoomSkin:undefined};
 const referencePose=poseRegionalMesh(legacy,region,'AP',0,0,0);
 assert.ok(skin.positions.length>0&&skin.positions.every(Number.isFinite),'Smooth patient exterior exists');

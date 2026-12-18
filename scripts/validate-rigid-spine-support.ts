@@ -60,6 +60,16 @@ try{
      margins.push(clearance);
     }
    }
+   if(region==='Lumbar spine'){
+    const optical=pose.densityPositioningSkin!,unsmoothedContact={...raw,densityPositioningSkin:undefined};
+    assert.ok(optical.length>raw.densityRoomSkin!.length);
+    assert.equal(supportRigidLateralSpine(unsmoothedContact,g).correctionMm,correctionMm);
+    for(let i=2;i<optical.length;i+=3)assert.ok(Math.abs(optical[i]-raw.densityPositioningSkin![i]-correctionMm)<.00005);
+    for(const block of blocks){
+     const near=nearestSkinInFootprint(optical,block);
+     if(near)assert.ok(near[2]>=block.centre[2]+block.size[2]/2,'Smoother tube-eye skin must not intersect support');
+    }
+   }
    if(rot===0){
     const contact=nearestSkinInFootprint(raw.densityRoomContext!,blocks[1])!;
     assert.ok(contact[2]<-90,'Reproduce penetration on the original matched pose');

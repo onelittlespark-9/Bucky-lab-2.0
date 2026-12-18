@@ -7,7 +7,7 @@ import type {ElbowSettings} from './mesh-elbow';
 import {chestSpectrum,relativeDetectorFluence} from './chest-physics';
 import {detectorPrimaryTransmission,simulateDetector} from './detector-physics';
 import {processRegionalImage} from './regional-image';
-import {DensityRoomSurface,externalSkinMask} from './density-room-surface';
+import {DensityRoomSurface,densityIsoExterior,externalSkinMask} from './density-room-surface';
 import {DENSITY_ROOM_CONTEXT_DIR,DENSITY_ROOM_CONTEXT_FRAME,densitySourcePoint} from './density-source-frame';
 type V=[number,number,number];
 export type AbdomenDensity={region?:RegisteredDensityRegion;hu:Int16Array;dimensions:V;spacingMm:V;centre:V;abdomenLandmarks?:readonly AbdomenLandmark[]};
@@ -21,28 +21,30 @@ export function densityMesh(d:AbdomenDensity):RegionalMesh{
  // Keep this legacy mesh for detector contact. The separately smoothed
  // optical exterior never alters contact, pose or the tracked HU samples.
  const step=2,X=Math.ceil(nx/step),Y=Math.ceil(ny/step),Z=Math.ceil(nz/step),n=X*Y*Z;
- const skin=new Uint8Array(n),bone=new Uint8Array(n);
+ const skin=new Uint8Array(n),bone=new Uint8Array(n),fractions=(d.region==='Abdomen'||d.region==='Lumbar spine')?new Float32Array(n):undefined;
  for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
   let body=0,dense=0,total=0;
   for(let dz=0;dz<step;dz++)for(let dy=0;dy<step;dy++)for(let dx=0;dx<step;dx++){
    const a=x*step+dx,b=y*step+dy,c=z*step+dz;if(a>=nx||b>=ny||c>=nz)continue;
    const hu=d.hu[index(a,b,c,nx,ny)];total++;if(hu>-350)body++;if(hu>250)dense++;
   }
-  const i=index(x,y,z,X,Y);skin[i]=Number(body>=total/2);bone[i]=Number(dense>=total/3);
+  const i=index(x,y,z,X,Y);skin[i]=Number(body>=total/2);bone[i]=Number(dense>=total/3);if(fractions)fractions[i]=body/total;
  }
  const positions:number[]=[],layers:number[]=[],outer=externalSkinMask(skin,[X,Y,Z]);
- const roomSkin=new DensityRoomSurface([X+1,Y+1,Z+1],[sx*step,sy*step,sz*step]);
+ const roomSkin=d.region==='Abdomen'?null:new DensityRoomSurface([X+1,Y+1,Z+1],[sx*step,sy*step,sz*step]);
  const faces=[{dir:[-1,0,0],corners:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},{dir:[1,0,0],corners:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{dir:[0,-1,0],corners:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},{dir:[0,1,0],corners:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},{dir:[0,0,-1],corners:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]},{dir:[0,0,1],corners:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]}];
- for(const [layer,mask] of [bone,skin,outer].entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
+ for(const [layer,mask] of (roomSkin?[bone,skin,outer]:[bone,skin]).entries())for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
   if(!mask[index(x,y,z,X,Y)])continue;
   for(const face of faces){const a=x+face.dir[0],b=y+face.dir[1],c=z+face.dir[2];if(a>=0&&a<X&&b>=0&&b<Y&&c>=0&&c<Z&&mask[index(a,b,c,X,Y)])continue;
    const points=face.corners.flatMap(q=>densitySourcePoint(Math.min(nx,(x+q[0])*step)-.5,Math.min(ny,(y+q[1])*step)-.5,Math.min(nz,(z+q[2])*step)-.5,d.spacingMm,d.centre));
-   if(layer===2)roomSkin.addFace(face.corners,points,x,y,z);
+   if(layer===2)roomSkin?.addFace(face.corners,points,x,y,z);
    else{for(const j of [0,1,2,0,2,3])positions.push(points[j*3],points[j*3+1],points[j*3+2]);layers.push(layer,layer);}
   }
  }
  if(!layers.includes(0)||!layers.includes(1))throw Error('Abdominal source has insufficient bone or body geometry');
- return {positions:Float32Array.from(positions),densityRoomSkin:roomSkin.smooth(),layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
+ const contour=fractions&&densityIsoExterior(fractions,skin,outer,[X,Y,Z],(x,y,z)=>densitySourcePoint(x*step+(step-1)/2,y*step+(step-1)/2,z*step+(step-1)/2,d.spacingMm,d.centre));
+ return {positions:Float32Array.from(positions),densityRoomSkin:roomSkin?roomSkin.smooth():contour,
+  densityPositioningSkin:d.region==='Lumbar spine'?contour:undefined,layers:Uint16Array.from(layers),structures:2,boneCount:1,abdomenDensity:d,registration:{region:d.region??'Abdomen',bones:['ct_density_bone'],muscles:['skin'],materials:['bone','envelope'],source:ABDOMEN_SOURCE,sourceKind:'registered-regional-density',licence:'CC BY 4.0',displayY:[-350,350]}};
 }
 type RoomContextMeta={version:number;frame:string;sourceCase:string;spacingMm:V;meshSha256:string;scaleMm:number;triangles:number;regions:Record<string,{densitySha256:string;centre:V}>};
 const sha256=async(bytes:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');

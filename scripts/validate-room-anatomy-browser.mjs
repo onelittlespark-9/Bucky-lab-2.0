@@ -53,11 +53,11 @@ try{
    const appearance=page.locator('details').filter({has:page.getByText('Anatomy display',{exact:true})});
    if(!await appearance.evaluate(el=>el.open))await appearance.locator('summary').click();
    const label=page.getByRole('slider',{name:p.region==='Elbow'?'Elbow skin opacity':'Skin opacity',exact:true});
-   assert.equal(await label.inputValue(),'1',p.id+' must show the exterior initially');
+   assert.equal(await label.inputValue(),'0.45',p.id+' must show translucent skin initially');
    await appearance.getByRole('button',{name:'Show internal anatomy',exact:true}).click();
    assert.equal(await label.inputValue(),'0');
    await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==old,surface);
-   await appearance.getByRole('button',{name:'Show patient surface',exact:true}).click();
+   await appearance.getByRole('button',{name:'Translucent skin',exact:true}).click();
    await page.waitForFunction(old=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()===old,surface);
   }
   if(density){

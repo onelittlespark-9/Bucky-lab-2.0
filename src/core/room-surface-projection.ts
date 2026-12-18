@@ -20,6 +20,9 @@ export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,off
  const dot=(nx:number,ny:number,nz:number)=>(-.25*nx+.38*ny+.89*nz)/(Math.hypot(nx,ny,nz)||1);
  const light=(nx:number,ny:number,nz:number)=>.46+.54*Math.abs(dot(nx,ny,nz));
  const W=g.detectorWidthMm*scale,H=g.detectorHeightMm*scale;
+ // Only the built-in focal-spot projection supplies a perspective camera.
+ // Explicit projection callbacks (e.g. the adapted hip) keep their own depth convention.
+ const perspective=!project&&!g.parallel,invDistance=(z:number)=>1/Math.max(1,g.sidMm-z);
  const point=(i:number):V=>{const q:V=[p[i],p[i+1],p[i+2]],r=project?project(q):receptorPoint(q,g);return [(r[0]/W+.5)*width,(.5-(r[1]-offsetYmm)/H)*height,q[2]]};
  for(let i=0;i+8<p.length;i+=9){
   const a=point(i),b=point(i+3),d=point(i+6),det=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);if(Math.abs(det)<1e-6)continue;
@@ -28,10 +31,18 @@ export function renderRoomSurface(anatomy:RoomAnatomy,g:RoomGeometry,scale=1,off
   const ux=p[i+3]-p[i],uy=p[i+4]-p[i+1],uz=p[i+5]-p[i+2],vx=p[i+6]-p[i],vy=p[i+7]-p[i+1],vz=p[i+8]-p[i+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
   const shade=light(nx,ny,nz),corner=(at:number)=>normals?patientSurfaceTone(dot(normals[at],normals[at+1],normals[at+2])):shade;
   const shadeA=corner(i),shadeB=corner(i+3),shadeC=corner(i+6);
+  const ia=perspective?invDistance(a[2]):1,ib=perspective?invDistance(b[2]):1,ic=perspective?invDistance(d[2]):1;
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const u=((x+.5-a[0])*(d[1]-a[1])-(y+.5-a[1])*(d[0]-a[0]))/det,v=((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0]))/det;
-   if(u<0||v<0||u+v>1)continue;const z=a[2]+u*(b[2]-a[2])+v*(d[2]-a[2]),j=y*width+x;
-   if(z<=depth[j])continue;depth[j]=z;const tone=shadeA+u*(shadeB-shadeA)+v*(shadeC-shadeA);data[j*4]=c[i]*tone*255;data[j*4+1]=c[i+1]*tone*255;data[j*4+2]=c[i+2]*tone*255;data[j*4+3]=255;
+   if(u<0||v<0||u+v>1)continue;
+   // Screen-space barycentrics are linear in reciprocal focal distance, not
+   // in physical depth. Recover the triangle/ray intersection before deciding
+   // which skin or bone surface is closest to the tube.
+   const reciprocal=ia+u*(ib-ia)+v*(ic-ia);
+   const z=perspective?g.sidMm-1/reciprocal:a[2]+u*(b[2]-a[2])+v*(d[2]-a[2]),j=y*width+x;
+   if(z<=depth[j])continue;depth[j]=z;
+   const tone=perspective?(shadeA*ia+u*(shadeB*ib-shadeA*ia)+v*(shadeC*ic-shadeA*ia))/reciprocal:shadeA+u*(shadeB-shadeA)+v*(shadeC-shadeA);
+   data[j*4]=c[i]*tone*255;data[j*4+1]=c[i+1]*tone*255;data[j*4+2]=c[i+2]*tone*255;data[j*4+3]=255;
   }
  }
  let visible=0;for(const d of depth)if(Number.isFinite(d))visible++;

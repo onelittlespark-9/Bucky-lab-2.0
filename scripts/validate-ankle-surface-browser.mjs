@@ -79,8 +79,20 @@ try{
    return canvas?.dataset.illuminatedPixels==='0'&&canvas.toDataURL()!==previous;
   },lit);
   await expectStarterCollimation(page);
+  // This RGB continuity check is for solid skin. Bones intentionally
+  // interrupt the skin colour in the translucent positioning preview.
+  const opacity=page.getByRole('slider',{name:'Skin opacity',exact:true});
+  const toggleSurface=async(name,value)=>{
+   const previous=await room.evaluate(c=>c.toDataURL());
+   await action(page.getByRole('button',{name,exact:true}));
+   assert.equal(await opacity.inputValue(),value);
+   await page.waitForFunction(image=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==image,previous);
+  };
+  assert.equal(await opacity.inputValue(),'0.45','Ankle must start with translucent positioning skin');
+  await toggleSurface('Show patient surface','1');
   await assertNoSkinHole(room);
   if(out)await room.screenshot({path:out+'/'+width+'-'+projection+'-room.png'});
+  await toggleSurface('Translucent skin','0.45');
   await action(lab.getByRole('button',{name:'Light off',exact:true}));
   await action(page.getByRole('button',{name:'Tube’s-eye only',exact:true}));
   const wait=state=>page.waitForFunction(s=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.dataset.renderState===s,state);

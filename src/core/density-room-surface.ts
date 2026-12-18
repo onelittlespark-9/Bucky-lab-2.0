@@ -88,3 +88,62 @@ export function externalSkinMask(skin:Uint8Array,[nx,ny,nz]:V){
  }
  return outer;
 }
+
+// Keep partial-volume information across the 2×2×2 source blocks instead
+// of snapping the visible boundary to the faces of a majority-vote voxel.
+export function densityIsoExterior(fractions:Float32Array,skin:Uint8Array,outer:Uint8Array,[nx,ny,nz]:V,point:(x:number,y:number,z:number)=>V){
+ const X=nx+2,Y=ny+2,Z=nz+2,plane=X*Y;
+ let field=new Float32Array(plane*Z);
+ for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+  const i=(z*ny+y)*nx+x;
+  field[(z+1)*plane+(y+1)*X+x+1]=outer[i]&&!skin[i]?1:fractions[i];
+ }
+ // A separable one-cell filter keeps subcell interpolation continuous
+ // without rounding the contact proxy or touching a density sample.
+ for(const d of [1,X,plane]){
+  const filtered=new Float32Array(field.length);
+  for(let z=1;z<Z-1;z++)for(let y=1;y<Y-1;y++)for(let x=1;x<X-1;x++){
+   const i=z*plane+y*X+x;
+   // Replicate acquired edge samples along this axis. Padding itself stays
+   // outside so the rectangular limits of the regional crop are explicit.
+   const at=d===1?x:d===X?y:z,last=d===1?nx:d===X?ny:nz;
+   filtered[i]=((at===1?field[i]:field[i-d])+2*field[i]+(at===last?field[i]:field[i+d]))*.25;
+  }
+  field=filtered;
+ }
+ const offsets=[0,1,X,X+1,plane,plane+1,plane+X,plane+X+1];
+ const tetra=[[0,1,3,7],[0,3,2,7],[0,2,6,7],[0,6,4,7],[0,4,5,7],[0,5,1,7]],out:number[]=[];
+ const iso=.50001; // avoid zero-area faces when a sample is exactly 0.5
+ const axis=(id:number,j:number)=>(id>>j)&1;
+ for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){
+  const i=z*plane+y*X+x,first=field[i]>=iso;
+  if(offsets.every(d=>(field[i+d]>=iso)===first))continue;
+  const value=offsets.map(d=>field[i+d]);
+  function edge(a:number,b:number):V{
+   // Evaluate shared edges in canonical order, including across cubes.
+   if(a>b)[a,b]=[b,a];
+   const t=(iso-value[a])/(value[b]-value[a]);
+   const coordinate=(g:number,j:number)=>g-1+axis(a,j)+t*(axis(b,j)-axis(a,j));
+   return point(coordinate(x,0),coordinate(y,1),coordinate(z,2));
+  }
+  for(const tet of tetra){
+   const inside=tet.filter(k=>value[k]>=iso),outside=tet.filter(k=>value[k]<iso);
+   if(!inside.length||!outside.length)continue;
+   // Under the source-to-room basis, increasing source X becomes room −X,
+   // source Y becomes +Z and source Z becomes +Y.
+   const direction=[0,1,2].map(j=>outside.reduce((s,k)=>s+axis(k,j)/outside.length,0)-inside.reduce((s,k)=>s+axis(k,j)/inside.length,0));
+   const emit=(a:V,b:V,c:V)=>{
+    const u=b.map((q,j)=>q-a[j]),v=c.map((q,j)=>q-a[j]);
+    const dot=-(u[1]*v[2]-u[2]*v[1])*direction[0]+(u[2]*v[0]-u[0]*v[2])*direction[2]+(u[0]*v[1]-u[1]*v[0])*direction[1];
+    out.push(...a,...(dot<0?c:b),...(dot<0?b:c));
+   };
+   if(inside.length===1)emit(edge(inside[0],outside[0]),edge(inside[0],outside[1]),edge(inside[0],outside[2]));
+   else if(outside.length===1)emit(edge(inside[0],outside[0]),edge(inside[1],outside[0]),edge(inside[2],outside[0]));
+   else{
+    const a=edge(inside[0],outside[0]),b=edge(inside[0],outside[1]),c=edge(inside[1],outside[1]),d=edge(inside[1],outside[0]);
+    emit(a,b,c);emit(a,c,d);
+   }
+  }
+ }
+ return Float32Array.from(out);
+}
