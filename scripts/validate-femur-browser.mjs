@@ -13,9 +13,24 @@ try{
   page.setDefaultTimeout(60000);
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   const inspect=page.getByTestId('tube-eye-viewport').locator('canvas');
-  const room=page.getByTestId('room-3d-canvas');
   const support=()=>page.getByTestId('regional-workspace').getAttribute('data-femur-support-mm');
   const capture=async(canvas,name)=>{const data=await canvas.evaluate(c=>c.toDataURL());if(name)await writeFile(output+'/'+width+'-'+name+'.png',Buffer.from(data.split(',')[1],'base64'));return data;};
+  async function captureRoom(name){
+   // CSS/backing-canvas resize can clear a just-mounted frame after the
+   // anatomy counter was set. Capture only a painted frame with skin pixels.
+   const painted=await page.waitForFunction(()=>{
+    const c=document.querySelector('[data-testid="room-3d-canvas"]');
+    if(!c||Number(c.dataset.anatomyPixels)<100)return false;
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let skin=0;
+    for(let i=0;i<pixels.length;i+=16)
+     if(pixels[i+3]===255&&pixels[i]>pixels[i+1]+10&&pixels[i]>pixels[i+2]+14&&++skin>100)return c.toDataURL();
+    return false;
+   });
+   const data=await painted.jsonValue();
+   if(name)await writeFile(output+'/'+width+'-'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+   return data;
+  }
   async function setup(url,region,projection){
    await page.goto(url);
    await page.getByRole('button',{name:'Radiography',exact:true}).click();
@@ -39,7 +54,7 @@ try{
    let olderProximal,olderDistal,olderRoom,olderEye;
    if(original){
     await setup(original,'Femur',projection);
-    await capture(room,key+'-old-room');await eye();await capture(inspect,key+'-old-eye');
+    await captureRoom(key+'-old-room');await eye();await capture(inspect,key+'-old-eye');
     const repeat=()=>page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
     // Match the acquisition count and noise seed used by the candidate.
     await expose(140,85);
@@ -50,7 +65,7 @@ try{
     await page.getByRole('button',{name:'Distal (knee end)',exact:true}).click();
     await page.getByRole('button',{name:'3D room',exact:true}).click();
     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
-    olderRoom=await capture(room,key+'-old-distal-room');
+    olderRoom=await captureRoom(key+'-old-distal-room');
     await eye();
     olderEye=await capture(inspect,key+'-old-distal-eye');
     if(projection==='AP'){await expose(350,369);await repeat();await expose(350,370);await repeat();}
@@ -66,7 +81,7 @@ try{
    assert.equal(await support(),'0.000');
    const skin=page.getByRole('slider',{name:'Skin opacity',exact:true});
    assert.equal(await skin.inputValue(),'0.45');
-   const translucent=await capture(room,key+'-proximal-translucent');
+   const translucent=await captureRoom(key+'-proximal-translucent');
    await page.getByRole('button',{name:'Show patient surface',exact:true}).click();
    await page.waitForFunction(previous=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==previous,translucent);
    const selector=page.getByRole('region',{name:'Femur exposure fields'});
@@ -74,7 +89,7 @@ try{
    const distal=selector.getByRole('button',{name:'Distal (knee end)'});
    assert.equal(await proximal.getAttribute('aria-pressed'),'true');
    assert.equal(await page.getByLabel('Collimation height (mm)',{exact:true}).getAttribute('max'),'430');
-   await capture(room,key+'-proximal-room');await eye();await capture(inspect,key+'-proximal-eye');
+   await captureRoom(key+'-proximal-room');await eye();await capture(inspect,key+'-proximal-eye');
    const save=page.getByRole('button',{name:'Save this field'});
    assert.equal(await page.getByRole('slider',{name:'Vertical position (mm)'}).inputValue(),'-105');
    await expose(140,85);
@@ -99,7 +114,7 @@ try{
    if(original){
     await page.getByRole('button',{name:'3D room',exact:true}).click();
     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>0);
-    assert.notEqual(await capture(room,key+'-distal-room'),olderRoom);
+    assert.notEqual(await captureRoom(key+'-distal-room'),olderRoom);
     await eye();
    }
    const distalEye=await capture(inspect,key+'-distal-eye');
