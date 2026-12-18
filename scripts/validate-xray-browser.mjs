@@ -26,6 +26,10 @@ try{
  assert.equal(await workspace.locator('.sim-case-detail strong').innerText(),'Chest · PA erect');
  const expose=page.getByTestId('sim-expose');
  await page.waitForFunction(()=>document.querySelector('[data-testid="regional-workspace"]')?.getAttribute('data-anatomy-state')==='ready',null,{timeout:90000});
+ const eye=page.getByTestId('tube-eye-viewport');
+ assert.equal(await page.getByRole('button',{name:'Adjust collimation',exact:true}).count(),0);
+ assert.equal(await eye.evaluate(el=>!!el.closest('details')),false,'Starter field cannot be hidden behind a toggle');
+ if(mobile)assert.ok((await eye.boundingBox()).y<(await page.getByTestId('room-3d').boundingBox()).y,'Bring the draggable field above the 3D room on phones');
  await verifyStarterDrag(page,mobile&&!useWebKit);
  assert.ok(requests.includes('/anatomy/radregistry-chest/chest.meshpack.bin'),'PA chest must load its registered mesh');
  assert.ok(requests.includes('/anatomy/radregistry-chest/chest.json'),'Missing anatomical registration');
@@ -61,8 +65,6 @@ try{
  await page.getByLabel('Horizontal position (mm)',{exact:true}).fill('0');
  await vertical.fill('0');await width.fill('0');await height.fill('0');
  await expectClosedCollimation(page);
- await page.getByRole('button',{name:'Adjust collimation',exact:true}).click();
- assert.equal(await page.evaluate(()=>document.activeElement?.id),'collimation-controls');
  await verifyTouchCollimation(page,mobile&&!useWebKit);
  await openCollimation(page);
  await expose.click();
