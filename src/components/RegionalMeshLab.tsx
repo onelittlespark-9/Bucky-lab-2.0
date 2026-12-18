@@ -6,7 +6,7 @@ import {seatFootOnTable,supportMeshOnTable} from '../core/mesh-table-support';
 import {isRigidLateralSpine,supportRigidLateralSpine,supportUprightCervicalLateral} from '../core/rigid-spine-support';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,AbdomenLandmarkCoverage,PaChestFieldReview,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
-import {manualStart,starterField,collimationOpen,intersection,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
+import {manualStart,starterField,collimationOpen,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
@@ -21,7 +21,7 @@ import {facialContactText} from '../core/facial-contact';
 import {regionalScatterModel} from '../core/detector-physics';
 import {processChestImage} from '../core/chest-image';
 import {projectElbow,type ElbowModel,type ElbowSettings} from '../core/mesh-elbow';
-import {femurFieldLabel,femurFieldTarget,femurStartingY,type FemurField} from '../core/femur-fields';
+import {assessFemurCapture,femurFieldLabel,femurFieldTarget,femurStartingY,type FemurField} from '../core/femur-fields';
 import {FemurFieldReview,type FemurImages} from './FemurFieldReview';
 import {PaScapularOverlay,PaScapularReview} from './PaScapularReview';
 import {paScapularOverlap} from '../core/pa-scapular-overlap';
@@ -98,13 +98,9 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const scatterModel=reviewPose?.angleDegrees===165?'transmitted-single-scatter' as const:regionalScatterModel(region,position.projection,model?.registration?.sourceKind);
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,detector:{grid,seed,scatterStrength:.08,scatterModel},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  
- const target=useMemo<TeachingTarget|null>(()=>!posed?null:isFemur?femurFieldTarget(posed,model?.registration?.bones??[],femurPart,w,h,sid,angle):teachingTarget(position,posed,w,h,settings,model?.registration?.sourceKind),[position,posed,model,isFemur,femurPart,w,h,sid,angle,x,y]);
- const femurCoverage=useMemo(()=>{
-  if(!isFemur||!target||!exposed)return false;
-  const f=settings.field,left=Math.max(0,f.x),top=Math.max(0,f.y);
-  const captured={x:left,y:top,width:Math.max(0,Math.min(w,f.x+f.width)-left),height:Math.max(0,Math.min(h,f.y+f.height)-top)};
-  return intersection(captured,target.field)>=target.field.width*target.field.height-1e-6;
- },[isFemur,target,exposed,w,h,field]);
+ const target=useMemo<TeachingTarget|null>(()=>!posed?null:isFemur?femurFieldTarget(posed,model?.registration?.bones??[],femurPart,w,h,sid,angle):teachingTarget(position,posed,w,h,settings,model?.registration?.sourceKind,model?.registration?.bones),[position,posed,model,isFemur,femurPart,w,h,sid,angle,x,y]);
+ const femurCoverage=useMemo(()=>isFemur&&target&&exposed
+  ?assessFemurCapture(target.field,settings.field,w,h):null,[isFemur,target,exposed,w,h,field]);
  const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
  const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed,scatterModel]);
  const scapularReviewReady=!!target?.paChest&&exposed&&reviewed&&mode==='manual'&&!usedAid;
@@ -175,7 +171,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  {scapularReview&&showScapularOverlay&&<PaScapularOverlay data={scapularReview} w={w} h={h} flip={!!orientation?.flip}/>}
  {exposed&&orientation&&<div className="clinical-orientation-labels" data-testid="clinical-orientation-labels" aria-label="Digital orientation labels, not physical exposure markers"><span aria-label="Patient right">R</span><span aria-label="Patient left">L</span></div>}
  {torso&&!exposed&&<div data-testid="physical-receptor" style={{position:'absolute',pointerEvents:'none',left:viewport.receptor.x+'%',top:viewport.receptor.y+'%',width:viewport.receptor.width+'%',height:viewport.receptor.height+'%',border:'1px dashed #a7c0d4',boxSizing:'border-box'}}/>}
- {showAOI&&!exposed&&target&&<RecommendedAOI field={target.field} centering={target.centering} abdomenLandmarks={target.abdomenLandmarks} paChest={target.paChest} w={w} h={h} transform={torso?viewport.toViewport:undefined} basis={target.basis} position={position}/>}
+ {showAOI&&!exposed&&target&&<RecommendedAOI field={target.field} centering={target.centering} footObliqueBones={target.footObliqueBones} abdomenLandmarks={target.abdomenLandmarks} paChest={target.paChest} w={w} h={h} transform={torso?viewport.toViewport:undefined} basis={target.basis} position={position}/>}
  {!exposed&&model&&!candidateLoading&&!error&&<CollimationOverlay field={settings.field} display={displayField} w={w} h={h} scale={torso?viewport.scale:1} light={light} testId="registered-light-field" onChange={updateField}/>}
  </div>
  {scapularReview&&target?.paChest&&<PaScapularReview data={scapularReview} target={target.paChest} w={w} h={h} show={showScapularOverlay} onToggle={()=>setShowScapularOverlay(v=>!v)}/>}</>}</RegionalXrayRoom>
@@ -183,13 +179,16 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={updateField}/>}
  {isFemur&&exposed&&result&&<section className="manual-acquisition" aria-label="Femur field review">
   <h3>{femurFieldLabel[femurPart]} image</h3>
-  <p data-testid="femur-field-coverage">{femurCoverage?'The projected joint end and overlap target fit within this field.':'Part of this field’s planned joint or shaft target is cut off. Reposition or recollimate before saving.'}</p>
-  <button type="button" disabled={!femurCoverage} onClick={()=>setFemurImages(images=>({...images,[femurPart]:result.radiograph}))}>Save this field</button>
+  <p data-testid="femur-field-coverage" data-coverage={femurCoverage?.status??'unavailable'}>{!femurCoverage?'The model coverage guide is unavailable for this field.':
+   femurCoverage.status==='fits'?'The projected joint end and overlap target fit within the captured detector area.':
+   femurCoverage.status==='off-detector'?`The planned target extends past the detector (${femurCoverage.edges.join(', ')}). Reposition the model. Opening the jaws cannot recover it.`:
+   `The planned target is cut off by the collimation (${femurCoverage.edges.join(', ')}). Adjust the field before saving.`}</p>
+  <button type="button" disabled={femurCoverage?.status!=='fits'} onClick={()=>setFemurImages(images=>({...images,[femurPart]:result.radiograph}))}>Save this field</button>
  </section>}
  {isFemur&&<FemurFieldReview images={femurImages} w={w} h={h} onClear={()=>setFemurImages({})}/>}
  {showAOI&&!exposed&&target?.paChest&&<PaChestFieldReview target={target.paChest} field={settings.field} w={w} h={h}/>}
  {showAOI&&!exposed&&target?.abdomenLandmarks&&<AbdomenLandmarkCoverage landmarks={target.abdomenLandmarks} field={settings.field} w={w} h={h}/>}
- {canAssess&&mode==='manual'&&!usedAid&&exposed&&result&&target&&<ExposureCritique position={position} settings={settings} target={target.field} centering={target.centering} faceContact={posed?.facialContact} basis={target.basis} abdomenLandmarks={target.abdomenLandmarks} paChest={target.paChest} forearmEnds={target.forearmEnds} w={w} h={h} result={result} reviewed={reviewed} onReview={()=>setReviewed(true)}/>}
+ {canAssess&&mode==='manual'&&!usedAid&&exposed&&result&&target&&<ExposureCritique position={position} settings={settings} target={target.field} centering={target.centering} footObliqueBones={target.footObliqueBones} faceContact={posed?.facialContact} basis={target.basis} abdomenLandmarks={target.abdomenLandmarks} paChest={target.paChest} forearmEnds={target.forearmEnds} lowerLegEnds={target.lowerLegEnds} w={w} h={h} result={result} reviewed={reviewed} onReview={()=>setReviewed(true)}/>}
  {sourceReviewEnabled&&region==='Chest'&&<details><summary>Registered chest anatomy review (experimental)</summary><p>{lateralReviewEnabled?"Import one screened rest or raised pose: select its geometry .bin and matching .json manifest.":"Import the paired chest.bin and chest.json from the scan or RadRegistry-credited anatomy workflow."} This replaces the entire regional model for this session, not individual atlas organs.</p><input aria-label="Registered scan candidate files" type="file" accept=".bin,.json" multiple onChange={e=>setCandidateFiles(Array.from(e.target.files??[]))}/><button disabled={candidateLoading||candidateFiles.length!==2} onClick={()=>void importCandidate()}>{candidateLoading?'Checking geometry…':'Load review candidate'}</button><button disabled={candidateLoading} onClick={()=>chooseSource('atlas')}>Restore atlas</button>{importError&&<p role="alert" data-testid="chest-import-error">{importError}</p>}</details>}
  {reviewPose?<small>Research pose: DVC skeleton, BodyParts3D organs and a fitted MakeHuman skin share one positioned geometry. <a href="/anatomy/radregistry-chest/SOURCE.txt">Anatomy credits and licences</a> · <a href="https://github.com/makehumancommunity/makehuman">MakeHuman source</a>. Fixed shoulder pose; not clinical. {scatterModel&&'Experimental detector scatter and lateral display enabled for the raised-arm pack only.'}</small>:model?.registration?.sourceKind==='registered-regional-density'?<small>TotalSegmentator s1397 / PyVista · CC BY 4.0 · <a href="https://doi.org/10.5281/zenodo.10047292">Source and citation</a> · patient surface and attenuation share the same source density grid and pose. Rigid source pose; joint or spinal flexion is not simulated in this density model. Educational physics and clinical coverage review pending.</small>:model?.registration?.sourceKind==='radregistry-credited-candidate'?<small>Data Value Consulting and BodyParts3D 4.3 · CC BY-SA 4.0 and CC BY-SA 2.1 Japan · <a href="https://github.com/lucgrn3/anatomy-models">Skeletal source and credits</a> · <a href="https://github.com/olivercase/body_parts_3d_api">BodyParts3D source</a> · <a href="/anatomy/radregistry-chest/SOURCE.txt">Combined model attribution</a> · registered source skin, organs and qualified pulmonary arterial and venous segments, not fitted MakeHuman or articulated shoulders. Clinical review pending.</small>:model?.registration?.sourceKind==='registered-ct-candidate'?<small>TotalSegmentator s1397 · CC BY 4.0 · <a href="https://doi.org/10.5281/zenodo.10047292">Source and citation</a> · source segmentation masks; HU-derived body, fat and lung density classes (not independently annotated vessels), static scan pose; clinical projection validation pending.</small>:torso?<small>Open Anatomy 3D / BodyParts3D reference male anatomy · registered skin, organs and bones {region==='Chest'&&<>· <a href="/anatomy/open-atlas/HRA-LUNG.txt">HRA lung source</a> · <a href="/anatomy/open-atlas/HRA-HEART.txt">HRA heart source</a> (approximate rib-cage fit) · synthetic intrapulmonary vessel supplement (not segmented patient anatomy) · three-energy primary attenuation model, approximate scatter and quantum noise, not calibrated</>} · educational tissue attenuation, fixed torso pose, not a clinical image. <a href="/anatomy/open-atlas/ATTRIBUTION.md">Source and attribution</a> · <a href="/anatomy/open-atlas/LICENSE-MODELS.md">CC BY 4.0</a>.</small>:<small>Atlas-derived bones, muscles and available connective structures · approximate attenuation and joint deformation. Derived synthetic outer soft-tissue envelope and adipose-equivalent attenuation, not segmented skin/fat or patient-specific anatomy. Clinical projection validation outstanding. <a href="/anatomy/radregistry-source/SOURCE.txt">Source and attribution</a> · <a href="/anatomy/radregistry-source/LICENSE">CC BY-SA 4.0</a>.</small>}
  {!exposed&&rigidLateralSpine&&model?.abdomenDensity&&<p className="subtle" data-testid="rigid-spine-arm-limit">The arms retain their scan position and cannot be repositioned. This model does not show the arm setup to copy for a lateral spine examination.</p>}

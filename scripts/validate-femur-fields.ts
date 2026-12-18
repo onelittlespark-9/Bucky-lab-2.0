@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {decodeRegionalMesh,withRegionalEnvelope,poseRegionalMesh,type RegionalRegistration} from '../src/core/regional-mesh';
 import {buildSoftTissueEnvelope} from '../src/core/soft-tissue-envelope';
-import {femurFieldTarget,femurStartingY} from '../src/core/femur-fields';
+import {assessFemurCapture,femurFieldTarget,femurStartingY} from '../src/core/femur-fields';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 import {regionalDetectorCm} from '../src/core/detector-workspace';
 import {receptorPoint} from '../src/core/room-surface-projection';
@@ -58,7 +58,7 @@ for(const projection of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Femur')){
   const outcomes=(['proximal','distal'] as const).map(part=>{
    const y=femurStartingY(part),m=pose(model,y),target=femurFieldTarget(m,registration.bones,part,w,h,sidCm,tubeAngleDeg);
    assert.ok(target);
-   assert.ok(intersection(field,target.field)>=target.field.width*target.field.height-1e-6,JSON.stringify({part,field:target.field}));
+   assert.deepEqual(assessFemurCapture(target.field,field,w,h),{status:'fits',edges:[]},JSON.stringify({part,field:target.field}));
    const clearance=minReceptorZ(m.positions.subarray(raw.positions.length),w,h);
    assert.ok(clearance>=.249);
    return {part,y,m,target,clearance};
@@ -77,6 +77,18 @@ for(const projection of RADIOGRAPHIC_POSITIONS.filter(p=>p.region==='Femur')){
   assert.ok(overlapCount>100);
   if(rotation===0){
    const s:ElbowSettings={field,view:'AP',rotation,flexion:0,patientX:0,patientY:0,sidCm,kVp,mAs,tubeAngleDeg};
+   if(projection.id==='femur-ap'){
+    const halfRow={x:0,y:25.5,width:w,height:379};
+    assert.ok(intersection(halfRow,d.target.field)>=d.target.field.width*d.target.field.height-1e-6,'Old continuous coverage would enable saving');
+    assert.deepEqual(assessFemurCapture(d.target.field,halfRow,w,h),{status:'jaw-cutoff',edges:['bottom']});
+    assert.deepEqual(assessFemurCapture(d.target.field,{...halfRow,y:25,height:380},w,h),{status:'fits',edges:[]});
+    const r=projectElbow(dummy,{...s,field:halfRow,patientY:d.y},d.m,{width:w,height:h});
+    assert.ok(r.fieldMask.slice(403*w,404*w).every(n=>n===1));
+    assert.ok(r.fieldMask.slice(404*w,405*w).every(n=>n===0));
+   }
+   const moved=femurFieldTarget(pose(model,240),registration.bones,'distal',w,h,sidCm,tubeAngleDeg);
+   assert.ok(moved);
+   assert.deepEqual(assessFemurCapture(moved.field,field,w,h).status,'off-detector');
    for(const outcome of outcomes){
     const exposure=projectElbow(dummy,{...s,patientY:outcome.y},outcome.m,{width:w,height:h});
     const masked=projectElbow(dummy,{...s,patientY:outcome.y,field:{...field,height:65}},outcome.m,{width:w,height:h});

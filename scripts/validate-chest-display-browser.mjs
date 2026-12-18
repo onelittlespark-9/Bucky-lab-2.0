@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {verifyPaRotationReview} from './browser-pa-rotation-review.mjs';
 import {chromium,webkit} from 'playwright';
 const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({
  executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox'],
@@ -64,6 +65,9 @@ try{
   assert.ok(await work.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   assert.deepEqual(errors,[]);
   console.log(width+'px PA chest display comparison passed',summary);
+  await verifyPaRotationReview(page,process.env.BASE_URL??'http://127.0.0.1:4173');
+  assert.deepEqual(errors,[]);
+  console.log(width+'px answer-first PA rotation landmarks passed');
   await page.close();
  }
 }finally{await browser.close();}

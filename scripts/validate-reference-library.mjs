@@ -47,10 +47,11 @@ try{
     await page.waitForFunction(()=>Number(document.querySelector('[data-testid="position-fix-live"]')?.dataset.render)>0);
     assert.equal(await live.count(),1);
     const exercises=await hub.getByLabel('Choose a positioning problem').locator('option').evaluateAll(options=>options.map(option=>option.value));
-    assert.deepEqual(exercises,['knee-rotation','knee-angle','knee-centring','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring','ankle-lateral-heel']);
+    assert.deepEqual(exercises,['knee-rotation','knee-angle','knee-centring','wrist-rotation','wrist-centring','ankle-rotation','ankle-centring','ankle-lateral-heel','foot-dp-angle']);
     const problems=hub.getByLabel('Choose a positioning problem');
-    assert.equal(await problems.locator('option').count(),8);
+    assert.equal(await problems.locator('option').count(),9);
     assert.equal(await problems.getByRole('option',{name:'Lateral ankle: heel clipped',exact:true}).count(),1);
+    assert.equal(await problems.getByRole('option',{name:'DP foot: midfoot overlap',exact:true}).count(),1);
     assert.equal(await hub.getByTestId('position-fix-worked').count(),0);
     assert.ok(await live.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===0&&v>100)),'Position Fix must render actual visible detail');
    }else assert.equal(await hub.getByTestId('position-fix-live').count(),0);
@@ -458,7 +459,11 @@ try{
   // The atlas must open the exact projection, including positioning-only exams.
   await hub.getByRole('button',{name:'Radiographic anatomy'}).click();
   await hub.getByLabel('Anatomical region',{exact:true}).selectOption('Hand');
+  await hub.getByLabel('Projection',{exact:true}).selectOption('hand-pa');
+  assert.equal(await hub.getByRole('listitem').filter({hasText:/slight overlap of the fourth and fifth heads/}).count(),0);
   await hub.getByLabel('Projection',{exact:true}).selectOption('hand-oblique');
+  await hub.getByRole('listitem').filter({hasText:/slight overlap of the fourth and fifth heads/}).waitFor();
+  await hub.getByText(/ring- and little-finger metacarpal heads is expected/).waitFor();
   await hub.getByRole('button',{name:/^Practise Hand/}).click();
   assert.match(await page.getByTestId('sim-case').locator('.sim-case-detail strong').innerText(),/Hand.*oblique/i);
   await page.getByRole('button',{name:'Learning',exact:true}).click();

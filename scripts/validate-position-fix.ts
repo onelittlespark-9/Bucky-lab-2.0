@@ -13,7 +13,7 @@ assert.equal(clampAdjustment('rotation',42),35);
 assert.equal(clampAdjustment('axial',NaN),0);
 const meshes=new Map<string,RegionalMesh>();
 try{
- assert.equal(new Set(POSITION_FIX_CASES.map(c=>c.id)).size,8);
+ assert.equal(new Set(POSITION_FIX_CASES.map(c=>c.id)).size,9);
  for(const c of POSITION_FIX_CASES){
   const p=fixPosition(c),m=meshes.get(p.region)??await loadRegionalMesh(p.region as MeshRegion,p.projection);
   meshes.set(p.region,m);
@@ -22,11 +22,26 @@ try{
   const old=positionFixImage(c,m,a),fixed=positionFixImage(c,m,b);
   const frames=[old,fixed];assert.deepEqual(old.res.fieldMask,fixed.res.fieldMask);
   for(const o of frames){
-   assert.equal(o.tableSupportMm,0,'Keep the existing start and worked geometry');
+   if(c.id!=='foot-dp-angle')assert.equal(o.tableSupportMm,0,'Keep the existing start and worked geometry');
    assert.ok(o.res.lineIntegral.filter(v=>v>.10).length>2000);
   }
   let changed=0;for(let i=0;i<old.res.radiograph.length;i+=4)if(Math.abs(old.res.radiograph[i]!-fixed.res.radiograph[i]!)>=8)changed++;
   assert.ok(changed>500,c.id+' must physically change the image');
+  if(c.id==='foot-dp-angle'){
+   assert.equal(b.angle,p.tubeAngleDeg);
+   assert.deepEqual(old.posed.positions,fixed.posed.positions,'Angle must not move the seated foot');
+   const landmark=(f:typeof old)=>f.points[0]!.y*f.res.height;
+   assert.ok(landmark(fixed)-landmark(old)>8);
+   const shifted=positionFixImage(c,m,{...a,axial:Math.trunc(landmark(old)-landmark(fixed))});
+   assert.ok(Math.abs(landmark(shifted)-landmark(fixed))<.15);
+   const opposite=positionFixImage(c,m,{...a,angle:-b.angle});
+   assert.ok(landmark(opposite)<landmark(old));
+   const paths=(f:typeof old)=>f.res.lineIntegral.slice(130*f.res.width,195*f.res.width).filter(v=>v>11).length;
+   assert.ok(paths(opposite)>paths(fixed)+1000);
+   assert.ok(shifted.res.lineIntegral.filter((v,i)=>Math.abs(v-fixed.res.lineIntegral[i]!)>.5).length>1000);
+   assert.deepEqual(shifted.res.fieldMask,fixed.res.fieldMask);
+   console.log(c.id,'start, worked, translated, opposite marker rows',...[old,fixed,shifted,opposite].map(landmark),'midfoot high paths',...[old,fixed,shifted,opposite].map(paths));
+  }
   if(c.exam==='knee-lateral'&&c.id!=='knee-centring'){
    const axis=c.id==='knee-angle'?'y':'x',scale=axis==='y'?old.res.height:old.res.width;
    for(const f of frames)assert.equal(f.points.length,2);
@@ -49,6 +64,20 @@ try{
     assert.equal(f.res.fieldMask[Math.floor(p.y*f.res.height)*f.res.width+Math.floor(p.x*f.res.width)],1);
    }
    console.log(c.id,'distance down the detector (mm)',dy(old).toFixed(2),'→',dy(fixed).toFixed(2),'→',dy(overshoot).toFixed(2));
+  }
+  if(c.id==='wrist-rotation'){
+   const separation=(f:typeof old)=>{
+    assert.deepEqual(f.points.map(p=>p.label),['Model distal radius outline midpoint','Model distal ulna outline midpoint']);
+    const [r,u]=f.points;
+    assert.equal(r!.y,u!.y);
+    for(const p of f.points)assert.equal(f.res.fieldMask[Math.floor(p.y*f.res.height)*f.res.width+Math.floor(p.x*f.res.width)],1);
+    return Math.abs(r!.x-u!.x)*f.res.width;
+   };
+   const wrong=positionFixImage(c,m,{...a,rotation:-23}),part=positionFixImage(c,m,{...a,rotation:-9});
+   const clipped=positionFixImage(c,m,{...a,across:75});
+   assert.ok(separation(wrong)>separation(old)&&separation(old)>separation(part)&&separation(part)>separation(fixed));
+   assert.deepEqual(clipped.points,[]);
+   console.log(c.id,'outline midpoint distance mm',[wrong,old,part,fixed].map(f=>separation(f).toFixed(2)));
   }
   if(c.id==='wrist-centring'){
    for(const f of frames)assert.deepEqual(f.points.map(x=>x.label),['Model midcarpal region','Exposure field centre']);
@@ -111,7 +140,7 @@ try{
    const lastRows=(image:typeof old)=>image.res.lineIntegral.subarray(195*image.res.width,220*image.res.width);
    assert.ok(lastRows(old).some((v,i)=>v-lastRows(fixed)[i]>.1),'Wrong centring moves actual bone signal into the lower field boundary');
    console.log(c.id,old.coverage,'→',fixed.coverage);
-  }else if(c.exam!=='knee-lateral'){
+  }else if(c.exam!=='knee-lateral'&&c.id!=='wrist-rotation'&&c.id!=='foot-dp-angle'){
    assert.deepEqual(old.points,[]);
    assert.deepEqual(fixed.points,[]);
   }

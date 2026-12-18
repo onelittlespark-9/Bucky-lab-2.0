@@ -1,0 +1,7 @@
+# Femur field review uses captured detector cells
+
+The AP and lateral femur exercises use two overlapping fields, each targeting an end of the femur and a shared shaft segment plus an 8 mm model margin. The old save check compared that target against the continuous jaw rectangle, even though exposure includes detector cells by their centre. Half-millimetre boundaries could therefore enable saving when the outer part of the planned margin was not captured.
+
+On the registered distal AP frame (350 × 430 mm, neutral yaw, +105 mm patient position, preset SID, centred jaws), the model target extends to row coordinate 404.411 mm. A 350 × 379 mm field ends at 404.5 mm but excludes row 404 (centre 404.5 mm). The updated gate rejects that field and accepts 350 × 380 mm, which captures the row. This example concerns the planned margin, not proven loss of a clinical landmark. Off-detector feedback instead asks the learner to reposition, even with fully open jaws. The display identifies the relevant image edges.
+
+No source mesh, posed geometry, field calculation, detector response, saved image format, or practice-credit rules change. The existing build validator checks the exact detector mask, neutral and rotated AP/lateral fits, and an off-detector witness. The browser test also checks guidance, save gating and the end-to-end two-field workflow. This is educational setup feedback, not clinical assessment.
