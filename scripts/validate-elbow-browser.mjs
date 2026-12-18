@@ -17,6 +17,12 @@ try{
  await page.locator('.area-card').filter({has:page.getByText('AP',{exact:true})}).click();
  const apRoom=page.getByTestId('room-3d-canvas');
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100,null,{timeout:45000});
+ // The skin-grain assertion below deliberately measures opaque skin, not
+ // the expected brightness transitions at bones in the translucent default.
+ if(await page.getByLabel('Elbow skin opacity',{exact:true}).inputValue()!=='0.45')throw Error('Elbow must default to translucent positioning skin');
+ const translucent=await apRoom.evaluate(canvas=>canvas.toDataURL());
+ await page.getByRole('button',{name:'Show patient surface',exact:true}).click();
+ await page.waitForFunction(image=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==image,translucent);
  const apInitial=await apRoom.evaluate(canvas=>canvas.toDataURL());
  await page.getByRole('button',{name:'Focus anatomy',exact:true}).click();
  await page.waitForFunction(image=>document.querySelector('[data-testid="room-3d-canvas"]').toDataURL()!==image,apInitial);
