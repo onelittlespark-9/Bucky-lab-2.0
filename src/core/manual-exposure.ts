@@ -10,7 +10,7 @@ import {exposureReference} from './exposure-reference-library';
 export type FieldPoint={x:number;y:number};
 export type Field=FieldPoint&{width:number;height:number};
 export type ForearmEnds=Record<'elbow'|'wrist',Field>;
-export type TeachingTarget={field:Field;forearmEnds?:ForearmEnds;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];paChest?:PaChestField;basis:string};
+export type TeachingTarget={field:Field;forearmEnds?:ForearmEnds;footObliqueBones?:Field;centering?:FieldPoint;abdomenLandmarks?:readonly AbdomenFieldLandmark[];paChest?:PaChestField;basis:string};
 export type ExposureMode='preset'|'manual';
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export const closedField=(w:number,h:number):Field=>({x:w/2,y:h/2,width:0,height:0});
