@@ -37,6 +37,33 @@ try{
    const canvas=page.getByTestId('tube-eye-viewport').locator('canvas');
    await page.waitForFunction(()=>{const c=document.querySelector('[data-testid="tube-eye-viewport"] canvas');return c?.dataset.renderState==='positioning'&&Number(c.dataset.anatomyPixels)>0},null,{timeout:60000});
    const surface=Number(await canvas.getAttribute('data-anatomy-pixels'));
+   // Bone-only acts as a mask, not an overlay: require visible changes
+   // specifically on the bones when replacing opaque with translucent skin.
+   const slider=page.getByLabel(p.region==='Elbow'?'Elbow skin opacity':'Skin opacity',{exact:true});
+   assert.equal(await slider.inputValue(),'0.45',p.id+' should open with translucent skin');
+   const capture=()=>canvas.evaluate(c=>c.toDataURL());
+   const changed=old=>page.waitForFunction(old=>document.querySelector('[data-testid="tube-eye-viewport"] canvas').toDataURL()!==old,old);
+   const layered=await capture();
+   await page.getByRole('button',{name:'Show patient surface',exact:true}).click();
+   await changed(layered);
+   const solid=await capture();
+   await page.getByRole('button',{name:'Show internal anatomy',exact:true}).click();
+   await changed(solid);
+   const landmarkPixels=await canvas.evaluate(async(c,{layered,solid})=>{
+    const [a,b]=await Promise.all([layered,solid].map(async url=>createImageBitmap(await (await fetch(url)).blob())));
+    const mask=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const tmp=document.createElement('canvas');tmp.width=c.width;tmp.height=c.height;
+    const ctx=tmp.getContext('2d');
+    ctx.drawImage(a,0,0,c.width,c.height);const translucent=ctx.getImageData(0,0,c.width,c.height).data;ctx.clearRect(0,0,c.width,c.height);
+    ctx.drawImage(b,0,0,c.width,c.height);const opaque=ctx.getImageData(0,0,c.width,c.height).data;
+    let n=0;for(let i=0;i<mask.length;i+=4)if(mask[i+3]===255&&
+     Math.max(Math.abs(opaque[i]-translucent[i]),Math.abs(opaque[i+1]-translucent[i+1]),Math.abs(opaque[i+2]-translucent[i+2]))>=16)n++;
+    a.close();b.close();return n;
+   },{layered,solid});
+   assert.ok(landmarkPixels>50,p.id+' should visibly reveal bony detail; pixels='+landmarkPixels);
+   await page.getByRole('button',{name:'Translucent skin',exact:true}).click();
+   await page.waitForFunction(old=>document.querySelector('[data-testid="tube-eye-viewport"] canvas').toDataURL()===old,layered);
+
    const startingFace=p.id==='facial-om'?await canvas.evaluate(c=>c.toDataURL()):null;
    await expectStarterCollimation(page);
    if(p.region==='Forearm'){
@@ -87,7 +114,7 @@ try{
     assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),first,'Moving the skull must change a fresh exposure');
    }
    assert.deepEqual(errors,[]);
-   console.log('PASS',p.id,{surface,attenuating,range});
+   console.log('PASS',p.id,{surface,landmarkPixels,attenuating,range});
   }catch(e){failures.push({projection:p.id,error:String(e),errors});await page.screenshot({path:'browser-artifacts/'+p.id+'-render-failure.png',fullPage:true,timeout:5000}).catch(()=>{});console.error('FAIL',p.id,String(e));}
   finally{page.off('pageerror',record)}
  }

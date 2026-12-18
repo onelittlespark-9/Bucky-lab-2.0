@@ -26,7 +26,13 @@ export function hipDetectorSurface(skin:Skin,setup:HipSetup,m:HipLandmarks,g:Hip
  return {positions,normals};
 }
 
-export function renderHipDetector(skin:Skin,setup:HipSetup,m:HipLandmarks,g:HipGeometry,buffers?:HipOpticalBuffers){
+export function renderHipDetector(skin:Skin,setup:HipSetup,m:HipLandmarks,g:HipGeometry,buffers?:HipOpticalBuffers,
+ layers?:{bones:Skin;opacity:number}){
  const surface=hipDetectorSurface(skin,setup,m,g,buffers);
- return renderRoomSurface({...skin,positions:surface.positions},{...hipOpticalFrame,detectorWidthMm:DETECTOR.width,detectorHeightMm:DETECTOR.height},1,0,true,p=>projectHipDetector(p,g),surface.normals);
+ const frame={...hipOpticalFrame,detectorWidthMm:DETECTOR.width,detectorHeightMm:DETECTOR.height};
+ if(!layers)return renderRoomSurface({...skin,positions:surface.positions},frame,1,0,true,p=>projectHipDetector(p,g),surface.normals);
+ const positions=new Float32Array(layers.bones.positions.length),source=layers.bones.positions;
+ for(let i=0;i<source.length;i+=3)positions.set(detectorLocal(hipPatientPoint([source[i],source[i+1],source[i+2]],setup,m),g),i);
+ return renderRoomSurface({...layers.bones,positions,skin:{...skin,positions:surface.positions,opticalNormals:surface.normals,opacity:layers.opacity}},
+  frame,1,0,false,p=>projectHipDetector(p,g));
 }

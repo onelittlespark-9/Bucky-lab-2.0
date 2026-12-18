@@ -1,3 +1,4 @@
+import type {RoomAnatomy} from './room-anatomy';
 import {FACIAL_RECEPTOR_CLEARANCE_MM,measureFacialContact} from './facial-contact';
 import {posedFacialGuide} from './facial-guidance';
 import {classifyRegionalMaterial} from './regional-materials';
@@ -118,20 +119,20 @@ export function regionalDisplayMesh(pose:PosedElbow,showMuscles:boolean){
 }
 /** The default frontal chest pack already has the full registered exterior.
  * Select those exact posed triangles for the room, including outside the ROI. */
-export function fullFrontalChestExterior(pose:PosedElbow,registration:RegionalRegistration,projection:string,opacity:number){
- if(registration.region!=='Chest'||registration.sourceKind!=='radregistry-credited-candidate'||opacity!==1||!/^(AP|PA)\b/i.test(projection))return null;
+export function fullFrontalChestExterior(pose:PosedElbow,registration:RegionalRegistration,projection:string,opacity:number,detail?:RoomAnatomy){
+ if(registration.region!=='Chest'||registration.sourceKind!=='radregistry-credited-candidate'||opacity<=0||(opacity<1&&!detail)||!/^(AP|PA)\b/i.test(projection))return null;
  const layer=registration.materials?.indexOf('envelope')??-1;
  if(layer<0)return null;
- return {positions:new Float32Array(0),colours:new Float32Array(0),kind:'triangles' as const,
+ return {positions:opacity<1&&detail?detail.positions:new Float32Array(0),colours:opacity<1&&detail?detail.colours:new Float32Array(0),kind:'triangles' as const,
   skin:{...displaySubset(pose,Uint8Array.from(pose.layers,l=>l===layer?1:0),1),opacity}};
 }
 
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
-export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false){
+export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false,bonesOnly=false){
  // The density shell is already a full regional crop. Do not reclip it
  // at a fixed world height as the user translates the patient.
  if(pose.densityRoomSkin){
-  const skin=showSuperiorContext&&opacity===1&&pose.densityRoomContext?pose.densityRoomContext:pose.densityRoomSkin,colours=new Float32Array(skin.length);
+  const skin=showSuperiorContext&&opacity>0&&pose.densityRoomContext?pose.densityRoomContext:pose.densityRoomSkin,colours=new Float32Array(skin.length);
   for(let i=0;i<colours.length;i+=3){colours[i]=.85;colours[i+1]=.66;colours[i+2]=.53;}
   const detail=opacity<1?displaySubset(pose,Uint8Array.from(pose.layers,l=>l===0?1:0),1):{positions:new Float32Array(0),colours:new Float32Array(0)};
   return {...detail,kind:'triangles' as const,skin:{positions:skin,colours,opacity}};
@@ -141,7 +142,7 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
  // sit outside the inferred regional skin; keep their actual
  // attenuation and make them visible only in the internal anatomy view.
  const opaqueExterior=opacity===1&&['Shoulder','Humerus','Hand','Wrist','Femur','Facial bones'].includes(registration.region);
- const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:opaqueExterior?0:!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
+ const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:opaqueExterior?0:bonesOnly?Number(l<(pose.boneCount??3)):!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
  for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
  return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};

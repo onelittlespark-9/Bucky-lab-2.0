@@ -1,3 +1,4 @@
+import {AnatomyDisplay,POSITIONING_SKIN_OPACITY} from './AnatomyDisplay';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadRegionalMesh,type RegionalMesh} from '../core/regional-mesh';
 import {renderRoomSurface} from '../core/room-surface-projection';
@@ -46,6 +47,7 @@ function Plan({g,setup,image,path}:{g:HipGeometry;setup:HipSetup;image:string;pa
 export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
  const [mesh,setMesh]=useState<RegionalMesh|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [side,setSide]=useState<Side>('Left'),[value,setValue]=useState<HipSetup|null>(null),[group,setGroup]=useState(0),[showDeck,setShowDeck]=useState(true),[showFemur,setShowFemur]=useState(false);
+ const [skinOpacity,setSkinOpacity]=useState(POSITIONING_SKIN_OPACITY);
  const canvas=useRef<HTMLCanvasElement>(null),title=useRef<HTMLHeadingElement>(null),opticalBuffers=useRef<HipOpticalBuffers|null>(null);
  useEffect(()=>{title.current?.focus();window.scrollTo(0,0);},[]);
  useEffect(()=>{
@@ -72,39 +74,52 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
   for(let i=0;i<colours.length;i+=3){colours[i]=.88;colours[i+1]=.68;colours[i+2]=.55;}
   return {positions,colours,kind:'triangles' as const};
  },[mesh]);
+ const bones=useMemo(()=>{
+  if(!mesh)return null;
+  const selected=mesh.layers.reduce((n,layer)=>n+Number(layer<mesh.boneCount),0);
+  const positions=new Float32Array(selected*9),colours=new Float32Array(selected*9);
+  let at=0;
+  for(let i=0;i<mesh.layers.length;i++)if(mesh.layers[i]<mesh.boneCount){
+   positions.set(mesh.positions.subarray(i*9,i*9+9),at);
+   for(let j=0;j<9;j+=3)colours.set([.88,.85,.76],at+j);
+   at+=9;
+  }
+  return {positions,colours,kind:'triangles' as const};
+ },[mesh]);
  const plan=useMemo(()=>{
-  if(!skin||!mesh)return '';
+  if(!skin||!bones||!mesh)return '';
   const midline=mesh.registration!.hipMidlineX!;
-  const image=renderRoomSurface(skin,{...hipOpticalFrame,detectorWidthMm:500,detectorHeightMm:1220},1,0,true,p=>[p[0]-midline,p[1]]);
+  const image=renderRoomSurface({...bones,skin:{...skin,opacity:skinOpacity}},{...hipOpticalFrame,detectorWidthMm:500,detectorHeightMm:1220},1,0,false,p=>[p[0]-midline,p[1]]);
   const layer=document.createElement('canvas');layer.width=image.width;layer.height=image.height;
   const ctx=layer.getContext('2d');if(!ctx)return '';
   const rgba=ctx.createImageData(image.width,image.height);rgba.data.set(image.data);ctx.putImageData(rgba,0,0);
   return layer.toDataURL();
- },[skin,mesh]);
+ },[skin,bones,skinOpacity,mesh]);
 
  useEffect(()=>{
-  if(!g||!setup||!skin||!landmarks)return;
+  if(!g||!setup||!skin||!bones||!landmarks)return;
   const c=canvas.current,ctx=c?.getContext('2d');if(!c||!ctx)return;
   const job=requestAnimationFrame(()=>{
    if(!g.impact){ctx.clearRect(0,0,c.width,c.height);c.dataset.anatomyPixels='0';return;}
    if(opticalBuffers.current?.positions.length!==skin.positions.length){
     opticalBuffers.current={positions:new Float32Array(skin.positions.length),normals:new Float32Array(skin.positions.length)};
    }
-   const view=renderHipDetector(skin,setup,landmarks,g,opticalBuffers.current);
+   const view=renderHipDetector(skin,setup,landmarks,g,opticalBuffers.current,{bones,opacity:skinOpacity});
    c.width=view.width;c.height=view.height;
    const rgba=ctx.createImageData(c.width,c.height);rgba.data.set(view.data);ctx.putImageData(rgba,0,0);
    c.dataset.anatomyPixels=String(view.visible);
   });
   return()=>cancelAnimationFrame(job);
- },[g,setup,skin,landmarks]);
+ },[g,setup,skin,bones,skinOpacity,landmarks]);
  function chooseSide(next:Side){if(next!==side){setSide(next);setValue(null);}}
  return <section className="sim-workspace adapted-hip" data-testid="adapted-hip-workspace">
   <button type="button" onClick={onBack}>← Change examination</button>
   <p className="eyebrow">ADAPTED VIEWS · POSITIONING EXERCISE</p>
   <h1 ref={title} tabIndex={-1}>{ADAPTED_HIP_TITLE}</h1>
   <p>Move the trolley with the patient, then align the independent tube and upright detector.</p>
-  <p data-testid="adapted-hip-limit" className="adapted-hip-note"><strong>Positioning only.</strong> This partial atlas cannot yet raise the opposite leg. The detector preview shows the skin surface, not a radiograph. Exposure and image credit are unavailable.</p>
+  <p data-testid="adapted-hip-limit" className="adapted-hip-note"><strong>Positioning only.</strong> This partial atlas cannot yet raise the opposite leg. The detector preview shows the positioned model, not a radiograph. Exposure and image credit are unavailable.</p>
   {error?<p role="alert">{error} <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></p>:!setup||!g||!landmarks?<p role="status">Loading the hip anatomy…</p>:<>
+   <AnatomyDisplay opacity={skinOpacity} onOpacity={setSkinOpacity} initiallyOpen={false}/>
    <div className="adapted-hip-bar"><div role="group" aria-label="Hip side">{(['Left','Right'] as const).map(v=><button key={v} type="button" aria-pressed={side===v} onClick={()=>chooseSide(v)}>{v} hip</button>)}</div>
     <button type="button" onClick={()=>setValue(referenceHipSetup(side,landmarks))}>Show centred example</button><button type="button" onClick={()=>{setValue(null);setGroup(0)}}>Reset exercise</button></div>
    <div className="adapted-hip-grid">
@@ -112,7 +127,7 @@ export function AdaptedHipSetup({onBack}:{onBack:()=>void}){
     <div>
      <figure><figcaption>Detector surface preview</figcaption>
       <div className="adapted-hip-detector-frame">
-       <canvas ref={canvas} aria-label="Positioned skin projected onto the upright detector" data-testid="adapted-hip-detector-preview"/>
+       <canvas ref={canvas} aria-label="Positioned skin and bones projected onto the upright detector" data-testid="adapted-hip-detector-preview"/>
        <svg viewBox={`-${DETECTOR.width/2} -${DETECTOR.height/2} ${DETECTOR.width} ${DETECTOR.height}`} preserveAspectRatio="none" aria-hidden="true">
         {showDeck&&deck&&deck.blocked>0&&<path d={deck.path} fill="#ffb751" fillOpacity=".47" data-testid="hip-deck-overlay"/>}
         {showFemur&&femur&&femur.covered>0&&<path d={femur.path} fill="#ff849f" fillOpacity=".53" data-testid="hip-femur-overlay"/>}

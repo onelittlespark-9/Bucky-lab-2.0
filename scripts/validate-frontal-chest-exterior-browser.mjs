@@ -32,6 +32,13 @@ try{
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
    await expectStarterCollimation(page);
    assert.equal(await workspace.getAttribute('data-anatomy-source'),id==='lat'?'atlas':'radregistry-credited-candidate');
+   // This comparison predates the translucent default and qualifies the explicit opaque mode.
+   const opaque=page.getByRole('button',{name:'Show patient surface',exact:true});
+   if(port===4199&&await opaque.count()){
+    const previous=await room.evaluate(c=>c.toDataURL());
+    await opaque.click();
+    await page.waitForFunction(old=>document.querySelector('[data-testid=room-3d-canvas]').toDataURL()!==old,previous);
+   }
    const full=page.getByRole('button',{name:'Full patient surface',exact:true});
    const roomCode=await room.evaluate(c=>c.toDataURL());
    await room.screenshot({path:`${out}/${width}-${id}-${port}.png`});

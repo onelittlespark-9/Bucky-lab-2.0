@@ -24,6 +24,21 @@ try{
  assert.match(await work.getByTestId('adapted-hip-limit').innerText(),/Exposure and image credit are unavailable/);
  assert.equal(await page.getByTestId('sim-expose').count(),0);
  assert.equal(await page.getByRole('button',{name:'Accept image'}).count(),0);
+ await work.getByText('Anatomy display',{exact:true}).click();
+ assert.equal(await work.getByLabel('Skin opacity',{exact:true}).inputValue(),'0.45');
+ const blend=await canvas.evaluate(c=>c.toDataURL());
+ const alignment=await work.getByTestId('hip-target-error').innerText();
+ await work.getByRole('button',{name:'Show patient surface',exact:true}).click();
+ await page.waitForFunction(old=>document.querySelector('[data-testid="adapted-hip-detector-preview"]').toDataURL()!==old,blend);
+ const opaque=await canvas.evaluate(c=>c.toDataURL());
+ await work.getByRole('button',{name:'Show internal anatomy',exact:true}).click();
+ await page.waitForFunction(old=>document.querySelector('[data-testid="adapted-hip-detector-preview"]').toDataURL()!==old,opaque);
+ assert.ok(Number(await canvas.getAttribute('data-anatomy-pixels'))>100,'The same detector preview shows actual bony geometry');
+ await work.getByRole('button',{name:'Translucent skin',exact:true}).click();
+ await page.waitForFunction(old=>document.querySelector('[data-testid="adapted-hip-detector-preview"]').toDataURL()===old,blend);
+ assert.equal(await work.getByTestId('hip-target-error').innerText(),alignment);
+ await work.getByText('Anatomy display',{exact:true}).click();
+
  const target=page.getByTestId('hip-target-error');
  assert.ok(parseFloat(await target.innerText())>20);
  await work.getByRole('button',{name:'Show centred example'}).click();

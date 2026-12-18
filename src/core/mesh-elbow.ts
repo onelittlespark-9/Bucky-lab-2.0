@@ -210,10 +210,11 @@ export function poseElbowWithEnvelope(model:ElbowModel,settings:ElbowSettings):P
 }
 
 // Skin opacity is display-only; never filter the acquisition buffer.
-export function elbowEnvelopeDisplay(pose:PosedElbow,opacity:number){
+export function elbowEnvelopeDisplay(pose:PosedElbow,opacity:number,bonesOnly=false){
  const positions:number[]=[],colours:number[]=[],skinPositions:number[]=[],skinColours:number[]=[];
  for(let i=0;i<pose.layers.length;i++){
   const skin=pose.layers[i]===pose.regionalEnvelopeLayer,o=i*9;
+  if(!skin&&bonesOnly&&pose.layers[i]>=(pose.boneCount??3))continue;
   (skin?skinPositions:positions).push(...pose.positions.subarray(o,o+9));
   (skin?skinColours:colours).push(...pose.colours.subarray(o,o+9));
  }
