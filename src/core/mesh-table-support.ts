@@ -21,7 +21,13 @@ export function seatFemurOnTable(pose: PosedElbow, geometry: Geometry) {
  return alignMeshToTable(pose,geometry,MESH_TABLE_MARGIN_MM,true);
 }
 
-function alignMeshToTable(pose: PosedElbow, geometry: Geometry, marginMm:number, canLower:boolean) {
+/** Seat the AP elbow's already posed shared mesh without relaxing its
+ * whole-mesh front-of-detector guarantee. Lateral elbow is not routed here. */
+export function seatApElbowOnTable(pose: PosedElbow, geometry: Geometry) {
+ return alignMeshToTable(pose,geometry,MESH_TABLE_MARGIN_MM,true,true);
+}
+
+function alignMeshToTable(pose: PosedElbow, geometry: Geometry, marginMm:number, canLower:boolean, keepInFront=false) {
  // This solver only moves a shared mesh. A registered density/exterior
  // requires its own transform-aware solver, not a separate skin adjustment.
  if (geometry.beam !== 'vertical' || pose.abdomenPose || pose.densityRoomSkin || pose.densityRoomContext) {
@@ -34,7 +40,13 @@ function alignMeshToTable(pose: PosedElbow, geometry: Geometry, marginMm:number,
   const nearest = nearestSkinInFootprint(pose.positions,support);
   if (nearest) correctionMm = Math.max(correctionMm, support.centre[2]+support.size[2]/2+marginMm-nearest[2]);
  }
- if (!Number.isFinite(correctionMm)||Math.abs(correctionMm)<1e-5) return {pose,correctionMm:0};
+ if (!Number.isFinite(correctionMm)) return {pose,correctionMm:0};
+ if (keepInFront) {
+  let nearest=Infinity;
+  for (let i=2;i<pose.positions.length;i+=3) nearest=Math.min(nearest,pose.positions[i]);
+  correctionMm=Math.max(correctionMm,marginMm-nearest);
+ }
+ if (Math.abs(correctionMm)<1e-5) return {pose,correctionMm:0};
  const positions=pose.positions.slice();
  for (let i=2;i<positions.length;i+=3) positions[i]+=correctionMm;
  return {pose:{...pose,positions},correctionMm};
