@@ -717,3 +717,7 @@ All four hosted checks passed for the offline #120 checkpoint.
 ### 19 December: finite lower-leg support
 
 [Draft #146](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/146) seats the same positioned tibia/fibula and shared skin against the finite equipment before rendering or acquisition. AP and lateral default gaps were 8.000 and 10.577 mm and are now 0.25 mm. Ninety supported pose checks and both released-versus-candidate phone and desktop Chromium comparisons passed, including the independent knee/ankle coverage feedback. Captures change physically at the same settings because magnification changes; detector masks are identical. The default knee-end teaching target is still off the detector. No source, clinical qualification, census or deployment change. #145 exact hosted gates passed.
+
+### 19 December: laterality review case
+
+[Draft #147](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/147) adds an eighth Reporting knowledge-check case, using an AP hip reconstruction with a conflicting acquisition-side marker represented by an overlay. Learners decide what the evidence establishes and what to check before release. Only after answering can they compare the worked, independently verified side. Both canvases contain byte-identical detector pixels; the teaching overlays, not an acquisition marker or pose, change. First-attempt scoring and matched views passed in focused phone/desktop Chromium; hosted Learning verification pending. No Radiography, qualification, census, or deployment change. #146 exact hosted gates passed.
