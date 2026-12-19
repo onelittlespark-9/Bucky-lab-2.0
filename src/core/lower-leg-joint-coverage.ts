@@ -1,4 +1,3 @@
-import {detectorSampleBounds} from './detector-aperture';
 import type {Field} from './manual-exposure';
 import type {PosedElbow} from './mesh-elbow';
 import {receptorPoint} from './room-surface-projection';
@@ -50,9 +49,4 @@ export function lowerLegJointBounds(pose:PosedElbow,names:readonly string[],w:nu
  return {knee:rect(knee),ankle:rect(ankle)};
 }
 
-export function lowerLegEndCoverage(end:Field,field:Field,w:number,h:number){
- if(end.x<0||end.y<0||end.x+end.width>w||end.y+end.height>h)return 'off-receptor';
- const a=detectorSampleBounds(field,w,h);
- if(a.x1<=a.x0||a.y1<=a.y0||end.x+end.width<=a.x0||end.y+end.height<=a.y0||end.x>=a.x1||end.y>=a.y1)return 'outside-field';
- return end.x>=a.x0&&end.y>=a.y0&&end.x+end.width<=a.x1&&end.y+end.height<=a.y1?'fits':'clipped';
-}
+export {sampledProjectionCoverage as lowerLegEndCoverage} from './detector-aperture';
