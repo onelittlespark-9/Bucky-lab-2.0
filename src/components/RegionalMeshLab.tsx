@@ -143,7 +143,9 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  }
  function chooseApHipSide(side:ApHipSide){
   if(side===hipSide||!model||!hasRightApHip(model))return;
-  setExposed(false);setReviewed(false);setUsedAid(false);setShowAOI(false);
+  // Repositioning keeps the chosen technique and assistance history.
+  // Only an explicit fresh manual attempt clears assistance.
+  setExposed(false);setReviewed(false);setShowAOI(false);
   setField(starter());setRotation(0);setX(0);setY(startingY);setAngle(position.tubeAngleDeg);
   setHipSide(side);
  }
