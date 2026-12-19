@@ -713,3 +713,7 @@ All four hosted checks passed for the offline #120 checkpoint.
 ### 19 December: AP hip positioning render cost
 
 [Draft #145](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/145) keeps the existing 212,132-triangle closed skin and reuses its rest normals for the rigid AP hip controls. Left/right sampled poses kept exact optical depth. Phone and desktop Chromium builds retained the same room and tube's-eye appearance (maximum two channel codes after canvas compositing) and the same acquired X-ray bytes. Warm normal preparation over ten poses was 44 ms versus 2,001 ms locally, not a total render benchmark. No exposure, source, articulation or qualification change. #144 exact hosted gates passed; no deployment.
+
+### 19 December: finite lower-leg support
+
+[Draft #146](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/146) seats the same positioned tibia/fibula and shared skin against the finite equipment before rendering or acquisition. AP and lateral default gaps were 8.000 and 10.577 mm and are now 0.25 mm. Ninety supported pose checks and both released-versus-candidate phone and desktop Chromium comparisons passed, including the independent knee/ankle coverage feedback. Captures change physically at the same settings because magnification changes; detector masks are identical. The default knee-end teaching target is still off the detector. No source, clinical qualification, census or deployment change. #145 exact hosted gates passed.
