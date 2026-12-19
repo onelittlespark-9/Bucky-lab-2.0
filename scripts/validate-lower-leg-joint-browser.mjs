@@ -6,6 +6,7 @@ const engine=process.env.BROWSER==='webkit'?webkit:chromium;
 const browser=await engine.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:engine===chromium?['--disable-webgl','--disable-gpu','--no-sandbox']:[]});
 const candidate=process.env.BASE_URL??'http://127.0.0.1:4173';
 const baseline=process.env.LOWER_LEG_BASELINE;
+const verifySeating=process.env.LOWER_LEG_VERIFY_SEATING==='1';
 try{
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1,hasTouch:width===390,isMobile:width===390,reducedMotion:'reduce'});
@@ -19,6 +20,10 @@ try{
    for(const name of ['Tibia/fibula',projection])
     await exams.locator('.area-card').filter({has:page.getByText(name,{exact:true})}).click();
    await page.waitForFunction(()=>Number(document.querySelector('[data-testid="room-3d-canvas"]')?.dataset.anatomyPixels)>100);
+   if(verifySeating&&url===candidate&&y===6){
+    const lift=Number(await page.getByTestId('regional-workspace').getAttribute('data-lower-leg-support-mm'));
+    assert.ok(Math.abs(lift-(projection==='AP'?-7.75:-10.327))<.005,'Use the finite support before mounting the shared views');
+   }
    await page.getByRole('button',{name:'Manual exposure',exact:true}).click();
    await page.getByRole('slider',{name:/Vertical position/}).fill(String(y));
    await openCollimation(page,350,height);
@@ -40,7 +45,10 @@ try{
    const old=baseline?await capture(baseline,projection,6,430):null;
    const current=await capture(candidate,projection,6,430);
    await check('off-receptor','fits');
-   if(old)assert.equal(current,old,'Coverage feedback must not alter acquired image bytes');
+   if(old){
+    if(verifySeating)assert.notEqual(current,old,'The actual moved leg must change projected magnification');
+    else assert.equal(current,old,'Coverage feedback must not alter acquired image bytes');
+   }
    await capture(candidate,projection,6,344);
    await check('off-receptor','clipped');
    await capture(candidate,projection,-32,430);
