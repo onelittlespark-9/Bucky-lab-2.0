@@ -1,5 +1,6 @@
 // Run against a built Vite preview. Covers the learning and examination entry flows.
 import assert from 'node:assert/strict';
+import {verifyHipLateralityReview} from './browser-hip-laterality-review.mjs';
 import {verifyPaFieldReview} from './browser-pa-field-review.mjs';
 import {readFileSync} from 'node:fs';
 import {validateWristWorkedCase} from './validate-wrist-worked-case.mjs';
@@ -118,7 +119,7 @@ try{
     const abdomen=hub.locator('[data-review-case="abdomen-field"]');
     const actual=abdomen.locator('[data-review-primary] [data-recon="abdomen-lateral-cutoff"][data-state="ready"] canvas');
     await actual.waitFor();
-    assert.match(await abdomen.innerText(),/Case 4 of 7/);
+    assert.match(await abdomen.innerText(),/Case 4 of 8/);
     assert.equal(await abdomen.locator('[data-review-feedback], [data-evidence], [data-comparison-cue]').count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Show simulator comparison'}).count(),0);
     assert.equal(await abdomen.getByRole('button',{name:'Submit review'}).isDisabled(),true);
@@ -153,12 +154,13 @@ try{
     if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
     await abdomen.getByRole('button',{name:'Next image case'}).click();
     const chestLower=await verifyPaFieldReview(hub,process.env.RECON_CAPTURE_DIR&&process.env.RECON_CAPTURE_DIR+'/pa-chest-lower-field.png');
+    assert.match(await chestLower.innerText(),/Case 5 of 8/);
     assert.match(await chestLower.innerText(),/Session score 5\/6/);
     await chestLower.getByRole('button',{name:'Next image case'}).click();
     const forearm=hub.locator('[data-review-case="forearm-recentre"]');
     const cut=forearm.locator('[data-review-primary] [data-recon="forearm-off-receptor"][data-state="ready"] canvas');
     await cut.waitFor();
-    assert.match(await forearm.innerText(),/Case 6 of 7/);
+    assert.match(await forearm.innerText(),/Case 6 of 8/);
     assert.equal(await forearm.getByRole('button',{name:'Show simulator comparison'}).count(),0);
     for(const i of [0,4])await forearm.getByRole('radio').nth(i).check();
     await forearm.getByRole('button',{name:'Submit review'}).click();
@@ -180,7 +182,7 @@ try{
     const noise=hub.locator('[data-review-case="chest-noise"]');
     const low=noise.locator('[data-review-primary] [data-recon="chest-low-mas"][data-state="ready"] canvas');
     await low.waitFor();
-    assert.match(await noise.innerText(),/Case 7 of 7/);
+    assert.match(await noise.innerText(),/Case 7 of 8/);
     assert.equal(await noise.getByRole('button',{name:'Show simulator comparison'}).count(),0);
     assert.equal(await noise.locator('[data-review-feedback], [data-comparison-cue]').count(),0);
     await noise.getByRole('radio').nth(1).check();
@@ -219,6 +221,9 @@ try{
     assert.ok(Math.abs(lower.mean-standard.mean)<5,"Similar average display brightness must not hide the difference in grain");
     if(process.env.RECON_CAPTURE_DIR) await noise.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/chest-exposure-noise.png'});
     await noise.getByRole('button',{name:'Next image case'}).click();
+    const laterality=await verifyHipLateralityReview(hub);
+    assert.match(await laterality.innerText(),/Session score 11\/12/);
+    await laterality.getByRole('button',{name:'Next image case'}).click();
     await first.getByRole('button',{name:'Skip to next image case'}).click();
     await second.getByRole('button',{name:'Skip to next image case'}).click();
     await third.getByRole('button',{name:'Skip to next image case'}).click();
@@ -226,7 +231,7 @@ try{
     await abdomen.getByRole('radio').nth(0).check();
     await abdomen.getByRole('radio').nth(4).check();
     await abdomen.getByRole('button',{name:'Submit review'}).click();
-    assert.match(await abdomen.innerText(),/Session score 9\/10/,'Revisiting a case must not overwrite its first-attempt score');
+    assert.match(await abdomen.innerText(),/Session score 11\/12/,'Revisiting a case must not overwrite its first-attempt score');
 
    }
    if(title==='Exposure factors'){
