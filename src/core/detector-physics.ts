@@ -12,7 +12,9 @@ export function regionalScatterModel(region:string,projection='',sourceKind?:str
  // In these two ankle views the long overlapping foot path made the
  // legacy scatter source almost constant through the distal joint.
  const frontalAnkle=region==='Ankle'&&/^(AP|Mortise)$/i.test(projection);
- return region==='Facial bones'||registeredFrontal||registeredSupineAbdomen||supportedLateralSpine||frontalAnkle||atlasApHip?'transmitted-single-scatter':undefined;
+ // Preserve dense-path contrast in the validated lateral foot projection.
+ const atlasLateralFoot=region==='Foot'&&projection==='Lateral'&&(sourceKind===undefined||sourceKind==='atlas');
+ return atlasLateralFoot||region==='Facial bones'||registeredFrontal||registeredSupineAbdomen||supportedLateralSpine||frontalAnkle||atlasApHip?'transmitted-single-scatter':undefined;
 }
 export const detectorPrimaryTransmission=(grid:boolean)=>grid?.72:1;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
