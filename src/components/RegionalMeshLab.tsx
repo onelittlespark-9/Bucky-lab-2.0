@@ -1,3 +1,4 @@
+import {INBOARD_RECEPTOR_MARKER_PLACES,RECEPTOR_MARKER_PLACES,receptorMarkerStrokes,type ReceptorMarkerPlace,type ReceptorMarkerLetter} from '../core/receptor-marker';
 import {AnatomyDisplay,POSITIONING_SKIN_OPACITY} from './AnatomyDisplay';
 import {supportUprightShoulder} from '../core/upright-shoulder-support';
 import {supportApHip} from '../core/ap-hip-support';
@@ -33,6 +34,8 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const [dw,dh]=regionalDetectorCm(position),w=dw*10,h=dh*10,isFemur=region==='Femur',startingY=isFemur?femurStartingY('proximal'):regionalStartingPatientY(region);
  const isApHip=position.id==='hip-ap';
  const [hipSide,setHipSide]=useState<ApHipSide>('Left');
+ const [hipMarker,setHipMarker]=useState<ReceptorMarkerLetter|''>('');
+ const [hipMarkerPlace,setHipMarkerPlace]=useState<ReceptorMarkerPlace>('upper-right-inboard');
  const [femurPart,setFemurPart]=useState<FemurField>('proximal'),[femurImages,setFemurImages]=useState<FemurImages>({});
  const lateralReviewEnabled=import.meta.env.DEV&&position.id==='chest-lateral-erect'&&new URLSearchParams(location.search).get('lateralReview')==='1';
  const sourceReviewEnabled=import.meta.env.DEV&&(lateralReviewEnabled||new URLSearchParams(location.search).get('anatomyReview')==='1');
@@ -98,13 +101,13 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const viewport=positioningViewport(position,h),displayField=torso?viewport.toViewport(field):field;
  const geometry={sidMm:sid*10,sourceDistanceMm:sid*10,detectorWidthMm:w,detectorHeightMm:h,tubeAngleDeg:angle,beam:position.beam,field};
  const scatterModel=reviewPose?.angleDegrees===165?'transmitted-single-scatter' as const:regionalScatterModel(region,position.projection,model?.registration?.sourceKind);
- const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,detector:{grid,seed,scatterStrength:.08,scatterModel},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
+ const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,receptorMarker:isApHip&&hipMarker?hipMarkerPlace:undefined,receptorMarkerLetter:isApHip&&hipMarker?hipMarker:undefined,detector:{grid,seed,scatterStrength:.08,scatterModel},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  
  const target=useMemo<TeachingTarget|null>(()=>!posed?null:isFemur?femurFieldTarget(posed,model?.registration?.bones??[],femurPart,w,h,sid,angle):teachingTarget(position,posed,w,h,settings,model?.registration?.sourceKind,model?.registration?.bones),[position,posed,model,isFemur,femurPart,w,h,sid,angle,x,y]);
  const femurCoverage=useMemo(()=>isFemur&&target&&exposed
   ?assessFemurCapture(target.field,settings.field,w,h):null,[isFemur,target,exposed,w,h,field]);
  const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
- const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed,scatterModel]);
+ const result=useMemo(()=>exposed&&posed?projectElbow(noElbow,settings,posed,{width:w,height:h}):null,[exposed,posed,w,h,kvp,mas,angle,field,sid,grid,seed,scatterModel,isApHip,hipMarker,hipMarkerPlace]);
  const scapularReviewReady=!!target?.paChest&&exposed&&reviewed&&mode==='manual'&&!usedAid;
  const scapularReview=useMemo(()=>scapularReviewReady&&posed&&result?paScapularOverlap(posed,w,h,{sidCm:sid,tubeAngleDeg:angle},result.fieldMask):null,
   [scapularReviewReady,posed,result,w,h,sid,angle]);
@@ -134,7 +137,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   catch(e){setImportError(e instanceof Error?e.message:String(e));}finally{setCandidateLoading(false);}
  }
  function switchMode(next:ExposureMode,fresh=false){if(!fresh&&next===mode){if(next==='preset')setUsedAid(true);return;}
-  if(fresh)setUsedAid(false);else if(next==='preset')setUsedAid(true);
+  if(fresh){setUsedAid(false);setHipMarker('');setHipMarkerPlace('upper-right-inboard');}else if(next==='preset')setUsedAid(true);
   setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);setField(starter());}
  function change(fn:()=>void){setExposed(false);fn()}
  function chooseFemurPart(part:FemurField){
@@ -145,7 +148,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   if(side===hipSide||!model||!hasRightApHip(model))return;
   setExposed(false);setReviewed(false);setUsedAid(false);setShowAOI(false);
   setField(starter());setRotation(0);setX(0);setY(startingY);setAngle(position.tubeAngleDeg);
-  setHipSide(side);
+  setHipSide(side);setHipMarker('');setHipMarkerPlace('upper-right-inboard');
  }
  function updateField(f:Field){change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
  return <section className="sim-workspace" data-testid="regional-workspace" data-shoulder-support-mm={position.id==='shoulder-ap'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-cervical-lateral-support-mm={position.id==='cspine-lateral'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-ap-hip-support-mm={position.id==='hip-ap'?resolvedPose?.correctionMm.toFixed(2):undefined} data-femur-support-mm={isFemur&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-hand-support-mm={region==='Hand'?resolvedPose?.correctionMm.toFixed(2):undefined} data-upper-arm-support-mm={region==='Humerus'?resolvedPose?.correctionMm.toFixed(3):undefined} data-chest-support-mm={resolvedPose&&model?.registration?.sourceKind==='radregistry-credited-candidate'&&frontalChest(region,position.projection)?resolvedPose.correctionMm.toFixed(3):undefined} data-distal-arm-support-mm={distalArmTable&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-ankle-support-mm={ankleTableSupport&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-foot-support-mm={region==='Foot'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-knee-support-mm={region==='Knee'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
@@ -165,13 +168,25 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
    onClick={()=>chooseApHipSide(side)}>{side} hip</button>)}</div>
   <small>Both sides use the same bilateral model. Switching sides repositions the patient and resets the small light field. The femur does not rotate independently of the pelvis.</small>
  </section>}
+ {isApHip&&model&&!exposed&&<section className="manual-acquisition" aria-label="Physical hip side marker">
+  <label>Side marker on receptor <select value={hipMarker} onChange={e=>setHipMarker(e.target.value as ReceptorMarkerLetter|'')}>
+   <option value="">None</option><option value="L">Left (L)</option><option value="R">Right (R)</option>
+  </select></label>
+  {hipMarker&&<label>Marker position <select value={hipMarkerPlace} onChange={e=>setHipMarkerPlace(e.target.value as ReceptorMarkerPlace)}>
+   {[...RECEPTOR_MARKER_PLACES,...INBOARD_RECEPTOR_MARKER_PLACES].map(place=><option key={place} value={place}>{place.replaceAll('-', ' ')}</option>)}
+  </select></label>}
+  <small>Place the marker before exposure. Corner names are from the tube’s view. The marker does not follow the patient, and only its part inside the X-ray field is recorded.</small>
+ </section>}
  {incompletePelvis&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the source ends through the lower pelvis and upper femurs. Opening the field cannot restore the missing anatomy. Do not use this image to judge coverage or rotation.</p>}
  {position.id==='forearm-lateral'&&<p className="subtle">Check wrist and elbow coverage. The current source rotates the forearm into the lateral view but does not model 90° elbow flexion.</p>}
  {position.id==='cspine-odontoid'&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: this model cannot open the jaw. Do not use the simulated image to judge odontoid coverage.</p>}
  {sourceReviewEnabled&&region==='Chest'&&<div className="sim-console" aria-label="Chest anatomy source" data-testid="chest-source-panel" data-load-state={candidateLoading?'loading':error?'error':!model?'loading':['registered-ct-candidate','radregistry-credited-candidate','lateral-pose-review'].includes(model?.registration?.sourceKind??'')?'ready':'atlas'}><small>Active model: <strong data-testid="chest-anatomy-source">{reviewPose?'Imported lateral chest research pose':!model?'No active model':model?.registration?.sourceKind==='registered-ct-candidate'?'Registered scan-derived chest (experimental)':model?.registration?.sourceKind==='radregistry-credited-candidate'?'Registered DVC + BodyParts3D chest (experimental)':'Reference atlas'}</strong></small><button type="button" disabled={candidateLoading||model?.registration?.sourceKind==='radregistry-credited-candidate'} onClick={()=>chooseSource('radregistry')}>{candidateLoading?'Loading anatomy…':'Try DVC + BodyParts3D anatomy'}</button><button type="button" disabled={candidateLoading||model?.registration?.sourceKind==='registered-ct-candidate'} onClick={()=>chooseSource('scan')}>{candidateLoading?'Loading registered anatomy…':'Try registered scan anatomy'}</button>{error&&<p data-testid="chest-source-error" role="status">{error}</p>}<button disabled={candidateLoading} onClick={()=>chooseSource('atlas')}>Use reference atlas</button><small>All source models share the room and exposure state. DVC + BodyParts3D uses the upstream sources credited by RadRegistry, not its proprietary fitted model. Experimental anatomy is not clinically approved.</small></div>}
  <AcquisitionMode positioningOnly={!canAssess} assisted={usedAid} onFresh={()=>{if(isFemur){setFemurPart('proximal');setFemurImages({});}setFlexion(position.region==='Knee'&&/lateral/i.test(position.projection)?25:0);setRotation(0);setX(0);setY(startingY);setFaceClearance(undefined);setAngle(position.tubeAngleDeg);switchMode('manual',true)}} mode={mode} showAOI={showAOI} onMode={switchMode} onAOI={v=>{setExposed(false);if(v)setUsedAid(true);setShowAOI(v)}}/>
  <RegionalXrayRoom region={region} projection={position.projection} available={!!model&&!exposed&&!candidateLoading&&!error} exposed={exposed} clinicalFrontal={!!orientation} imageSideLabel={isApHip?hipSide+' hip':undefined} anatomy={roomAnatomy} fullPatientSurface={!!fullChest} fitAnatomy={raisedRoom||sourceContext||isFemur} sourceContext={sourceContext||(rigidLateralSpine&&!!model?.densityRoomContext)} onAngle={v=>change(()=>setAngle(v))} onSid={v=>change(()=>setSid(v))} lockSid={mode==='preset'} geometry={geometry}>{light=><><div data-testid="registered-detector" className={exposed?'exposure-result-frame':undefined} style={{position:'relative',aspectRatio:w+'/'+h,maxWidth:exposed?`min(480px, max(160px, calc(${100*w/h}dvh - ${260*w/h}px)))`:480,margin:'auto',background:'#111e2b',border:'1px solid #7893a8',overflow:'hidden'}}>
-  <canvas ref={canvas} width={w} height={h} aria-label={exposed?'Regional skeletal radiograph':'Regional skeletal positioning surface'} style={{width:'100%',height:'100%',display:'block'}}/>
+  <canvas ref={canvas} width={w} height={h} data-hip-marker-samples={isApHip&&exposed&&result&&'markerSamples' in result?result.markerSamples:undefined} aria-label={exposed?'Regional skeletal radiograph':'Regional skeletal positioning surface'} style={{width:'100%',height:'100%',display:'block'}}/>
+ {isApHip&&!exposed&&hipMarker&&<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={hipMarker+' marker on the receptor'} data-testid="hip-receptor-marker" style={{position:'absolute',inset:0,width:'100%',height:'100%',zIndex:9,pointerEvents:'none'}}>
+  {receptorMarkerStrokes(hipMarkerPlace,w,h,hipMarker).map((r,i)=><rect key={i} {...r} fill="#fbe780"/>)}
+ </svg>}
  {scapularReview&&showScapularOverlay&&<PaScapularOverlay data={scapularReview} w={w} h={h} flip={!!orientation?.flip}/>}
  {exposed&&orientation&&<div className="clinical-orientation-labels" data-testid="clinical-orientation-labels" aria-label="Digital orientation labels, not physical exposure markers"><span aria-label="Patient right">R</span><span aria-label="Patient left">L</span></div>}
  {torso&&!exposed&&<div data-testid="physical-receptor" style={{position:'absolute',pointerEvents:'none',left:viewport.receptor.x+'%',top:viewport.receptor.y+'%',width:viewport.receptor.width+'%',height:viewport.receptor.height+'%',border:'1px dashed #a7c0d4',boxSizing:'border-box'}}/>}
