@@ -12,7 +12,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
 import {ExposureReferenceLibrary} from './ExposureReferenceLibrary';
-import {loadRegionalMesh,loadRegisteredChestCandidate,defaultChestSource,loadChestSource,type ChestAnatomySource,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,fullFrontalChestExterior,hasRightApHip,type ApHipSide,type RegionalMesh} from '../core/regional-mesh';
+import {loadRegionalMesh,loadRegisteredChestCandidate,defaultChestSource,loadChestSource,type ChestAnatomySource,poseRegionalMesh,regionalDisplayMesh,atlasTorsoDisplay,fullFrontalChestExterior,rigidApHipNormals,hasRightApHip,type ApHipSide,type RegionalMesh} from '../core/regional-mesh';
 import {type MeshRegion} from '../core/mesh-regions';
 import {renderPositioningSurface} from '../core/room-surface-projection';
 import {regionalDetectorCm,regionalStartingPatientY,positioningViewport} from '../core/detector-workspace';
@@ -87,7 +87,9 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const canAssess=!positioningOnly&&!reviewPose&&!isFemur;
  const reviewHasForearms=!!reviewPose&&['ta2-1210.l','ta2-1230.l','ta2-1210.r','ta2-1230.r']
   .every(name=>model?.registration?.bones.includes(name));
- const anatomy=useMemo(()=>posed?model?.registration?atlasTorsoDisplay(posed,model.registration,showMuscles,skinOpacity,false,false,!showMuscles):regionalDisplayMesh(posed,showMuscles):null,[posed,showMuscles,skinOpacity,model,torso]);
+ const showSkin=skinOpacity>0;
+ const hipNormals=useMemo(()=>model&&position.id==='hip-ap'&&showSkin?rigidApHipNormals(model,rotation):undefined,[model,position.id,rotation,showSkin]);
+ const anatomy=useMemo(()=>posed?model?.registration?atlasTorsoDisplay(posed,model.registration,showMuscles,skinOpacity,false,false,!showMuscles,hipNormals):regionalDisplayMesh(posed,showMuscles):null,[posed,showMuscles,skinOpacity,model,torso,hipNormals]);
  // Expand only the 3D room's visible context. The light field, tube-eye
  // preview and exposure all retain the original detector coordinates.
  const sourceContext=!!model?.densityRoomContext&&skinOpacity>0;
