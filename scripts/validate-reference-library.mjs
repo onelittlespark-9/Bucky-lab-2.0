@@ -154,6 +154,7 @@ try{
     if(process.env.RECON_CAPTURE_DIR) await abdomen.locator('.recon-pair').screenshot({path:process.env.RECON_CAPTURE_DIR+'/abdomen-field-review.png'});
     await abdomen.getByRole('button',{name:'Next image case'}).click();
     const chestLower=await verifyPaFieldReview(hub,process.env.RECON_CAPTURE_DIR&&process.env.RECON_CAPTURE_DIR+'/pa-chest-lower-field.png');
+    assert.match(await chestLower.innerText(),/Case 5 of 8/);
     assert.match(await chestLower.innerText(),/Session score 5\/6/);
     await chestLower.getByRole('button',{name:'Next image case'}).click();
     const forearm=hub.locator('[data-review-case="forearm-recentre"]');
