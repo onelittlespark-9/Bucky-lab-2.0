@@ -614,7 +614,12 @@
       "id": "foot-lateral",
       "milestone": "R3",
       "status": "functional baseline",
-      "nextGate": "Check expected lateral superimposition, calcaneus and forefoot coverage."
+      "nextGate": "Check expected lateral superimposition, calcaneus and forefoot coverage.",
+      "heldEvidence": {
+        "revision": "b2c89c5d4522621315e955ce84bd97dab5f75db5",
+        "draft": "https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/148",
+        "checks": "Lateral contrast transfer only. Primary rays and field mask unchanged. DP and oblique byte-identical on 390/1280 Chromium controls. No clinical qualification."
+      }
     }
   ]
 }
