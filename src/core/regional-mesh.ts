@@ -1,5 +1,6 @@
 import {fitFemurSkin} from './femur-fitted-skin';
 import type {RoomAnatomy} from './room-anatomy';
+import {roomSurfaceNormals} from './room-surface-normals';
 import {FACIAL_RECEPTOR_CLEARANCE_MM,measureFacialContact} from './facial-contact';
 import {posedFacialGuide} from './facial-guidance';
 import {classifyRegionalMaterial} from './regional-materials';
@@ -128,8 +129,31 @@ export function fullFrontalChestExterior(pose:PosedElbow,registration:RegionalRe
   skin:{...displaySubset(pose,Uint8Array.from(pose.layers,l=>l===layer?1:0),1),opacity}};
 }
 
+const hipRestSkin=new WeakMap<RegionalMesh,Float32Array>();
+/** AP Hip's uncropped skin moves rigidly. Patient translation, the right
+ * start offset and table seating do not change surface directions. */
+export function rigidApHipNormals(mesh:RegionalMesh,rotation:number){
+ const r=mesh.registration;
+ if(r?.region!=='Hip'||r.displayY||r.hinge||mesh.abdomenDensity)return undefined;
+ const layer=r.materials?.indexOf('envelope')??-1;
+ if(layer<0)return undefined;
+ let skin=hipRestSkin.get(mesh);
+ if(!skin){
+  const first=mesh.layers.indexOf(layer);
+  if(first<0||mesh.layers.subarray(first).some(l=>l!==layer))return undefined;
+  skin=mesh.positions.subarray(first*9);hipRestSkin.set(mesh,skin);
+ }
+ const rest=roomSurfaceNormals(skin);
+ if(!rotation)return rest;
+ const angle=rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),out=new Float32Array(rest.length);
+ for(let i=0;i<out.length;i+=3){
+  out[i]=rest[i]*c-rest[i+2]*s;out[i+1]=rest[i+1];out[i+2]=rest[i]*s+rest[i+2]*c;
+ }
+ return out;
+}
+
 /** Cut only the display camera's context; keep all closed source surfaces in attenuation. */
-export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false,tubeEye=false,bonesOnly=false){
+export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistration,showMuscles:boolean,opacity:number,showSuperiorContext=false,tubeEye=false,bonesOnly=false,opticalNormals?:Float32Array){
  // The density shell is already a full regional crop. Do not reclip it
  // at a fixed world height as the user translates the patient.
  if(pose.densityRoomSkin){
@@ -146,7 +170,7 @@ export function atlasTorsoDisplay(pose:PosedElbow,registration:RegionalRegistrat
  const layerKinds=names.map((name,l)=>registration.materials?.[l]==='envelope'?2:opaqueExterior?0:bonesOnly?Number(l<(pose.boneCount??3)):!showMuscles&&(registration.region==='Chest'||registration.region==='Abdomen'?/muscles|intercostals|deltoid/.test(name):l>=(pose.boneCount??3))?0:1);
  const selected=new Uint8Array(pose.layers.length);
  for(let i=0;i<selected.length;i++){const o=i*9,y=(pose.positions[o+1]+pose.positions[o+4]+pose.positions[o+7])/3;if(y>=limit[0]&&y<=upper)selected[i]=layerKinds[pose.layers[i]];}
- return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity}};
+ return {...displaySubset(pose,selected,1),kind:'triangles' as const,skin:{...displaySubset(pose,selected,2),opacity,opticalNormals}};
 }
 
 export function withRegionalEnvelope(mesh:RegionalMesh,femurSurface:'fitted'|'unfitted'='fitted'):RegionalMesh{
