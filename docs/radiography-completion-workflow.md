@@ -725,3 +725,7 @@ All four hosted checks passed for the offline #120 checkpoint.
 ### 19 December: lateral foot detector contrast
 
 [Draft #148](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/148) limits the existing transmitted-scatter model to the atlas lateral foot. Across 2,056 dense-path pairs the median expected contrast transfer rose from 0.278 to 0.718, and grayscale separation from three to six codes. Primary rays, skin, field and settings are unchanged. On phone and desktop Chromium the real lateral exposures changed, while DP and oblique were byte-identical. No clinical or release qualification; native overlap and independent comparison remain open.
+
+### 19 December: lateral foot receptor versus jaw cutoff
+
+All four exact hosted gates passed for #148 (50496574075, 50496574049, 50496574076, 50496574064). Independently held [draft #149](https://github.com/onelittlespark-9/Bucky-lab-2.0/pull/149), exact `bf62d975c471e9923a511f41ad42ff034ae774ba`, checks the source calcaneus and 14 phalanges separately after submission. The old rectangle was 100% with the heel at row 303.36 or toes at row −2.20 on a 300-row receptor. At neutral, opening a jaw cut restored 459 heel-band rays above the test attenuation threshold. Eight matched acquisitions per build across 390/1280 Chromium remained byte-identical; no anatomy, centring defaults, credit, clinical qualification or production change. Coverage of the midfoot and clinical lateral superimposition remain open. The census is unchanged.
