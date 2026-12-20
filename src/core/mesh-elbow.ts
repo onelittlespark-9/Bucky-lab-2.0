@@ -187,7 +187,7 @@ export function projectElbow(model:ElbowModel,settings:ElbowSettings,posed=poseE
  const response=settings.detector?simulateDetector(lineIntegral,fieldMask,w,h,{...settings.detector,incidentCounts:Math.max(1,14000*settings.mAs/3*Math.pow(180/(settings.sidCm??180),2)*Math.pow(settings.kVp/100,1.5))},marker?.mask):null;
  const displayLine=response?.displayLine??(marker?lineIntegral.map((tau,i)=>tau-(marker.mask[i]?Math.log(MARKER_TRANSMISSION):0)):lineIntegral);
  if(response&&!posed.chestProcessing)for(let i=0;i<n;i++){const gray=fieldMask[i]?8+232*displayLine[i]/(displayLine[i]+2.2):8;radiograph.set([gray,gray,gray,255],i*4);}
- return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{view:posed.chestView,lateralTransfer:settings.detector?.scatterModel}):posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral,marker?.mask):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response,markerSamples:marker?.samples??0};
+ return {width:w,height:h,surface,radiograph:posed.chestProcessing?processChestImage(displayLine,fieldMask,w,h,{view:posed.chestView,lateralTransfer:settings.detector?.scatterModel}):posed.radiographRegion?processRegionalImage(posed.radiographRegion,displayLine,lineIntegral,fieldMask,w,h,response?.expectedLine??lineIntegral,marker?.mask):radiograph,lineIntegral,displayLine,fieldMask,detectorSignal,detectorResponse:response,markerSamples:marker?.samples??0,receptorMarkerMask:marker?.mask};
 }
 
 const elbowEnvelopeCache=new WeakMap<ElbowModel,ElbowModel>();
