@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {decodePackedElbow,poseElbowWithEnvelope,projectElbow,type ElbowSettings} from '../src/core/mesh-elbow';
+import {exposedReceptorMarker} from '../src/core/receptor-marker';
+import {critiqueExposure} from '../src/core/manual-exposure';
+import {recordedTissueSignal} from '../src/core/detector-readout';
+import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
+
+const m=decodePackedElbow(new Uint8Array(readFileSync('public/anatomy/regional/elbow-left.bin')).buffer);
+const p=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='elbow-ap')!,place='upper-left-inboard';
+const s:ElbowSettings={view:'AP',rotation:0,flexion:0,patientX:-80,patientY:-67,kVp:70,mAs:5,sidCm:110,field:{x:56,y:43,width:24,height:24},detector:{grid:false,seed:2,quantumNoise:false}};
+const pose=poseElbowWithEnvelope(m,s),unmarked=projectElbow(m,s,pose);
+const r=projectElbow(m,{...s,receptorMarker:place},pose);
+const mask=exposedReceptorMarker(place,r.width,r.height,r.fieldMask);
+assert.deepEqual(r.receptorMarkerMask,mask?.mask);
+assert.equal(r.markerSamples,72);
+assert.deepEqual(unmarked.fieldMask,r.fieldMask);
+assert.deepEqual(unmarked.lineIntegral,r.lineIntegral);
+assert.notDeepEqual(unmarked.radiograph,r.radiograph,'The physically recorded marker remains visible');
+const old={...r,receptorMarkerMask:undefined};
+const oldSignal=recordedTissueSignal(old),nextSignal=recordedTissueSignal(r);
+const oldReview=critiqueExposure(p,s,s.field,r.width,r.height,old);
+const nextReview=critiqueExposure(p,s,s.field,r.width,r.height,r);
+assert.equal(oldSignal?.samples,576);
+assert.ok(oldSignal.mean!==null&&nextSignal?.mean!==null&&nextSignal!.mean!>oldSignal.mean+300);
+assert.equal(nextSignal?.samples,504);
+assert.equal(nextSignal?.maskedTissueSamples,72);
+assert.equal(oldReview.tissuePixels,nextReview.tissuePixels);
+assert.equal(nextReview.maskedTissue,72);
+assert.ok(oldReview.lowSignalFraction!>10);
+assert.equal(nextReview.lowSignalFraction,0);
+console.log({oldSignal,nextSignal,oldLow:oldReview.lowSignalFraction,nextLow:nextReview.lowSignalFraction});
+const away=projectElbow(m,{...s,receptorMarker:place,field:{x:88,y:43,width:24,height:24}},pose);
+assert.equal(away.receptorMarkerMask,undefined);
+assert.equal(away.markerSamples,0);
+assert.equal(recordedTissueSignal(away)?.maskedTissueSamples,undefined);
+
+const allShadow={fieldMask:Uint8Array.of(1,1,0),lineIntegral:Float32Array.of(1,0,1),
+ receptorMarkerMask:Uint8Array.of(1,1,1),detectorResponse:{primary:Float32Array.of(1,2,3),scatter:Float32Array.of(1,1,1),measured:Float32Array.of(2,3,4)}};
+assert.deepEqual(recordedTissueSignal(allShadow),{samples:0,mean:null,maskedTissueSamples:1});
+const noEstimate=critiqueExposure(p,s,s.field,r.width,r.height,allShadow);
+assert.equal(noEstimate.tissuePixels,1);
+assert.equal(noEstimate.meanPrimary,null);
+assert.equal(noEstimate.lowSignalFraction,null);
+assert.equal(noEstimate.scatterFraction,null);

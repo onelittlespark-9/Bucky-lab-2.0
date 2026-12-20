@@ -1,3 +1,4 @@
+import {capturedTissueClass,type CapturedTissueInput} from './detector-readout';
 import {lowerLegJointBounds,type LowerLegEnds} from './lower-leg-joint-coverage';
 import {footObliqueTarget} from './foot-oblique-field';
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
@@ -132,7 +133,7 @@ export function teachingTarget(position:RadiographicPosition,pose:PosedElbow,w:n
  }
  return {field,basis:'Approximate regional teaching window translated with the patient; not a segmented anatomical boundary or verified centring landmark.'};
 }
-type DetectorData={fieldMask:Uint8Array;lineIntegral:Float32Array;detectorResponse?:{primary:Float32Array;scatter:Float32Array}|null};
+type DetectorData=CapturedTissueInput&{detectorResponse?:{primary:Float32Array;scatter:Float32Array}|null};
 export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,target:Field,w:number,h:number,data:DetectorData,centering?:FieldPoint){
  const f=s.field,receptor={x:0,y:0,width:w,height:h};
  const inside={x:Math.max(0,f.x),y:Math.max(0,f.y),width:Math.max(0,Math.min(w,f.x+f.width)-Math.max(0,f.x)),height:Math.max(0,Math.min(h,f.y+f.height)-Math.max(0,f.y))};
@@ -142,10 +143,17 @@ export function critiqueExposure(position:RadiographicPosition,s:ElbowSettings,t
  const excess=100*(1-intersection(inside,target)/Math.max(1,inside.width*inside.height));
  const ref=position.exposure,dist=s.sidCm??ref.sidCm;
  const fluenceRatio=s.mAs/ref.mAs*(ref.sidCm/dist)**2*(s.kVp/ref.kVp)**1.5;
- let count=0,tissue=0,primary=0,scatter=0,lowSignal=0;
+ let count=0,tissue=0,maskedTissue=0,primary=0,scatter=0,lowSignal=0;
  for(let i=0;i<data.fieldMask.length;i++)if(data.fieldMask[i]){
-  count++;if(data.lineIntegral[i]>.05){tissue++;if(data.detectorResponse&&data.detectorResponse.primary[i]<25)lowSignal++;primary+=data.detectorResponse?.primary[i]??0;scatter+=data.detectorResponse?.scatter[i]??0;}
+  count++;
+  const kind=capturedTissueClass(data,i);
+  if(kind==='none')continue;
+  tissue++;
+  if(kind==='marker'){maskedTissue++;continue;}
+  if(data.detectorResponse&&data.detectorResponse.primary[i]<25)lowSignal++;
+  primary+=data.detectorResponse?.primary[i]??0;scatter+=data.detectorResponse?.scatter[i]??0;
  }
+ const signalSamples=tissue-maskedTissue;
  const guide=exposureReference(position.id);
- return {coverage,outside,excess,dx,dy,fluenceRatio,fieldPixels:count,tissuePixels:tissue,lowSignalFraction:tissue&&data.detectorResponse?100*lowSignal/tissue:null,meanPrimary:tissue&&data.detectorResponse?primary/tissue:null,scatterFraction:primary+scatter>0?100*scatter/(primary+scatter):null,guide,angleDifference:(s.tubeAngleDeg??0)-position.tubeAngleDeg,rotation:s.rotation,fieldWidth:f.width,fieldHeight:f.height,grid:!!s.detector?.grid,kVp:s.kVp,mAs:s.mAs,sid:dist};
+ return {coverage,outside,excess,dx,dy,fluenceRatio,fieldPixels:count,tissuePixels:tissue,maskedTissue,lowSignalFraction:signalSamples&&data.detectorResponse?100*lowSignal/signalSamples:null,meanPrimary:signalSamples&&data.detectorResponse?primary/signalSamples:null,scatterFraction:primary+scatter>0?100*scatter/(primary+scatter):null,guide,angleDifference:(s.tubeAngleDeg??0)-position.tubeAngleDeg,rotation:s.rotation,fieldWidth:f.width,fieldHeight:f.height,grid:!!s.detector?.grid,kVp:s.kVp,mAs:s.mAs,sid:dist};
 }
