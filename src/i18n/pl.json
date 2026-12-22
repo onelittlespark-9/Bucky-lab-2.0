@@ -439,5 +439,21 @@
   "Source:": "Źródło:",
   "Review teaching exposure": "Oceń ekspozycję dydaktyczną",
   "Lab": "Pracownia",
-  "No anatomy is visible in the current positioning view. Re-centre the patient.": "W bieżącym widoku pozycjonowania nie widać anatomii. Wycentruj ponownie pacjenta."
+  "No anatomy is visible in the current positioning view. Re-centre the patient.": "W bieżącym widoku pozycjonowania nie widać anatomii. Wycentruj ponownie pacjenta.",
+  "Fit PA chest collimation to guide": "Dopasuj kolimację klatki piersiowej PA do obrysu",
+  "Assisted setup: bring the light field around the apices, lateral rib cage and costophrenic angles. Adjust the patient or detector first if the guide extends beyond the receptor.": "Ustawienie wspomagane: obejmij polem świetlnym szczyty płuc, boczne granice klatki piersiowej oraz kąty przeponowo-żebrowe. Jeśli obrys wykracza poza detektor, najpierw skoryguj ustawienie pacjenta lub detektora.",
+  "A lateral chest boundary lies outside the captured field. Check the side edges and patient centring.": "Boczna granica klatki piersiowej znajduje się poza polem ekspozycji. Sprawdź boczne krawędzie pola i centrowanie pacjenta.",
+  "Both lungs fit, but the complete chest guide is not covered.": "Oba płuca mieszczą się w polu, ale nie obejmuje ono całego obrysu klatki piersiowej.",
+  "The lungs, lateral chest boundaries and simulator margin fit.": "Płuca, boczne granice klatki piersiowej i margines symulatora mieszczą się w polu.",
+  "PA CHEST COVERAGE GUIDE": "OBRYS POLA KLATKI PIERSIOWEJ PA",
+  "Projected lung apices and bases, plus lateral rib-cage bounds within that height, with a small simulator margin. Breathing is not simulated.": "Rzut szczytów i podstaw płuc oraz bocznych granic klatki piersiowej w tym zakresie wysokości z małym marginesem symulatora. Oddychanie nie jest symulowane.",
+  "Lower field edge:": "Dolna granica pola:",
+  "cm below the lowest projected lung point.": "cm poniżej najniższego punktu rzutu płuca.",
+  "Guide margin extends off receptor": "Margines obrysu wykracza poza detektor",
+  "Repeat / reposition": "Powtórz / zmień pozycję",
+  "ACCEPT IMAGE": "ZAAKCEPTUJ ZDJĘCIE",
+  "3D room": "Pracownia 3D",
+  "Simulated radiograph": "Symulowane zdjęcie RTG",
+  "Simulated radiograph.": "Symulowane zdjęcie RTG.",
+  "CLINICAL VIEW": "WIDOK KLINICZNY"
 }

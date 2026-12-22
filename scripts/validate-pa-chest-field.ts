@@ -20,6 +20,11 @@ const pose=poseRegionalMesh(mesh,'Chest',pa.projection,0,0,0);
 const source=mesh.registration?.sourceKind;
 const p=teachingTarget(pa,pose,w,h,s,source).paChest!;
 assert.ok(p&&p.lungs.length===2);
+assert.deepEqual(p.field,{x:16,y:42,width:318,height:301});
+assert.ok(checkPaChestField(p,p.field,w,h).marginFits);
+assert.ok(!checkPaChestField(p,p.field,w,h).lateralRibCut);
+const lateralClipped=checkPaChestField(p,{x:25,y:42,width:300,height:301},w,h);assert.ok(lateralClipped.allLungsFit&&lateralClipped.lateralRibCut);
+assert.ok(checkPaChestField(p,p.field,w,h).belowLungsMm!>6&&checkPaChestField(p,p.field,w,h).belowLungsMm!<7);
 assert.equal(teachingTarget(pa,pose,w,h,s).paChest,undefined);
 assert.equal(teachingTarget(ap,pose,w,h,s,source).paChest,undefined);
 assert.equal(teachingTarget(pa,{...pose,layers:pose.layers.map(i=>i===pose.chestLayerNames?.indexOf('lung_r')?0:i)},w,h,s,source).paChest,undefined);
@@ -69,6 +74,8 @@ for(const field of [wide,tight]){
 const dummy={triangles:[],medial:[0,0,0] as [number,number,number],lateral:[1,0,0] as [number,number,number]};
 const projection=(geometry:ElbowSettings=s,posed=pose)=>projectElbow(dummy,geometry,posed,{width:w,height:h});
 const wideExposure=projection(),before=wideExposure.radiograph.slice();
+const fitted=projection({...s,field:p.field});
+for(let i=0;i<w*h;i++){const x=i%w,y=Math.floor(i/w),inside=x>=16&&x<334&&y>=42&&y<343;assert.equal(fitted.fieldMask[i],Number(inside));if(inside)assert.equal(fitted.lineIntegral[i],wideExposure.lineIntegral[i]);}
 const overlap=paScapularOverlap(pose,w,h,s,wideExposure.fieldMask)!;
 assert.deepEqual(overlap.sides.map(v=>[v.name,v.projected,v.inField,v.overlap]),[
  ['Left',28718,28718,7260],['Right',30800,30800,7108],
