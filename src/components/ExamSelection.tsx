@@ -1,3 +1,4 @@
+import {searchable} from '../i18n/locale';
 import {useEffect, useRef, useState} from 'react';
 import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
 import {ADAPTED_HIP_ID,ADAPTED_HIP_TITLE} from '../core/adapted-hip';
@@ -22,13 +23,13 @@ export function ExamSelection({onSelect,accepted={}}: {
   const [region, setRegion] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {title.current?.focus(); window.scrollTo(0, 0);}, [region]);
-  const searchWords=(text:string)=>text.toLowerCase().match(/[a-z0-9]+/g)??[];
+  const searchWords=(text:string)=>text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)??[];
   const terms=searchWords(query);
   const matching=RADIOGRAPHIC_POSITIONS.filter(p=>
-    `${p.region} ${p.projection}`.toLowerCase().includes(query.trim().toLowerCase()));
+    searchable(p.region,p.projection).includes(query.trim().toLowerCase()));
   const adapted=ADAPTED_EXAMS.filter(p=>{
     if(region)return p.region===region;
-    const words=searchWords(p.title+' '+p.keywords);
+    const words=searchWords(searchable(p.title,p.region,p.summary,p.keywords));
     return terms.every(term=>words.some(word=>word.startsWith(term)));
   });
   const adaptedGroup=adapted.length>0&&<section className="exam-region-group" aria-label="Adapted views"><h2>Adapted views</h2>
@@ -61,7 +62,7 @@ export function ExamSelection({onSelect,accepted={}}: {
         <span className="area-link">{projections.length} projections · {done} accepted</span>
         </button>})}</div></section>})}
       {adaptedGroup}
-      {regions.length === 0&&!adapted.length && <p role="status">No examinations match “{query}”. Try another anatomical area or projection.</p>}
+      {regions.length === 0&&!adapted.length && <p role="status">No examinations match “<span data-no-translate>{query}</span>”. Try another anatomical area or projection.</p>}
     </>}
   </section>;
 }

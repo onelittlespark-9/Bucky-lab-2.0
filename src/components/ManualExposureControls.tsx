@@ -96,7 +96,7 @@ export function ExposureCritique({position,settings,target,centering,footOblique
  const footCapture=footObliqueBones&&footObliqueCapture(footObliqueBones,target,settings.field,w,h);
  return <section className="manual-acquisition exposure-critique" data-testid="manual-exposure-critique" aria-label="Manual radiograph critical analysis">
  <div className="sim-console-title">CRITICAL IMAGE ANALYSIS</div><p>Manual exposure · independent practice. Educational technical assessment, not a clinical report or automated pass.</p>
- <p><strong>Your decision:</strong> {decision}. {observation}</p>
+ <p><strong>Your decision:</strong> {decision}. <span data-no-translate>{observation}</span></p>
  <h3>Area of interest &amp; collimation</h3>{paChest&&<PaChestFieldReview target={paChest} field={settings.field} w={w} h={h}/>} {abdomenLandmarks&&<AbdomenLandmarkCoverage landmarks={abdomenLandmarks} field={settings.field} w={w} h={h}/>}{forearmEnds&&<div data-testid="forearm-end-coverage">
   <h4>Check both joint ends</h4>
   <ul>{(['elbow','wrist'] as const).map(end=>{

@@ -1,3 +1,4 @@
+import {searchable} from '../i18n/locale';
 import {useRef, useState} from 'react';
 import {PATHOLOGY_LESSONS, pathologyLesson, type PathologyLesson} from '../core/imaging-learning-model';
 import {pathologyImage, type PathologyImage} from '../core/pathology-images';
@@ -68,7 +69,7 @@ export function PathologyLessonPanel({lessonId, onLesson, showReferenceImages = 
   const [region, setRegion] = useState('All regions');
   const regions = [...new Set(PATHOLOGY_LESSONS.flatMap(l => l.regions))].sort();
   const matches = PATHOLOGY_LESSONS.filter(l => (region === 'All regions' || l.regions.includes(region)) &&
-    [l.title, ...l.regions, ...l.appearance, ...l.differentials].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
+    searchable(l.title, ...l.regions, ...l.appearance, ...l.differentials).includes(query.toLowerCase().trim()));
   const selectedId = matches.some(l => l.id === lessonId) ? lessonId : matches[0]?.id;
   const lesson = selectedId ? pathologyLesson(selectedId) : undefined, image = selectedId ? pathologyImage(selectedId) : undefined;
   return <article className="learning-panel pathology-panel">

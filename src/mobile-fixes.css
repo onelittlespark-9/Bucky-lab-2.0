@@ -6,3 +6,8 @@
  .patient-sex-badge{right:6px;top:6px;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .patient-positioner{margin-bottom:8px}
 }
+
+/* Language selector stays reachable without displacing the mobile navigation. */
+.app-language{width:auto;min-width:76px;max-width:110px;margin:0;padding:5px 8px;min-height:44px;font-size:13px;flex-shrink:0}
+@media(max-width:700px){header:has(.app-language){height:auto;min-height:64px;flex-wrap:wrap;gap:6px;padding-block:8px}header:has(.app-language) nav{order:3;flex:1 0 100%;display:flex;overflow-x:auto;gap:4px}header:has(.app-language) nav button{flex:1 0 auto;padding-inline:8px;white-space:nowrap}header:has(.app-language) .app-language{margin-left:auto}}
+.locale-notice{margin:8px 4vw;padding:9px 12px;border-radius:8px;font-size:12px;line-height:1.45;color:#d1e2ee}
