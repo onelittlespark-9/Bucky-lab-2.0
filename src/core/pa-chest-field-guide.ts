@@ -3,11 +3,12 @@ import type {Field} from './manual-exposure';
 import type {ElbowSettings,PosedElbow} from './mesh-elbow';
 import {receptorPoint} from './room-surface-projection';
 
-export const PA_LUNG_MARGIN_MM=8;
-export const PA_FIELD_BASIS='Projected bounds of both lungs in the posed source, with an 8 mm simulator margin. Breathing is not simulated.';
+export const PA_LUNG_MARGIN_MM=6;
+export const PA_RIB_MARGIN_MM=6;
+export const PA_FIELD_BASIS='Projected lung apices and bases, plus lateral rib-cage bounds within that height, with a small simulator margin. Breathing is not simulated.';
 
 type LungBounds={side:'Left'|'Right';field:Field};
-export type PaChestField={field:Field;lungs:readonly LungBounds[]};
+export type PaChestField={field:Field;lungs:readonly LungBounds[];lateralBounds?:{left:number;right:number}};
 
 export function paChestField(pose:PosedElbow,w:number,h:number,s:ElbowSettings):PaChestField|null{
  const names=pose.chestLayerNames;
@@ -30,8 +31,30 @@ export function paChestField(pose:PosedElbow,w:number,h:number,s:ElbowSettings):
  }
  if(bounds.some(b=>!(b.x1>b.x0&&b.y1>b.y0)))return null;
  const lungs=bounds.map((b,i)=>({side:sides[i],field:{x:b.x0,y:b.y0,width:b.x1-b.x0,height:b.y1-b.y0}}));
- const x=Math.min(...bounds.map(b=>b.x0))-PA_LUNG_MARGIN_MM,y=Math.min(...bounds.map(b=>b.y0))-PA_LUNG_MARGIN_MM;
- return {lungs,field:{x,y,width:Math.max(...bounds.map(b=>b.x1))+PA_LUNG_MARGIN_MM-x,height:Math.max(...bounds.map(b=>b.y1))+PA_LUNG_MARGIN_MM-y}};
+ // The inferior edge follows the distal lung bounds, not the abdominal
+ // skin or the lower ribs which extend below the diaphragm. Round outward
+ // to detector-cell edges so a percent/mm conversion cannot clip a landmark.
+ const y=Math.floor(Math.min(...bounds.map(b=>b.y0))-PA_LUNG_MARGIN_MM);
+ const bottom=Math.ceil(Math.max(...bounds.map(b=>b.y1))+PA_LUNG_MARGIN_MM);
+ let left=Math.min(...bounds.map(b=>b.x0)),right=Math.max(...bounds.map(b=>b.x1));
+ // The lateral chest is wider than the lungs. Clip projected rib edges to
+ // the apex-to-base slab; exclude scapulae, arms and subdiaphragmatic ribs.
+ const ribIndices=new Set((names??[]).flatMap((n,i)=>/^ta2-(?:1107|1111|x-[a-z]+-rib)\.[lr]$/.test(n)?[i]:[]));
+ for(let i=0;i<pose.layers.length;i++){
+  if(!ribIndices.has(pose.layers[i]))continue;
+  const triangle=Array.from({length:3},(_,k)=>{
+   const j=i*9+k*3,[rx,ry]=receptorPoint([p[j],p[j+1],p[j+2]],geometry);
+   return [w/2+rx,h/2-ry];
+  });
+  const include=(x:number)=>{left=Math.min(left,x);right=Math.max(right,x)};
+  for(let k=0;k<3;k++){
+   const a=triangle[k],b=triangle[(k+1)%3];
+   if(a[1]>=y&&a[1]<=bottom)include(a[0]);
+   for(const edge of [y,bottom])if((a[1]<edge&&b[1]>edge)||(b[1]<edge&&a[1]>edge))include(a[0]+(b[0]-a[0])*(edge-a[1])/(b[1]-a[1]));
+  }
+ }
+ const x=Math.floor(left-PA_RIB_MARGIN_MM),end=Math.ceil(right+PA_RIB_MARGIN_MM);
+ return {lungs,lateralBounds:ribIndices.size?{left,right}:undefined,field:{x,y,width:end-x,height:bottom-y}};
 }
 
 export function checkPaChestField(target:PaChestField,field:Field,w:number,h:number){
@@ -46,6 +69,6 @@ export function checkPaChestField(target:PaChestField,field:Field,w:number,h:num
  }));
  const lowest=Math.max(...target.lungs.map(({field:f})=>f.y+f.height));
  const allLungsFit=open&&target.lungs.every(({field:f})=>includes(f));
- return {open,lungs,allLungsFit,marginFits:open&&includes(target.field),
+ return {open,lungs,allLungsFit,lateralRibCut:!!target.lateralBounds&&open&&(target.lateralBounds.left<left||target.lateralBounds.right>right),marginFits:open&&includes(target.field),
   belowLungsMm:allLungsFit?bottom-lowest:null};
 }
