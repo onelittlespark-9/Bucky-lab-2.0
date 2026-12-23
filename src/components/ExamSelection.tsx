@@ -1,4 +1,4 @@
-import {searchable} from '../i18n/locale';
+import {projectionCount,searchable} from '../i18n/locale';
 import {useEffect, useRef, useState} from 'react';
 import {RADIOGRAPHIC_POSITIONS} from '../core/radiographic-positions';
 import {ADAPTED_HIP_ID,ADAPTED_HIP_TITLE} from '../core/adapted-hip';
@@ -59,7 +59,7 @@ export function ExamSelection({onSelect,accepted={}}: {
     </> : <>
       {[...REGION_GROUPS,{title:'Other examinations',names:regions.filter(n=>!REGION_GROUPS.some(g=>g.names.includes(n)))}].map(group=>{const names=group.names.filter(n=>regions.includes(n));return names.length>0&&<section className="exam-region-group" key={group.title} aria-label={group.title}><h2>{group.title}</h2><div className="area-grid">{names.map(name => {const projections=RADIOGRAPHIC_POSITIONS.filter(p=>p.region===name);const done=projections.filter(p=>accepted[p.id]>0).length;return <button className="area-card" key={name} onClick={() => setRegion(name)}>
         <strong>{name}</strong><span>{projections.map(p=>p.projection).join(' · ')}</span>
-        <span className="area-link">{projections.length} projections · {done} accepted</span>
+        <span className="area-link">{projectionCount(projections.length)} · {done} accepted</span>
         </button>})}</div></section>})}
       {adaptedGroup}
       {regions.length === 0&&!adapted.length && <p role="status">No examinations match “<span data-no-translate>{query}</span>”. Try another anatomical area or projection.</p>}

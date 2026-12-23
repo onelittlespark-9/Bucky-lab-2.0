@@ -30,6 +30,11 @@ export function translate(s:string):string{
  const output=(s.match(/^\s*/)?.[0]??'')+value+(s.match(/\s*$/)?.[0]??'');
  if(cache.size<10000)cache.set(s,output);return output;
 }
+export function projectionCount(count:number):string{
+ if(language!=='pl')return count+' '+(count===1?'projection':'projections');
+ const word=count===1?'projekcja':count%10>=2&&count%10<=4&&!(count%100>=12&&count%100<=14)?'projekcje':'projekcji';
+ return count+' '+word;
+}
 export function searchable(...values:string[]):string{
  return values.flatMap(s=>[s,translate(s)]).join(' ').toLocaleLowerCase(language);
 }
