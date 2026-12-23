@@ -5,9 +5,10 @@ import {supportRegisteredFrontalChest} from '../core/frontal-chest-support';
 import {SUPPORTED_WRIST_TILT} from '../core/wrist-tilt';
 import {seatFemurOnTable,seatFootOnTable,supportMeshOnTable} from '../core/mesh-table-support';
 import {isRigidLateralSpine,supportRigidLateralSpine,supportUprightCervicalLateral} from '../core/rigid-spine-support';
+import {PatientPositionPad} from './PatientPositionPad';
 import {CollimationOverlay} from './CollimationOverlay';
 import {AcquisitionMode,AbdomenLandmarkCoverage,PaChestFieldReview,ManualFieldControls,RecommendedAOI,ExposureCritique} from './ManualExposureControls';
-import {manualStart,starterField,collimationOpen,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
+import {manualStart,automaticField,closedField,collimationOpen,teachingTarget,type ExposureMode,type Field,type TeachingTarget} from '../core/manual-exposure';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {RegionalXrayRoom} from './RegionalXrayRoom';
 import {SimulatorCase,TechniqueConsole} from './TechniqueConsole';
@@ -46,11 +47,12 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const [headExtension,setHeadExtension]=useState(position.pose.headExtension),[faceClearance,setFaceClearance]=useState<number|undefined>();
  const [grid,setGrid]=useState(!!position.exposure.grid),[seed,setSeed]=useState(1);
  const [brightness,setBrightness]=useState(0),[contrast,setContrast]=useState(1),[detail,setDetail]=useState(1);
- const starter=()=>{
-  const f=starterField(w,h);
+ const initialField=(mode:ExposureMode)=>{
+  const f=mode==='manual'?closedField(w,h):automaticField(w,h);
   return {x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100};
  };
- const [field,setField]=useState(starter);
+ const [field,setField]=useState(()=>initialField('preset'));
+ const automaticPending=useRef(true);
  const wasExposed=useRef(false),canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let alive=true;setError('');setModel(null);setCandidateLoading(true);setExposed(false);
   const task=region==='Chest'?loadChestSource(position.projection,source):loadRegionalMesh(region,position.projection);
@@ -101,6 +103,13 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  const settings:ElbowSettings={view:'AP',flexion:0,rotation,patientX:x,patientY:y,kVp:kvp,mAs:mas,tubeAngleDeg:angle,sidCm:sid,detector:{grid,seed,scatterStrength:.08,scatterModel},field:{x:field.x*w/100,y:field.y*h/100,width:field.width*w/100,height:field.height*h/100}};
  
  const target=useMemo<TeachingTarget|null>(()=>!posed?null:isFemur?femurFieldTarget(posed,model?.registration?.bones??[],femurPart,w,h,sid,angle):teachingTarget(position,posed,w,h,settings,model?.registration?.sourceKind,model?.registration?.bones),[position,posed,model,isFemur,femurPart,w,h,sid,angle,x,y]);
+ // Fit once when entering automatic setup (not when the learner drags).
+ useEffect(()=>{
+  if(!automaticPending.current||mode!=='preset'||!target||candidateLoading)return;
+  automaticPending.current=false;
+  const f=automaticField(w,h,target);
+  setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100});
+ },[mode,target,w,h,candidateLoading]);
  const femurCoverage=useMemo(()=>isFemur&&target&&exposed
   ?assessFemurCapture(target.field,settings.field,w,h):null,[isFemur,target,exposed,w,h,field]);
  const orientation=useMemo(()=>posed&&frontalChest(region,position.projection)?chestDisplayOrientation(posed,position.projection):null,[posed,region,position.projection]);
@@ -135,26 +144,26 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  }
  function switchMode(next:ExposureMode,fresh=false){if(!fresh&&next===mode){if(next==='preset')setUsedAid(true);return;}
   if(fresh)setUsedAid(false);else if(next==='preset')setUsedAid(true);
-  setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);setField(starter());}
+  setReviewed(false);setExposed(false);setMode(next);setShowAOI(false);const m=manualStart(w,h);setKvp(next==='manual'?m.kVp:position.exposure.kVp);setMas(next==='manual'?m.mAs:position.exposure.mAs);setSid(next==='manual'?m.sidCm:position.exposure.sidCm);setGrid(next==='manual'?m.grid:!!position.exposure.grid);automaticPending.current=next==='preset';if(next==='preset'){if(isFemur&&rotation!==0)setFemurImages({});setX(0);setY(isFemur?femurStartingY(femurPart):startingY);setRotation(0);setFlexion(region==='Knee'&&/lateral/i.test(position.projection)?25:0);setAngle(position.tubeAngleDeg);setHeadExtension(position.pose.headExtension);setFaceClearance(undefined);}setField(initialField(next));}
  function change(fn:()=>void){setExposed(false);fn()}
  function chooseFemurPart(part:FemurField){
   if(part===femurPart)return;
-  change(()=>{setFemurPart(part);setY(femurStartingY(part));setField(starter());setReviewed(false);});
+  change(()=>{setFemurPart(part);setY(femurStartingY(part));automaticPending.current=mode==='preset';setField(initialField(mode));setReviewed(false);});
  }
  function chooseApHipSide(side:ApHipSide){
   if(side===hipSide||!model||!hasRightApHip(model))return;
   setExposed(false);setReviewed(false);setUsedAid(false);setShowAOI(false);
-  setField(starter());setRotation(0);setX(0);setY(startingY);setAngle(position.tubeAngleDeg);
+  automaticPending.current=mode==='preset';setField(initialField(mode));setRotation(0);setX(0);setY(startingY);setAngle(position.tubeAngleDeg);
   setHipSide(side);
  }
- function updateField(f:Field){change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
+ function updateField(f:Field){automaticPending.current=false;change(()=>setField({x:f.x/w*100,y:f.y/h*100,width:f.width/w*100,height:f.height/h*100}));}
  return <section className="sim-workspace" data-testid="regional-workspace" data-shoulder-support-mm={position.id==='shoulder-ap'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-cervical-lateral-support-mm={position.id==='cspine-lateral'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-ap-hip-support-mm={position.id==='hip-ap'?resolvedPose?.correctionMm.toFixed(2):undefined} data-femur-support-mm={isFemur&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-hand-support-mm={region==='Hand'?resolvedPose?.correctionMm.toFixed(2):undefined} data-upper-arm-support-mm={region==='Humerus'?resolvedPose?.correctionMm.toFixed(3):undefined} data-chest-support-mm={resolvedPose&&model?.registration?.sourceKind==='radregistry-credited-candidate'&&frontalChest(region,position.projection)?resolvedPose.correctionMm.toFixed(3):undefined} data-distal-arm-support-mm={distalArmTable&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-ankle-support-mm={ankleTableSupport&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-foot-support-mm={region==='Foot'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-knee-support-mm={region==='Knee'&&resolvedPose?resolvedPose.correctionMm.toFixed(3):undefined} data-chest-exterior={fullChest?"closed-source":undefined} data-room-context={sourceContext?"same-source-exterior":undefined} data-anatomy-source={model?.registration?.sourceKind??(model?'atlas':'')} data-anatomy-state={candidateLoading?'loading':error?'error':model?'ready':'loading'}><SimulatorCase showGuidance={showAOI} position={position} onBack={onBack} ready={!!model&&!candidateLoading&&!error}/><div className="sim-workspace-grid"><div>
  {error?<div role="alert">{error}<button onClick={()=>setRetry(v=>v+1)}>Retry anatomy</button></div>:!model?<p role="status">Loading regional anatomy…</p>:null}
  {position.id==='chest-lateral-erect'&&!reviewPose&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the model does not yet raise the arms or reproduce the diagnostic lateral chest anatomy.</p>}
  {reviewPose&&<p data-testid="lateral-review-pose" className="subtle">Research preview: {reviewPose.angleDegrees===165?'arms raised (165°)':'arms down (0°)'}. Fixed imported pose; not a clinically validated lateral chest. {reviewHasForearms?" Both forearms include the radius and ulna. Elbow flexion, forearm rotation and hand bones are not modelled.":raisedRoom&&" The fitted skin shows the raised arms, but the source does not include forearm or hand bones."}</p>}
  {isFemur&&<section className="manual-acquisition" aria-label="Femur exposure fields">
   <h2>Femur: two overlapping fields</h2>
-  <p>One 35 × 43 cm image cannot show both joint ends in this model. Expose the hip end and knee end separately, with overlapping shaft coverage. Selecting an end moves the patient along the detector and resets the small light field. You can still adjust positioning.</p>
+  <p>One 35 × 43 cm image cannot show both joint ends in this model. Expose the hip end and knee end separately, with overlapping shaft coverage. Selecting an end moves the patient along the detector and resets the light field for the selected acquisition mode. You can still adjust positioning.</p>
   <div className="acquisition-mode-buttons">{(['proximal','distal'] as const).map(part=><button key={part} type="button" aria-pressed={part===femurPart} onClick={()=>chooseFemurPart(part)}>{femurFieldLabel[part]}</button>)}</div>
   <small>Changing axial rotation clears saved fields so the pair represents one rotation.</small>
  </section>}
@@ -163,7 +172,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
   <div className="acquisition-mode-buttons">{(['Left','Right'] as const).map(side=><button key={side} type="button"
    aria-pressed={hipSide===side} disabled={!model||!hasRightApHip(model)}
    onClick={()=>chooseApHipSide(side)}>{side} hip</button>)}</div>
-  <small>Both sides use the same bilateral model. Switching sides repositions the patient and resets the small light field. The femur does not rotate independently of the pelvis.</small>
+  <small>Both sides use the same bilateral model. Switching sides repositions the patient and resets the light field for the selected acquisition mode. The femur does not rotate independently of the pelvis.</small>
  </section>}
  {incompletePelvis&&<p data-testid="anatomy-limit" className="subtle">Positioning practice only: the source ends through the lower pelvis and upper femurs. Opening the field cannot restore the missing anatomy. Do not use this image to judge coverage or rotation.</p>}
  {position.id==='forearm-lateral'&&<p className="subtle">Check wrist and elbow coverage. The current source rotates the forearm into the lateral view but does not model 90° elbow flexion.</p>}
@@ -178,6 +187,7 @@ export function RegionalMeshLab({position,onBack,onAccept}:{position:Radiographi
  {showAOI&&!exposed&&target&&<RecommendedAOI field={target.field} centering={target.centering} footObliqueBones={target.footObliqueBones} abdomenLandmarks={target.abdomenLandmarks} paChest={target.paChest} w={w} h={h} transform={torso?viewport.toViewport:undefined} basis={target.basis} position={position}/>}
  {!exposed&&model&&!candidateLoading&&!error&&<CollimationOverlay field={settings.field} display={displayField} w={w} h={h} scale={torso?viewport.scale:1} light={light} testId="registered-light-field" onChange={updateField}/>}
  </div>
+ {!exposed&&model&&!candidateLoading&&!error&&<PatientPositionPad viewport={canvas} x={x} y={y} w={w} h={h} scale={torso?viewport.scale:1} yDirection={-1} yLimit={isFemur?240:100} onChange={(px,py)=>change(()=>{setX(px);setY(py)})}/>}
  {scapularReview&&target?.paChest&&<PaScapularReview data={scapularReview} target={target.paChest} w={w} h={h} show={showScapularOverlay} onToggle={()=>setShowScapularOverlay(v=>!v)}/>}</>}</RegionalXrayRoom>
  {!exposed&&model&&torsoPreview?.visible===0&&<p role="alert">No anatomy is visible in the current positioning view. Re-centre the patient.</p>}
  {!exposed&&<ManualFieldControls field={settings.field} w={w} h={h} onChange={updateField}/>}

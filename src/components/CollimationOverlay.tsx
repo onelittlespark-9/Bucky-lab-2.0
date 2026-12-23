@@ -13,7 +13,7 @@ const separation=(a:Point,b:Point)=>({x:Math.abs(a.x-b.x),y:Math.abs(a.y-b.y)});
 const precise=(delta:number)=>Math.abs(delta)<5?0:delta;
 const grips=[
  {id:'left',x:-1,y:0},{id:'right',x:1,y:0},{id:'top',x:0,y:-1},
- {id:'bottom',x:0,y:1},{id:'corner',x:1,y:1},
+ {id:'bottom',x:0,y:1},{id:'corner',x:1,y:1},{id:'top-left',x:-1,y:-1},{id:'top-right',x:1,y:-1},{id:'bottom-left',x:-1,y:1},
 ] as const;
 const gripPosition=(centre:number,half:number,direction:number,open=false)=>direction===0
  ? `clamp(22px, ${centre}%, calc(100% - 22px))`
@@ -59,9 +59,9 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
   // Reserve only a narrow band inside the border for resizing. Large
   // transparent touch targets must not swallow the draggable interior
   // of a small starter field. Retain the outboard grips when fully shut.
-  const inset=Math.min(6,(right-left)/4,(bottom-top)/4);
+  const inset=Math.min(12,(right-left)/4,(bottom-top)/4);
   const edge=(p:number,lo:number,hi:number,tolerance:number)=>hi-lo>1&&Math.min(Math.abs(p-lo),Math.abs(p-hi))<=tolerance?(Math.abs(p-lo)<Math.abs(p-hi)?-1:1):0;
-  const tolerance=inside?inset:14;
+  const tolerance=inside?inset:18;
   const border={x:y>=top-14&&y<=bottom+14?edge(x,left,right,tolerance):0,y:x>=left-14&&x<=right+14?edge(y,top,bottom,tolerance):0};
   const edges=open?(inside?border:grip??border):grip??border;
   const kind=edges.x||edges.y?'resize':(open&&inside)||handle==='centre'?'pan':null;
@@ -113,7 +113,7 @@ export function CollimationOverlay({field,display,w,h,light,testId,onChange,scal
   {light&&open?<div className="light-field collimation-light-field" data-testid={testId} style={box}>
    <span className="field-glints" aria-hidden="true">{stars.map(([x,y],i)=><i key={i} style={{left:x+'%',top:y+'%',animationDuration:(1.5+(i%5)*.36)+'s',animationDelay:(-i*.47)+'s'}}/>)}</span>
    <span className="field-label" hidden={field.width<100||field.height<100}>LIGHT FIELD</span></div>:open?<span className="collimation-unlit" style={box} aria-hidden="true"/>:null}
-  {grips.map(g=><span key={g.id} data-collimation-grip={g.id} aria-hidden="true" className={'collimation-grip grip-'+g.id}
+  {grips.map(g=><span key={g.id} data-collimation-grip={g.id} aria-hidden="true" className={'collimation-grip grip-'+g.id+(g.x&&g.y?' grip-diagonal':'')}
    style={{left:gripPosition(c.x,display.width/2,g.x,open),top:gripPosition(c.y,display.height/2,g.y,open)}}/>)}
   <span data-collimation-grip="centre" aria-hidden="true" className="collimation-grip grip-centre"
    style={{left:gripPosition(c.x,0,0),top:gripPosition(c.y,0,0)}}/>
