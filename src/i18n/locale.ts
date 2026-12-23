@@ -16,6 +16,9 @@ const cache=new Map<string,string>();
 function lookup(s:string):string{
  const key=s.replace(/\s+/g,' ').trim();
  const exact=Object.hasOwn(catalogue,key)?catalogue[key]:undefined;if(exact)return exact;
+ // Position Fix readouts retain the actual numeric value and translate only the known suffix.
+ const readout=/^(\d+(?:\.\d+)?)(° .+| mm .+)$/.exec(key);
+ if(readout){const suffix=readout[2]!.trim();if(Object.hasOwn(catalogue,suffix))return readout[1]+(suffix.startsWith('mm')?' ':'')+catalogue[suffix];}
  if(key.endsWith(' projections')){const region=key.slice(0,-12);if(Object.hasOwn(catalogue,region))return 'Projekcje: '+catalogue[region]}
  if(key.startsWith('Case ')){const match=/^Case (\d+) of (\d+) · Session score (\d+)\/(\d+) \(first attempts\)$/.exec(key);if(match)return `Przypadek ${match[1]} z ${match[2]} · Wynik sesji ${match[3]}/${match[4]} (pierwsze próby)`}
  // Joined region/projection labels retain punctuation and use separately translated terms.
