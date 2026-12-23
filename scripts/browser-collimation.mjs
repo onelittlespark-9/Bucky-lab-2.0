@@ -21,19 +21,30 @@ export async function closeCollimationForComparison(page){
  });
 }
 
+// The initial aperture now depends on acquisition mode. Keep the older
+// exported name for callers, but assert the new requirements exactly.
 export async function expectStarterCollimation(page){
  const room=page.getByTestId('regional-xray-room');
- assert.equal(await room.getAttribute('data-collimation'),'open');
- for(const axis of ['width','height']){
-  assert.equal(await page.getByLabel('Collimation '+axis+' (mm)',{exact:true}).inputValue(),'64');
- }
- for(const axis of ['Horizontal','Vertical']){
-  assert.equal(await page.getByLabel(axis+' centring (mm)',{exact:true}).inputValue(),'0');
- }
  await page.getByTestId('collimation-overlay').waitFor({state:'visible'});
+ const manual=await page.getByRole('button',{name:'Manual exposure',exact:true}).getAttribute('aria-pressed')==='true';
+ if(manual){await expectClosedCollimation(page);for(const axis of ['Horizontal','Vertical'])assert.equal(await page.getByLabel(axis+' centring (mm)',{exact:true}).inputValue(),'0');return;}
+ const x=page.getByLabel('Collimation width (mm)',{exact:true}),y=page.getByLabel('Collimation height (mm)',{exact:true});
+ const isPA=(await room.getAttribute('aria-label'))==='Chest X-ray room'&&await room.getByText('Chest · PA erect',{exact:true}).count()>0&&await page.getByTestId('regional-workspace').getAttribute('data-anatomy-source')==='radregistry-credited-candidate';
+ const expected=isPA?['318','301']:[await x.getAttribute('max'),await y.getAttribute('max')];
+ await page.waitForFunction(([w,h])=>document.querySelector('input[aria-label="Collimation width (mm)"]')?.value===w&&document.querySelector('input[aria-label="Collimation height (mm)"]')?.value===h,expected);
+ assert.equal(await room.getAttribute('data-collimation'),'open');
+ assert.ok(await page.getByTestId('sim-expose').isEnabled(),'Automatic setup should be exposure-ready');
+ assert.equal(await page.getByLabel('Horizontal centring (mm)',{exact:true}).inputValue(),'0');
+ assert.equal(await page.getByLabel('Vertical centring (mm)',{exact:true}).inputValue(),isPA?'-22':'0');
 }
 
 export async function openCollimation(page,width,height){
+ // A no-argument request is the historical full-receptor test fixture.
+ // Explicit dimensions preserve the learner's current centre.
+ if(width===undefined&&height===undefined){
+  await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('0');
+  await page.getByLabel('Vertical centring (mm)',{exact:true}).fill('0');
+ }
  const x=page.getByLabel('Collimation width (mm)',{exact:true});
  const y=page.getByLabel('Collimation height (mm)',{exact:true});
  await x.fill(String(width??await x.getAttribute('max')));
@@ -118,7 +129,31 @@ async function releaseGrip(group,name,dx,dy,type='pointerup'){
 
 export async function verifyStarterDrag(page,cdpTouch=false){
  await expectStarterCollimation(page);
+ // A small 64 mm field is a regression fixture, no longer a mode default.
+ await page.getByLabel('Horizontal centring (mm)',{exact:true}).fill('0');
+ await page.getByLabel('Vertical centring (mm)',{exact:true}).fill('0');
+ await openCollimation(page,64,64);
  const room=page.getByTestId('regional-xray-room'),light=room.locator('[data-testid$="light-field"]');
+ const pad=page.getByTestId('patient-position-pad'),coordinates=page.getByTestId('patient-position-tools').locator('output');
+ const eye=page.getByTestId('tube-eye-viewport').locator('canvas'),beforePose=await eye.evaluate(c=>c.toDataURL());
+ await pad.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const padBox=await pad.boundingBox();assert.ok(padBox);
+ await dragPoint(page,padBox.x+padBox.width/2,padBox.y+padBox.height/2,18,-15,cdpTouch);
+ await page.waitForFunction(old=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.toDataURL()!==old,beforePose);
+ assert.notEqual(await coordinates.innerText(),'0 / 0 mm');
+ assert.equal(await page.getByLabel('Collimation width (mm)',{exact:true}).inputValue(),'64');
+ assert.equal(await page.getByLabel('Collimation height (mm)',{exact:true}).inputValue(),'64');
+ assert.equal(await page.getByLabel('Horizontal centring (mm)',{exact:true}).inputValue(),'0');
+ assert.equal(await page.getByLabel('Vertical centring (mm)',{exact:true}).inputValue(),'0');
+ // Restore identical pose for the subsequent existing jaw-motion assertions.
+ const details=page.getByText('Positioning adjustments',{exact:true});
+ const group=details.locator('..');
+ if(!await group.evaluate(el=>el.open))await details.click();
+ const px=page.getByLabel(/^(Patient horizontal translation|Horizontal position) \(mm\)/);
+ const py=page.getByLabel(/^(Patient vertical translation|Vertical position) \(mm\)/);
+ await px.fill('0');await py.fill('0');
+ if((await room.getAttribute('aria-label'))==='Elbow X-ray room')await details.click();
+ await page.waitForFunction(old=>document.querySelector('[data-testid="tube-eye-viewport"] canvas')?.toDataURL()===old,beforePose);
  assert.ok(await light.isVisible(),'The lamp is already on, no setup button required');
  const x=page.getByLabel('Collimation width (mm)',{exact:true}),y=page.getByLabel('Collimation height (mm)',{exact:true});
  const cx=page.getByLabel('Horizontal centring (mm)',{exact:true}),cy=page.getByLabel('Vertical centring (mm)',{exact:true});

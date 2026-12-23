@@ -1,0 +1,7 @@
+.patient-position-tools{display:flex;align-items:center;gap:12px;padding:8px 0;color:#dcecff;max-width:480px;margin:auto}
+.patient-position-tools>div{flex:1;min-width:0;font-size:12px;line-height:1.35}
+.patient-position-tools output{display:block;color:#9be8f9;font-variant-numeric:tabular-nums;margin-top:3px}
+.patient-position-tools .patient-position-pad{display:flex;align-items:center;justify-content:center;gap:8px;min-height:60px;flex:0 0 auto;max-width:48%;padding:8px;border:2px solid #58d5ef;border-radius:12px;background:#075d78;color:#fff;cursor:grab;touch-action:none;user-select:none;line-height:1.15}
+.patient-position-pad:active{cursor:grabbing;background:#0b7895}
+.patient-position-pad span{font-size:21px;color:#c7f7ff}
+.patient-position-pad:focus-visible{outline:3px solid #fff;outline-offset:2px}

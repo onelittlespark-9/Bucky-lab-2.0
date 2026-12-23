@@ -28,7 +28,15 @@ export function changeField(f:Field,w:number,h:number,key:'cx'|'cy'|'width'|'hei
  const x=key==='cx'?clamp(v,0,w):c.x,y=key==='cy'?clamp(v,0,h):c.y;
  return {x:x-width/2,y:y-height/2,width,height};
 }
-export function manualStart(w:number,h:number){return {kVp:70,mAs:5,sidCm:110,grid:false,field:starterField(w,h)}}
+export function manualStart(w:number,h:number){return {kVp:70,mAs:5,sidCm:110,grid:false,field:closedField(w,h)}}
+// Automatic setup is exposure-ready, without claiming that every atlas
+// has a clinically validated anatomical coverage boundary. PA chest has
+// a qualified fitted source field; all other views retain the full receptor.
+export function automaticField(w:number,h:number,target?:TeachingTarget|null):Field{
+ const f=target?.paChest?.field;
+ if(f&&f.width>0&&f.height>0&&f.x>=0&&f.y>=0&&f.x+f.width<=w&&f.y+f.height<=h)return {...f};
+ return {x:0,y:0,width:w,height:h};
+}
 export function intersection(a:Field,b:Field){return Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y))}
 // The forearm range is based on both shafts, the proximal carpal row
 // and the actual distal humerus, not a rectangle floating over the limb.

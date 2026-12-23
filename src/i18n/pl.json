@@ -455,5 +455,12 @@
   "3D room": "Pracownia 3D",
   "Simulated radiograph": "Symulowane zdjęcie RTG",
   "Simulated radiograph.": "Symulowane zdjęcie RTG.",
-  "CLINICAL VIEW": "WIDOK KLINICZNY"
+  "CLINICAL VIEW": "WIDOK KLINICZNY",
+  "Move anatomy": "Przesuń anatomię",
+  "Drag the blue control to move the patient. The light field stays in place. Arrow keys also move the anatomy.": "Przeciągnij niebieski uchwyt, aby przesunąć pacjenta. Pole świetlne pozostaje na miejscu. Możesz również użyć klawiszy strzałek.",
+  "Patient position coordinates": "Współrzędne pozycji pacjenta",
+  "Automatic setup: exposure factors and light field are ready. Check positioning before exposing.": "Tryb automatyczny: parametry ekspozycji i pole świetlne są gotowe. Przed ekspozycją sprawdź ułożenie pacjenta.",
+  "Manual setup starts with the jaws closed. Set factors, position the patient and open the field yourself. Record your judgement after exposure.": "W trybie ręcznym przesłony kolimatora są początkowo zamknięte. Samodzielnie ustaw parametry, ułóż pacjenta i otwórz pole. Po ekspozycji oceń obraz.",
+  "Drag the light field centre to move it. Drag any edge or corner to resize.": "Przeciągnij środek pola świetlnego, aby je przesunąć. Przeciągnij dowolną krawędź lub narożnik, aby zmienić jego rozmiar.",
+  "Collimators closed. Drag any corner outwards to open both jaws, or drag an edge to open one.": "Kolimator zamknięty. Przeciągnij narożnik na zewnątrz, aby otworzyć obie pary przesłon, lub krawędź, aby otworzyć jedną parę."
 }
