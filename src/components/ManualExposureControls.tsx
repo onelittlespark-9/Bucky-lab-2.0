@@ -27,7 +27,7 @@ export function RecommendedAOI({field,w,h,transform,basis,position,centering,foo
  const footMarginOnly=!!footObliqueBones&&!fit&&!footObliqueBeyondReceptor(footObliqueBones,w,h);
  const centringLabel=shoulder?'Model shoulder joint centre':foot?'Third metatarsal base centring guide':'Approximate lower orbital rim centring guide';
  const mark=centering&&centering.x>=0&&centering.x<=w&&centering.y>=0&&centering.y<=h?project({...centering,width:0,height:0}):null;
- return <>{d.width>0&&d.height>0&&<div className="recommended-aoi" data-testid="recommended-aoi" title={basis+' '+exposureReference(position.id).areaOfInterest} style={{left:d.x+'%',top:d.y+'%',width:d.width+'%',height:d.height+'%'}}>{!abdomenLandmarks&&<span>{footMarginOnly?'GUIDE MARGIN EXTENDS OFF RECEPTOR':(centering||paChest)&&!fit?'AOI EXTENDS OFF RECEPTOR':paChest?'PA LUNG COVERAGE GUIDE':'RECOMMENDED AOI · GUIDE'}</span>}</div>}
+ return <>{d.width>0&&d.height>0&&<div className="recommended-aoi" data-testid="recommended-aoi" title={basis+' '+exposureReference(position.id).areaOfInterest} style={{left:d.x+'%',top:d.y+'%',width:d.width+'%',height:d.height+'%'}}>{!abdomenLandmarks&&<span>{footMarginOnly?'GUIDE MARGIN EXTENDS OFF RECEPTOR':(centering||paChest)&&!fit?'AOI EXTENDS OFF RECEPTOR':paChest?'PA CHEST COVERAGE GUIDE':'RECOMMENDED AOI · GUIDE'}</span>}</div>}
  {abdomenLandmarks?.map(({id,name,field:f})=>{
   const left=Math.max(0,f.x),top=Math.max(0,f.y),right=Math.min(w,f.x+f.width),bottom=Math.min(h,f.y+f.height);
   if(right<=left||bottom<=top)return null;
@@ -62,7 +62,8 @@ export function PaChestFieldReview({target,field,w,h}:{target:PaChestField;field
    const cut=[l.apexCut?'apex':null,l.baseCut?'base (check the costophrenic angle)':null,l.sideCut?'side':null].filter(Boolean);
    return <li key={l.side}>{l.side} lung: {cut.length?'potential cut-off: projected '+cut.join(', ')+' outside the captured field':'projected bounds within the field'}.</li>;
   })}</ul>}
-  {q.belowLungsMm!==null&&<p>Lower field edge: {(q.belowLungsMm/10).toFixed(1)} cm below the lowest projected lung point. {q.belowLungsMm>PA_LUNG_MARGIN_MM+1?'There is room to bring up the lower edge; keep both lung bases in the field.':!q.marginFits?'Both lungs fit, but part of the simulator margin is missing.':'The lungs and simulator margin fit.'}</p>}
+  {q.lateralRibCut&&<p>A lateral chest boundary lies outside the captured field. Check the side edges and patient centring.</p>}
+  {q.belowLungsMm!==null&&<p>Lower field edge: {(q.belowLungsMm/10).toFixed(1)} cm below the lowest projected lung point. {q.belowLungsMm>PA_LUNG_MARGIN_MM+1?'There is room to bring up the lower edge; keep both lung bases in the field.':!q.marginFits?'Both lungs fit, but the complete chest guide is not covered.':'The lungs, lateral chest boundaries and simulator margin fit.'}</p>}
   <small>Checks projected source bounds only, not visible anatomy or diagnostic quality. The diaphragm does not move with inspiration in this model.</small>
  </div>;
 }
@@ -96,7 +97,7 @@ export function ExposureCritique({position,settings,target,centering,footOblique
  const footCapture=footObliqueBones&&footObliqueCapture(footObliqueBones,target,settings.field,w,h);
  return <section className="manual-acquisition exposure-critique" data-testid="manual-exposure-critique" aria-label="Manual radiograph critical analysis">
  <div className="sim-console-title">CRITICAL IMAGE ANALYSIS</div><p>Manual exposure · independent practice. Educational technical assessment, not a clinical report or automated pass.</p>
- <p><strong>Your decision:</strong> {decision}. {observation}</p>
+ <p><strong>Your decision:</strong> {decision}. <span data-no-translate>{observation}</span></p>
  <h3>Area of interest &amp; collimation</h3>{paChest&&<PaChestFieldReview target={paChest} field={settings.field} w={w} h={h}/>} {abdomenLandmarks&&<AbdomenLandmarkCoverage landmarks={abdomenLandmarks} field={settings.field} w={w} h={h}/>}{forearmEnds&&<div data-testid="forearm-end-coverage">
   <h4>Check both joint ends</h4>
   <ul>{(['elbow','wrist'] as const).map(end=>{

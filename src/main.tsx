@@ -1,3 +1,4 @@
+import {initLocale,language,setLanguage} from './i18n/locale';
 import {useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './styles.css';
@@ -25,6 +26,7 @@ import {ProjectionExposureGuide} from './components/ProjectionExposureGuide';
 type View='home'|'xray'|'learning'|'technique';
 
 function App(){
+ const [locale,setLocale]=useState(language);
  const [view,setView]=useState<View>('home'),[positionId,setPositionId]=useState<string|null>(null),[release,setRelease]=useState(''),[lessonId,setLessonId]=useState('pneumothorax');
  const [progress,setProgress]=useState(readPractice),[storageAvailable,setStorageAvailable]=useState(true),[learningArea,setLearningArea]=useState<string|undefined>();
  function openLearning(area?:string){setLearningArea(area);setView('learning')}
@@ -34,7 +36,8 @@ function App(){
  function openXray(){setPositionId(null);setView('xray')}
  function startExam(id:string){if(id===ADAPTED_HIP_ID||id===ADAPTED_SHOULDER_ID||id===AXILLARY_SHOULDER_ID||id===UPRIGHT_AXIAL_ID||id===SEATED_TILTED_SHOULDER_ID){setPositionId(id);setView('xray');return;}if(!RADIOGRAPHIC_POSITIONS.some(p=>p.id===id))return;setPositionId(id);setProgress(p=>selectPractice(p,id));setView('xray')}
  return <main>
-  <header><strong onClick={()=>setView('home')}>Bucky Lab <em>2.0</em></strong>{release&&<small data-testid="release-revision">Build {release}</small>}<nav aria-label="Main navigation"><button aria-current={view==='home'?'page':undefined} onClick={()=>setView('home')}>Dashboard</button><button aria-current={view==='xray'?'page':undefined} onClick={openXray}>Radiography</button><button aria-current={view==='technique'?'page':undefined} onClick={()=>setView('technique')}>Technique</button><button aria-current={view==='learning'?'page':undefined} onClick={()=>openLearning()}>Learning</button></nav></header>
+  <header><strong onClick={()=>setView('home')}>Bucky Lab <em>2.0</em></strong>{release&&<small data-testid="release-revision">Build {release}</small>}<nav aria-label="Main navigation"><button aria-current={view==='home'?'page':undefined} onClick={()=>setView('home')}>Dashboard</button><button aria-current={view==='xray'?'page':undefined} onClick={openXray}>Radiography</button><button aria-current={view==='technique'?'page':undefined} onClick={()=>setView('technique')}>Technique</button><button aria-current={view==='learning'?'page':undefined} onClick={()=>openLearning()}>Learning</button></nav><select className="app-language" aria-label="Language" value={locale} onChange={event=>{const next=event.target.value==='pl'?'pl':'en';setLanguage(next);setLocale(next)}}><option value="en">English</option><option value="pl">Polski (beta)</option></select></header>
+  {locale==='pl'&&<aside className="locale-notice" lang="pl" data-no-translate>Polska wersja beta. Część materiałów edukacyjnych oraz dokumentów źródłowych pozostaje w języku angielskim. Zasady kliniczne dotyczą Wielkiej Brytanii; symulator służy wyłącznie do nauki.</aside>}
   {view==='home'&&<PracticeDashboard progress={progress} onExam={startExam} onXray={openXray} onTechnique={()=>setView('technique')} onLearn={openLearning} onReset={()=>setProgress(emptyPractice())} storageAvailable={storageAvailable}/>}
   {view==='xray'&&positionId===ADAPTED_HIP_ID&&<AdaptedHipSetup onBack={openXray}/>}
   {view==='xray'&&positionId===ADAPTED_SHOULDER_ID&&<AdaptedShoulderSetup onBack={openXray} onAxillary={()=>startExam(AXILLARY_SHOULDER_ID)}/>}
@@ -47,4 +50,5 @@ function App(){
   {view==='learning'&&<LearningHub key={learningArea??'directory'} initialArea={learningArea} pathology={<PathologyLessonPanel lessonId={lessonId} onLesson={setLessonId} showReferenceImages/>} onXray={openXray} onPractiseProjection={startExam}/>}
  </main>
 }
+initLocale();
 createRoot(document.getElementById('root')!).render(<App/>);

@@ -1,0 +1,13 @@
+# Polish localisation (first draft)
+
+The existing simulator now has an English / Polski (beta) selector and supports direct links with `?lang=pl` or `?lang=en`. The selection is persisted on the device; changing it in the current session does not reset examination or learning state. No anatomy, projection IDs, scoring, exposure physics, numeric factors, radiograph buffers, marker letters, or practice format change.
+
+The reviewed Polish catalogue covers the main navigation, exam selection and searchable anatomical terms, acquisition and positioning controls, the learning directory, the six introductory learning modules, and selected feedback. It is not a full clinical translation; untranslated content remains in its source language. Published reference images and credits, UK clinical/legal conventions, and original source documents are unchanged. The banner explicitly identifies the beta and UK context. Never substitute unreviewed machine translation for clinical instruction: an offline English-to-Polish model was tested locally and produced misleading terminology (e.g. interpreting the dens as holes, and mistranslating foreshortening). Its output is intentionally not shipped.
+
+## Remaining translation work
+- Complete the full UI catalogue including dynamic labels, adapted projections, individual projection instructions and technique explanations.
+- Translate and review every lesson/case, all worked examples/PLATECAANN options, image critique, position correction explanations, atlas/pathology text and physics content without changing numeric values, answer mapping, identifiers, captions' clinical meaning or source attribution.
+- Translate original generated schematic labels where appropriate; leave published source images untouched. Clearly identify original-language documents and UK-specific standards. No claims of adaptation to Polish clinical protocols.
+- Verify Polish text and educational meanings before release. Run both English and Polish actual browser regressions at phone/desktop sizes and the repository's full prepared build, with field/pose/marker and image pixels unchanged when just the language changes. The focused script is `scripts/validate-polish-browser.mjs`.
+
+The JSX presentation layer translates only host presentation properties and string children, preserving native select values even where originally implied by option text. Free-text rationale and search query echoes are excluded. Add reviewed entries to `src/i18n/pl.json`; exact match and joined labels intentionally fall back to English rather than partial guesses. Do not edit core source data for translation or substitute an unreviewed automated catalogue.

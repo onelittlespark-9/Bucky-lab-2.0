@@ -1,3 +1,4 @@
+import {searchable} from '../i18n/locale';
 import {AdditionalAnatomy} from './AdditionalAnatomy';
 import {lazy, Suspense, useEffect, useRef, useState, type ReactNode} from 'react';
 import {LEARNING_MODULES} from '../core/learning-library';
@@ -64,7 +65,7 @@ export function LearningHub({pathology, onXray, onPractiseProjection,initialArea
 }) {
   const [area, setArea] = useState<string | null>(AREAS.some(a=>a.id===initialArea)?initialArea!:null);
   const [search,setSearch]=useState('');
-  const matches=AREAS.filter(a=>`${a.title} ${a.summary}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const matches=AREAS.filter(a=>searchable(a.title,a.summary).includes(search.trim().toLowerCase()));
   const [referenceProjection,setReferenceProjection]=useState('chest-pa-erect');
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {title.current?.focus(); window.scrollTo(0, 0);}, [area]);
