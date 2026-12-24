@@ -3,10 +3,12 @@ import {spawn} from 'node:child_process';
 import {chromium,webkit} from 'playwright';
 const isWebKit=process.env.BROWSER==='webkit';
 const url='http://127.0.0.1:4201';
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4201','--strictPort'],{stdio:'inherit'});
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4201','--strictPort','--bypass-lock'],{stdio:'inherit'});
 let browser;
 try{
- for(let i=0;i<100;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ let ready=false;
+ for(let i=0;i<100&&!ready;i++){try{ready=(await fetch(url)).ok;}catch{}if(!ready)await new Promise(r=>setTimeout(r,200));}
+ assert.ok(ready,'Polish Position Fix preview failed to start at '+url);
  browser=await (isWebKit?webkit:chromium).launch(isWebKit?{headless:true}:{headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--disable-webgl','--no-sandbox']});
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,isMobile:width===390});
