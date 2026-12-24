@@ -224,6 +224,20 @@ try{
     if(width===390)await page.getByRole('region',{name:'Position Fix exercises'}).screenshot({path:out+'/ankle-heel-phone.png'});
    }
    if(id==='knee-rotation'&&width===390)await page.getByRole('region',{name:'Worked correction'}).screenshot({path:out+'/knee-worked.png'});
+   // The original error is a separately reconstructed fixed baseline, not
+   // a reset, and must never mutate the current pose or expose the worked answer.
+   const sliders=page.locator('.position-fix-controls input');
+   const controls=()=>sliders.evaluateAll(es=>es.map(e=>e.value));
+   const current=await image(live),settings=await controls();
+   await page.getByTestId('position-fix-original-view').click();
+   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="position-fix-live"]')?.dataset.render)>0);
+   assert.equal(await image(live),original);
+   assert.deepEqual(await controls(),settings);
+   assert.ok(await page.getByRole('button',{name:'Check my correction',exact:true}).isDisabled());
+   assert.equal(await page.locator('.position-fix-layout [data-testid="position-fix-landmark"]').count(),0);
+   await page.getByTestId('position-fix-current-view').click();
+   assert.equal(await image(live),current);
+   assert.deepEqual(await controls(),settings);
    const preWorked=Number(await live.getAttribute('data-render'));
    await page.getByRole('button',{name:'Try the worked setup',exact:true}).click();await hasFrame('position-fix-live',preWorked);
    assert.equal(await image(live),await image(work));
@@ -233,6 +247,33 @@ try{
    await page.getByRole('button',{name:'Reset error',exact:true}).click();await hasFrame('position-fix-live',moved);
    assert.equal(await image(live),original);
   }
+  // The direct gesture modes change only the selected physical control.
+  for(const [id,mode,dx,dy,index] of [['knee-rotation','rotate',-.20,.08,0],['knee-angle','tilt',.08,-.20,3],['wrist-rotation','rotate',.20,.06,0],['ankle-rotation','rotate',.20,.06,0],['foot-dp-angle','tilt',.07,.20,3]]){
+   await select.selectOption(id);await hasFrame('position-fix-live');
+   const inputs=page.locator('.position-fix-controls input');
+   const values=()=>inputs.evaluateAll(es=>es.map(e=>Number(e.value)));
+   const initial=await values(),first=await image(live),seq=Number(await live.getAttribute('data-render'));
+   await page.getByTestId('position-fix-mode-'+mode).click();
+   assert.equal(await page.getByTestId('position-fix-mode-'+mode).getAttribute('aria-pressed'),'true');
+   const b=await live.boundingBox();await dragLive(b.width*dx,b.height*dy);
+   await hasFrame('position-fix-live',seq);
+   const moved=await values();
+   assert.notEqual(moved[index],initial[index]);
+   assert.deepEqual(moved.filter((_,i)=>i!==index),initial.filter((_,i)=>i!==index));
+   assert.notEqual(await image(live),first,'Physical gesture must reproject the anatomy');
+   const result=await image(live),prev=Number(await live.getAttribute('data-render'));
+   await page.getByTestId('position-fix-original-view').click();await hasFrame('position-fix-live',prev);
+   assert.equal(await image(live),first);
+   assert.equal(await live.getAttribute('class'),'');
+   const box=await live.boundingBox();await dragLive(box.width*.08,box.height*.08);
+   assert.deepEqual(await values(),moved,'Original view is read-only');
+   await page.getByTestId('position-fix-current-view').click();assert.equal(await image(live),result);
+   await page.getByRole('button',{name:'Show worked correction',exact:true}).click();
+   await hasFrame('position-fix-worked');
+   if(id==='knee-rotation'&&width===390)await page.locator('.position-fix-layout').screenshot({path:out+'/direct-rotation-phone.png'});
+   console.log(width,id,mode,'changed only',initial[index],'→',moved[index],'original/current preserved');
+  }
+  await select.selectOption('ankle-lateral-heel');await hasFrame('position-fix-live');
   const old=Number(await live.getAttribute('data-render')),original=await image(live);
   await dragLive(-28,24);
   await hasFrame('position-fix-live',old);

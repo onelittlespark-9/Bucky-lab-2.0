@@ -27,3 +27,12 @@
 .position-fix-gap-guides {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .position-fix-gap-guides line {stroke:#e4f4ff;stroke-width:1.5px;stroke-dasharray:4 3;filter:drop-shadow(0 0 1px #17202a)}
 .position-fix-ankle-guide line{stroke:#ffbd59;stroke-width:3;stroke-dasharray:none;stroke-linecap:round}
+.position-fix-drag-modes,.position-fix-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin-bottom:.6rem}
+.position-fix-drag-modes button,.position-fix-compare button{font-size:.875rem;line-height:1.2;padding:.45rem .25rem;overflow-wrap:anywhere;white-space:normal}
+.position-fix-drag-modes button{min-height:54px}
+.position-fix-drag-modes button span{display:block;font-size:1.25rem}
+.position-fix-drag-modes button[aria-pressed=true],.position-fix-compare button[aria-pressed=true]{background:#153e56;border:2px solid #87d5ff;color:#fff}
+.position-fix-compare{grid-template-columns:repeat(2,minmax(0,1fr))}
+.position-fix-mode-hint{min-height:2.5em;margin:.2rem 0 .6rem;font-size:.9rem}
+.position-fix-drag-rotate{cursor:ew-resize}
+.position-fix-drag-tilt{cursor:ns-resize}

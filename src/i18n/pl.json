@@ -542,5 +542,20 @@
   "Decrease kVp": "Zmniejsz kVp",
   "Increase kVp": "Zwiększ kVp",
   "Decrease mAs": "Zmniejsz mAs",
-  "Increase mAs": "Zwiększ mAs"
+  "Increase mAs": "Zwiększ mAs",
+  "Choose movement": "Wybierz ruch",
+  "Move anatomy": "Przesuń anatomię",
+  "Rotate anatomy": "Obróć anatomię",
+  "Tilt the beam": "Zmień kąt wiązki",
+  "Drag up, down, left or right to translate the anatomy.": "Przeciągnij w górę, w dół, w lewo lub w prawo, aby przesunąć anatomię.",
+  "Drag horizontally: left turns laterally; right turns medially.": "Przeciągnij poziomo: w lewo, aby obrócić na zewnątrz; w prawo, aby obrócić do wewnątrz.",
+  "Drag upwards or downwards to change the tube angle.": "Przeciągnij w górę lub w dół, aby zmienić kąt lampy.",
+  "Compare the starting and current images": "Porównaj zdjęcie początkowe z aktualnym",
+  "Current image": "Aktualne zdjęcie",
+  "Original error": "Błąd początkowy",
+  "Original simulated X-ray": "Początkowe symulowane zdjęcie RTG",
+  "Original image, read-only": "Zdjęcie początkowe, tylko do odczytu",
+  "Original image unavailable. Select Original error to retry.": "Zdjęcie początkowe niedostępne. Wybierz ponownie Błąd początkowy.",
+  "Preparing original X-ray…": "Przygotowywanie początkowego zdjęcia RTG…",
+  "The field stays fixed. Each movement reprojects the same anatomy rather than shifting or rotating the X-ray picture.": "Pole pozostaje nieruchome. Każdy ruch powoduje ponowne obliczenie projekcji tej samej anatomii, a nie przesuwanie lub obracanie obrazu RTG."
 }

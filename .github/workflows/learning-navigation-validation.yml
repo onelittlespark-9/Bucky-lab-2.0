@@ -8,7 +8,8 @@ permissions:
 jobs:
   navigation:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Asset preparation and the full two-browser regression exceed 30 minutes on a cold runner.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +45,8 @@ jobs:
           BROWSER=webkit node scripts/validate-wrist-noise-browser.mjs
           node scripts/validate-position-fix-browser.mjs
           BROWSER=webkit node scripts/validate-position-fix-browser.mjs
+          node scripts/validate-position-fix-movement-polish.mjs
+          BROWSER=webkit node scripts/validate-position-fix-movement-polish.mjs
           node scripts/validate-chest-display-browser.mjs
           BROWSER=webkit node scripts/validate-chest-display-browser.mjs
           node scripts/validate-technique-practice-browser.mjs

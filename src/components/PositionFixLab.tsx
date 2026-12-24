@@ -6,15 +6,18 @@ type Frame={sequence:number;id:string;width:number;height:number;points:FixPoint
 type Output=Frame|{sequence:number;id:string;error:string};
 type Key=keyof Adjustment;
 type GapAxis='horizontal'|'vertical';
+type DragMode='move'|'rotate'|'tilt';
+const DRAG_MODES=[{id:'move',label:'Move anatomy',hint:'Drag up, down, left or right to translate the anatomy.',icon:'✥'},{id:'rotate',label:'Rotate anatomy',hint:'Drag horizontally: left turns laterally; right turns medially.',icon:'↔'},{id:'tilt',label:'Tilt the beam',hint:'Drag upwards or downwards to change the tube angle.',icon:'↕'}] as const;
 const OFF_AXIS:Record<Key,string>={rotation:'limb rotation',angle:'tube angle',across:'side-to-side centring',axial:'along-limb centring'};
 
 export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>void}){
  const [id,setId]=useState(POSITION_FIX_CASES[0].id),exercise=POSITION_FIX_CASES.find(c=>c.id===id)!;
  const [movement,setMovement]=useState(()=>caseAdjustment(exercise)),[reveal,setReveal]=useState(false);
  const [answer,setAnswer]=useState(''),[status,setStatus]=useState('Preparing simulated X-ray…'),[error,setError]=useState('');
- const [image,setImage]=useState<Frame>(),[reference,setReference]=useState<Frame>();
- const worker=useRef<Worker|undefined>(undefined),current=useRef(0),comparison=useRef(0),serial=useRef(0);
- const drag=useRef<{x:number;y:number;across:number;axial:number;width:number;height:number}|null>(null);
+ const [image,setImage]=useState<Frame>(),[reference,setReference]=useState<Frame>(),[original,setOriginal]=useState<Frame>();
+ const [dragMode,setDragMode]=useState<DragMode>('move'),[showOriginal,setShowOriginal]=useState(false),[originalError,setOriginalError]=useState(false);
+ const worker=useRef<Worker|undefined>(undefined),current=useRef(0),comparison=useRef(0),originalRequest=useRef(0),serial=useRef(0);
+ const drag=useRef<{pointerId:number;x:number;y:number;start:Adjustment;last:Adjustment;width:number;height:number;mode:DragMode}|null>(null);
  const p=fixPosition(exercise),wrist=p.region==='Wrist',axialSign=axialDirection(p.region);
  const isFootAngle=exercise.id==='foot-dp-angle';
  const isAnkleRotation=exercise.id==='ankle-rotation',isWristRotation=exercise.id==='wrist-rotation';
@@ -23,6 +26,10 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   const w=new Worker(new URL('../workers/position-fix.worker.ts',import.meta.url),{type:'module'});
   worker.current=w;
   w.onmessage=({data}:{data:Output})=>{
+   if(data.sequence===originalRequest.current){
+    if('error' in data)setOriginalError(true);else setOriginal(data);
+    return;
+   }
    if(data.sequence!==current.current&&data.sequence!==comparison.current)return;
    if('error' in data){setError('The simulated image could not load. Try loading it again.');setStatus('');return;}
    if(data.sequence===current.current){setImage(data);setStatus('');}
@@ -44,29 +51,50 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
  },[id,exercise,reveal]);
  function choose(next:string){
   const c=POSITION_FIX_CASES.find(x=>x.id===next);if(!c)return;
-  ++serial.current;current.current=serial.current;comparison.current=0;
+  ++serial.current;current.current=serial.current;comparison.current=0;originalRequest.current=0;drag.current=null;
+  setOriginal(undefined);setShowOriginal(false);setOriginalError(false);setDragMode('move');
   setId(c.id);setMovement(caseAdjustment(c));setImage(undefined);setReference(undefined);
   setAnswer('');setReveal(false);setError('');setStatus('Preparing simulated X-ray…');
  }
  function requestMovement(next:Adjustment,message='Recalculating X-ray…'){
   // Stop any older frame being delivered between this action and the effect.
   current.current=0;
-  setMovement(next);setAnswer('');setError('');setStatus(message);
+  setShowOriginal(false);setMovement(next);setAnswer('');setError('');setStatus(message);
  }
  function adjust(k:Key,v:number){
   requestMovement({...movement,[k]:clampAdjustment(k,v)});
  }
+ function compareOriginal(){
+  setShowOriginal(true);drag.current=null;
+  if(original)return;
+  setOriginalError(false);
+  const seq=++serial.current;originalRequest.current=seq;
+  worker.current?.postMessage({sequence:seq,id,movement:caseAdjustment(exercise)});
+ }
+ function selectDragMode(mode:DragMode){
+  drag.current=null;setShowOriginal(false);setDragMode(mode);
+ }
  function startDrag(e:PointerEvent<HTMLCanvasElement>){
-  if(!image||e.button!==0)return;
+  if(!image||showOriginal||e.button!==0||!e.isPrimary||drag.current)return;
   const b=e.currentTarget.getBoundingClientRect();
-  drag.current={x:e.clientX,y:e.clientY,across:movement.across,axial:movement.axial,width:b.width,height:b.height};
+  drag.current={pointerId:e.pointerId,x:e.clientX,y:e.clientY,start:movement,last:movement,width:b.width,height:b.height,mode:dragMode};
   e.currentTarget.setPointerCapture(e.pointerId);
  }
  function moveDrag(e:PointerEvent<HTMLCanvasElement>){
-  const d=drag.current;if(!d||!image||!e.currentTarget.hasPointerCapture(e.pointerId))return;
-  const across=clampAdjustment('across',d.across+(e.clientX-d.x)*image.width/d.width);
-  const axial=clampAdjustment('axial',d.axial-(e.clientY-d.y)*image.height/d.height*axialSign);
-  requestMovement({...movement,across,axial});
+  const d=drag.current;if(!d||!image||d.pointerId!==e.pointerId||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+  const dx=(e.clientX-d.x)/d.width,dy=(e.clientY-d.y)/d.height;
+  const next={...d.start};
+  if(d.mode==='rotate')next.rotation=clampAdjustment('rotation',d.start.rotation+dx*70);
+  else if(d.mode==='tilt')next.angle=clampAdjustment('angle',d.start.angle-dy*48);
+  else{
+   next.across=clampAdjustment('across',d.start.across+dx*image.width);
+   next.axial=clampAdjustment('axial',d.start.axial-dy*image.height*axialSign);
+  }
+  if((Object.keys(next) as Key[]).every(k=>next[k]===d.last[k]))return;
+  d.last=next;requestMovement(next);
+ }
+ function endDrag(e:PointerEvent<HTMLCanvasElement>){
+  if(drag.current?.pointerId===e.pointerId)drag.current=null;
  }
  function check(){
   const target=caseAdjustment(exercise,true),key=exercise.control,tolerance=key==='rotation'||key==='angle'?4:9;
@@ -110,14 +138,23 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p><strong>What to look for:</strong> {exercise.watch}</p>
   <div className="position-fix-layout">
    <div>
-    <FixFrame frame={image} showPoints={reveal&&(!(isWristRotation||isFootAngle)||(!status&&!error))} showAnkle={reveal&&!status&&!error&&isAnkleRotation} gapAxis={reveal?gapAxis:undefined} label="Your live simulated X-ray" pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:()=>{drag.current=null;},onPointerCancel:()=>{drag.current=null;},onLostPointerCapture:()=>{drag.current=null;}}}/>
-    <p className="subtle">Drag on the X-ray to move the anatomy. Use the controls to make the same changes with touch or a keyboard. The field stays fixed.</p>
-    {reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':markerGap(image,gapAxis)}</strong> now; <strong>{markerGap(reference,gapAxis)}</strong> worked.</p>}
-    {reveal&&exercise.id==='ankle-centring'&&<p data-testid="position-fix-ankle-offset">Talar dot, side to side from the field cross: <strong>{status?'updating…':ankleOffset(image)}</strong> now; <strong>{ankleOffset(reference)}</strong> worked.</p>}
-    {reveal&&(exercise.id==='wrist-centring'||exercise.id==='knee-centring')&&<p data-testid="position-fix-centring-distance">{exercise.id==='wrist-centring'?'Midcarpal':'Knee joint'} dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
-    {reveal&&exercise.id==='ankle-lateral-heel'&&<AnkleCoverage frame={status?undefined:image} testId="position-fix-ankle-live-coverage"/>}
-    {reveal&&isWristRotation&&<p data-testid="position-fix-wrist-rotation">Side-to-side distance between the distal bone markers: <strong>{status?'updating…':error?'not available':markerGap(image,'horizontal')}</strong> now; <strong>{markerGap(reference,'horizontal')}</strong> worked.</p>}
-    {reveal&&isAnkleRotation&&<p data-testid="position-fix-ankle-overlap">Sampled tibia–fibula overlap: <strong>{status?'updating…':error?'not available':ankleOverlapLabel(image)}</strong> now; <strong>{ankleOverlapLabel(reference)}</strong> worked.</p>}
+    <div className="position-fix-drag-modes" role="group" aria-label="Choose movement">
+     {DRAG_MODES.map(mode=><button type="button" key={mode.id} data-testid={'position-fix-mode-'+mode.id} aria-pressed={dragMode===mode.id} onClick={()=>selectDragMode(mode.id)}><span aria-hidden="true">{mode.icon}</span>{mode.label}</button>)}
+    </div>
+    <p className="position-fix-mode-hint">{DRAG_MODES.find(mode=>mode.id===dragMode)!.hint}</p>
+    <div className="position-fix-compare" role="group" aria-label="Compare the starting and current images">
+     <button type="button" aria-pressed={!showOriginal} data-testid="position-fix-current-view" onClick={()=>setShowOriginal(false)}>Current image</button>
+     <button type="button" aria-pressed={showOriginal} data-testid="position-fix-original-view" onClick={compareOriginal}>Original error</button>
+    </div>
+    <FixFrame frame={showOriginal?original:image} showPoints={!showOriginal&&reveal&&(!(isWristRotation||isFootAngle)||(!status&&!error))} showAnkle={!showOriginal&&reveal&&!status&&!error&&isAnkleRotation} gapAxis={!showOriginal&&reveal?gapAxis:undefined} label={showOriginal?'Original simulated X-ray':'Your live simulated X-ray'} pointer={{onPointerDown:startDrag,onPointerMove:moveDrag,onPointerUp:endDrag,onPointerCancel:endDrag,onLostPointerCapture:endDrag,'aria-description':showOriginal?'Original image, read-only':DRAG_MODES.find(mode=>mode.id===dragMode)!.hint}} dragMode={showOriginal?undefined:dragMode}/>
+    {showOriginal&&(!original&&(originalError?<p role="alert">Original image unavailable. Select Original error to retry.</p>:<p role="status">Preparing original X-ray…</p>))}
+    <p className="subtle">The field stays fixed. Each movement reprojects the same anatomy rather than shifting or rotating the X-ray picture.</p>
+    {!showOriginal&&reveal&&gapAxis&&<p data-testid="position-fix-knee-gap">{gapAxis==='horizontal'?'Side-to-side condyle gap':'Vertical condyle gap'}: <strong>{status?'updating…':error?'not available':markerGap(image,gapAxis)}</strong> now; <strong>{markerGap(reference,gapAxis)}</strong> worked.</p>}
+    {!showOriginal&&reveal&&exercise.id==='ankle-centring'&&<p data-testid="position-fix-ankle-offset">Talar dot, side to side from the field cross: <strong>{status?'updating…':ankleOffset(image)}</strong> now; <strong>{ankleOffset(reference)}</strong> worked.</p>}
+    {!showOriginal&&reveal&&(exercise.id==='wrist-centring'||exercise.id==='knee-centring')&&<p data-testid="position-fix-centring-distance">{exercise.id==='wrist-centring'?'Midcarpal':'Knee joint'} dot to field cross: <strong>{status?'updating…':centringDistance(image)}</strong> now; <strong>{centringDistance(reference)}</strong> worked.</p>}
+    {!showOriginal&&reveal&&exercise.id==='ankle-lateral-heel'&&<AnkleCoverage frame={status?undefined:image} testId="position-fix-ankle-live-coverage"/>}
+    {!showOriginal&&reveal&&isWristRotation&&<p data-testid="position-fix-wrist-rotation">Side-to-side distance between the distal bone markers: <strong>{status?'updating…':error?'not available':markerGap(image,'horizontal')}</strong> now; <strong>{markerGap(reference,'horizontal')}</strong> worked.</p>}
+    {!showOriginal&&reveal&&isAnkleRotation&&<p data-testid="position-fix-ankle-overlap">Sampled tibia–fibula overlap: <strong>{status?'updating…':error?'not available':ankleOverlapLabel(image)}</strong> now; <strong>{ankleOverlapLabel(reference)}</strong> worked.</p>}
     <p className="position-fix-status" aria-live="polite">{status}</p>
     {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>requestMovement({...movement},'Preparing simulated X-ray…')}>Retry image</button></>}
    </div>
@@ -132,7 +169,7 @@ export default function PositionFixLab({onPractise}:{onPractise:(id:string)=>voi
   <p className="subtle">Medial/lateral rotation turns the whole left limb relative to the selected view. Left/right centring is along the detector. In a side-on view that is not the same as moving anatomically medially/laterally.</p>
   <div className="learning-actions">
    <button type="button" onClick={()=>requestMovement(caseAdjustment(exercise))} >Reset error</button>
-   <button type="button" disabled={!image||!!status||!!error} onClick={check}>Check my correction</button>
+   <button type="button" disabled={showOriginal||!image||!!status||!!error} onClick={check}>Check my correction</button>
    <button type="button" aria-expanded={reveal} onClick={()=>setReveal(v=>!v)}>{reveal?'Hide worked correction':'Show worked correction'}</button>
   </div>
   {answer&&<p role="status" className="position-fix-feedback">{answer}</p>}
@@ -202,15 +239,16 @@ function CondyleGuides({frame,axis}:{frame?:Frame;axis:GapAxis}){
 function ankleOverlapLabel(frame?:Frame){
  return frame?.ankleOverlap?frame.ankleOverlap.mm.toFixed(1)+' mm':'not in view';
 }
-function FixFrame({frame,label,pointer,showPoints,gapAxis,showAnkle}:{frame?:Frame;label:string;showPoints?:boolean;showAnkle?:boolean;gapAxis?:GapAxis;pointer?:React.ComponentProps<'canvas'>}){
+function FixFrame({frame,label,pointer,showPoints,gapAxis,showAnkle,dragMode}:{frame?:Frame;label:string;showPoints?:boolean;showAnkle?:boolean;gapAxis?:GapAxis;pointer?:React.ComponentProps<'canvas'>;dragMode?:DragMode}){
  const el=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
-  const canvas=el.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx||!frame)return;
+  const canvas=el.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx)return;
+  if(!frame){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
   canvas.width=frame.width;canvas.height=frame.height;
   const image=ctx.createImageData(frame.width,frame.height);image.data.set(frame.pixels);ctx.putImageData(image,0,0);
  },[frame]);
  return <figure className="position-fix-image"><figcaption>{label}</figcaption>
-  <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} data-table-support-mm={frame?.tableSupportMm.toFixed(3)} aria-label={label} className={pointer?'position-fix-draggable':''}/>
+  <div className="position-fix-canvas-wrap"><canvas {...pointer} ref={el} width={180} height={240} data-testid={pointer?'position-fix-live':'position-fix-worked'} data-render={frame?.sequence??0} data-table-support-mm={frame?.tableSupportMm.toFixed(3)} aria-label={label} className={dragMode?'position-fix-draggable position-fix-drag-'+dragMode:''}/>
   {gapAxis&&<CondyleGuides frame={frame} axis={gapAxis}/>}
   {showAnkle&&frame?.ankleOverlap&&frame.ankleOverlap.mm>0&&
    <svg className="position-fix-gap-guides position-fix-ankle-guide" data-testid="position-fix-ankle-guide" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
