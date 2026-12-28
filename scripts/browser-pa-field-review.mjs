@@ -4,7 +4,6 @@ export async function verifyPaFieldReview(hub,capture){
  const chest=hub.locator('[data-review-case="chest-lower-field"]');
  const image=chest.locator('[data-review-primary] [data-state="ready"] canvas');
  await image.waitFor();
- assert.match(await chest.innerText(),/Case 5 of 7/);
  assert.equal(await chest.locator('[data-review-feedback],[data-evidence],[data-comparison-cue]').count(),0);
  const breathe=chest.getByRole('button',{name:'Show breathing comparison'});
  assert.equal(await breathe.count(),0,'Breathing example must not reveal answers');

@@ -4,6 +4,7 @@ export const REVIEW_STEPS = ['Patient identification','Labels and markers','Area
 type Answers = {prompt:string; options:readonly string[]; correct:number; why:string};
 export type ReviewCase = {
   id:string; title:string; image:ReviewImage; comparison:ReviewImage; comparisonTitle:string;
+  markers?:readonly ['L'|'R','L'|'R'];
   clinical?:'elbow-lateral'|'chest-pa-normal';
   criteria?:{label:string;href:string};
   comparisonCue?:string; referral:string; record:string; visualDescription:string;
@@ -76,6 +77,17 @@ export const REVIEW_BANK:readonly ReviewCase[]=[
       {prompt:'What should you inspect before deciding whether exposure has limited this image?',options:['Overall brightness alone.','Fine detail and grain in the required anatomy, alongside the acquisition record.','The visible width of the collimation border alone.'],correct:1,why:'Processing can change brightness without improving signal-to-noise. Inspect the structures needed for the referral, and use detector exposure feedback if available.'},
       {prompt:'Would changing the display brightness recover fine detail obscured by acquisition noise?',options:['Yes, raising brightness increases detector exposure after the fact.','Yes, if both lung apices are included.','No. Review whether essential detail is assessable before considering a repeat.'],correct:2,why:'Display changes do not add detected photons. An exposure indicator is separate from image brightness and is not a patient dose measurement or a repeat trigger on its own.'},
     ]},
+  {id:'hip-laterality',title:'AP hip: check the side',image:'hip-ap-marker',comparison:'hip-ap-marker',comparisonTitle:'Worked example: verified left side',markers:['R','L'],
+    referral:'Fictional referral: AP left hip. Review the acquired image before it is released.',
+    record:'Scenario record: patient identity and AP projection match. The letter shown represents an acquisition-side marker for this exercise. No independent confirmation of the exposed side is available yet.',
+    visualDescription:'The image shows an AP hip. The acquisition-side marker displayed on the image reads R.',
+    comparisonCue:'These examples use the same reconstructed detector image, with different teaching overlays. The L example assumes independent verification of the left side. It does not show how to fix the original by editing its marker.',
+    criteria:{label:'Society of Radiographers: use of anatomical side markers',href:'https://www.sor.org/learning-advice/professional-body-guidance-and-publications/documents-and-publications/policy-guidance-document-library/use-of-anatomical-side-markers'},
+    questions:[
+      {prompt:'What does the evidence establish about laterality?',options:['The referral proves the exposed hip is left.','The R marker proves that the right hip was exposed.','The referral and marker disagree; the actual exposed side is not confirmed.'],correct:2,why:'A mismatch alone cannot tell you whether the wrong side was exposed or the wrong marker was used. Screen position or display orientation does not resolve it.'},
+      {prompt:'What is the best next step before releasing this image?',options:['Change R to L so the image agrees with the referral.','Hold the image and check the exposed side through the local verification and escalation process.','Accept the image because the patient and projection match.'],correct:1,why:'Do not release or guess a replacement label while laterality is unresolved. Follow local procedure. This exercise does not determine whether another exposure is needed.'},
+    ]},
+
 ];
 export const WORKED_STEPS = [
   'Check the identity against the referral and acquisition record. It cannot be verified from the anatomy.',

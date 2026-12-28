@@ -1,3 +1,4 @@
+import {supportApHip} from './ap-hip-support';
 import {paRotationGuide,type PaRotationGuide} from './pa-rotation-guide';
 import {ABDOMEN_LATERAL_EDGE_FRACTION,paReviewField,FOREARM_OFF_RECEPTOR_MM} from './learning-evidence';
 import {regionalScatterModel} from './detector-physics';
@@ -8,8 +9,9 @@ import {RADIOGRAPHIC_POSITIONS} from './radiographic-positions';
 import {chestDisplayOrientation, orientRadiograph} from './radiograph-orientation';
 import {loadChestSource, loadRegionalMesh, poseRegionalMesh} from './regional-mesh';
 
-export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-low-mas' | 'chest-slight-rotation' | 'chest-lower-full' | 'chest-lower-tight' | 'abdomen-lateral-cutoff' | 'abdomen-wide-field' | 'forearm-off-receptor' | 'forearm-recentred';
+export type ReviewImage = 'elbow-clipped' | 'elbow-lateral' | 'elbow-ap' | 'chest-clipped' | 'chest-pa' | 'chest-low-mas' | 'chest-slight-rotation' | 'chest-lower-full' | 'chest-lower-tight' | 'abdomen-lateral-cutoff' | 'abdomen-wide-field' | 'forearm-off-receptor' | 'forearm-recentred' | 'hip-ap-marker';
 let elbow: ReturnType<typeof loadElbowMesh> | undefined;
+let hip: ReturnType<typeof loadRegionalMesh> | undefined;
 let forearm: ReturnType<typeof loadRegionalMesh> | undefined;
 let abdomen: ReturnType<typeof loadRegionalMesh> | undefined;
 let chest: ReturnType<typeof loadChestSource> | undefined;
@@ -18,10 +20,10 @@ const emptyMesh: ElbowModel = {triangles:[], medial:[0,0,0], lateral:[1,0,0]};
 
 async function projectReviewImage(id: ReviewImage):Promise<{width:number;height:number;pixels:Uint8ClampedArray;rotationGuide?:PaRotationGuide|null}> {
   const isChest = id.startsWith('chest-'), lateral = id==='elbow-lateral'||id==='elbow-clipped';
-  const isAbdomen=id.startsWith('abdomen-'),isForearm=id.startsWith('forearm-');
-  const projection = RADIOGRAPHIC_POSITIONS.find(p=>p.id===(isForearm?'forearm-ap':isAbdomen?'abdomen-ap-supine':isChest?'chest-pa-erect':lateral?'elbow-lateral':'elbow-ap'));
+  const isAbdomen=id.startsWith('abdomen-'),isForearm=id.startsWith('forearm-'),isHip=id==='hip-ap-marker';
+  const projection = RADIOGRAPHIC_POSITIONS.find(p=>p.id===(isHip?'hip-ap':isForearm?'forearm-ap':isAbdomen?'abdomen-ap-supine':isChest?'chest-pa-erect':lateral?'elbow-lateral':'elbow-ap'));
   if(!projection) throw new Error('Missing teaching projection');
-  const [w,h] = isChest||isAbdomen||isForearm?regionalDetectorCm(projection).map(cm=>cm*10):[ELBOW_PIXELS.width,ELBOW_PIXELS.height];
+  const [w,h] = isChest||isAbdomen||isForearm||isHip?regionalDetectorCm(projection).map(cm=>cm*10):[ELBOW_PIXELS.width,ELBOW_PIXELS.height];
   const {kVp,mAs,sidCm,grid}=projection.exposure;
   const paPair=id==='chest-lower-full'||id==='chest-lower-tight';
   // A deliberately low teaching exposure; not a clinical technique recommendation.
@@ -48,6 +50,14 @@ async function projectReviewImage(id: ReviewImage):Promise<{width:number;height:
     const model=await (abdomen??=reusable(()=>loadRegionalMesh('Abdomen',projection.projection),()=>{abdomen=undefined;}));
     const posed=poseRegionalMesh(model,'Abdomen',projection.projection,rotation,0,0);
     const result=projectElbow(emptyMesh,settings,posed,{width:w,height:h});
+    return {width:w,height:h,pixels:result.radiograph};
+  }
+  if(isHip){
+    const model=await (hip??=reusable(()=>loadRegionalMesh('Hip'),()=>{hip=undefined;}));
+    const raw=poseRegionalMesh(model,'Hip',projection.projection,0,0,0);
+    const posed=supportApHip(raw,projection.id,{beam:projection.beam,detectorWidthMm:w,detectorHeightMm:h}).pose;
+    const technique={...settings,field:{x:0,y:0,width:w,height:h},detector:{...settings.detector!,scatterModel:regionalScatterModel('Hip',projection.projection,model.registration?.sourceKind)}};
+    const result=projectElbow(emptyMesh,technique,posed,{width:w,height:h});
     return {width:w,height:h,pixels:result.radiograph};
   }
   if(isForearm){

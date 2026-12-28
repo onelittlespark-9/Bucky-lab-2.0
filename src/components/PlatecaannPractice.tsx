@@ -4,7 +4,7 @@ import {ABDOMEN_LATERAL_EDGE_FRACTION,PA_REVIEW_LOWER_EDGE_MM} from '../core/lea
 import type {PaRotationGuide} from '../core/pa-rotation-guide';
 import type {ReviewImage} from '../core/learning-radiograph';
 
-function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'|'pa-removed'|'pa-edge'|'pa-rotation';detail?:boolean}) {
+function Recon({image,title,onReady,evidence,detail,marker}: {image:ReviewImage;title:string;onReady?:(ready:boolean)=>void;evidence?:'edge'|'strip'|'pa-removed'|'pa-edge'|'pa-rotation';detail?:boolean;marker?:'L'|'R'}) {
   const canvas=useRef<HTMLCanvasElement>(null),detailCanvas=useRef<HTMLCanvasElement>(null);
   const [guide,setGuide]=useState<PaRotationGuide|null>(null);
   const [phase,setPhase]=useState<'loading'|'ready'|'error'>('loading'),[retry,setRetry]=useState(0);
@@ -45,6 +45,10 @@ function Recon({image,title,onReady,evidence,detail}: {image:ReviewImage;title:s
         <line x1="0" x2="100" y1={line} y2={line} stroke="#ffc45c" strokeWidth="2" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/>
       </svg>}
       {guide&&phase==='ready'&&<RotationOverlay guide={guide}/>}
+      {marker&&phase==='ready'&&<svg viewBox="0 0 240 300" data-teaching-marker={marker} role="img" aria-label={`Scenario acquisition-side marker: ${marker}`}>
+        <rect x="9" y="9" width="23" height="27" rx="3" fill="#111"/>
+        <text x="20.5" y="29" textAnchor="middle" fill="white" fontSize="20" fontWeight="bold">{marker}</text>
+      </svg>}
     </div>
     {guide&&phase==='ready'&&<small data-testid="pa-rotation-gaps">Horizontal gaps, image left / right: {guide.gapsMm.map(n=>n.toFixed(1)).join(' / ')} mm on the simulated detector.</small>}
     {evidence==='pa-rotation'&&!guide&&phase==='ready'&&<small>Model landmarks unavailable for this image.</small>}
@@ -108,7 +112,7 @@ function Comparison({c}:{c:ReviewCase}){
   return <div className="recon-compare">
     <button type="button" aria-expanded={compare} onClick={()=>setCompare(v=>!v)}>{compare?'Hide':'Show'} simulator comparison</button>
     {source&&<button type="button" aria-expanded={reference} onClick={()=>{setReferenceError(false);setReference(v=>!v);}}>{reference?'Hide':'Show'} clinical reference</button>}
-    {compare&&<>{rotationEvidence&&<p><strong>Why the MSP matters:</strong> Turning the patient takes the median sagittal plane away from perpendicular to the detector. Here only patient rotation changes; centring, field and exposure settings stay fixed. Gold rings mark the model’s medial clavicle ends; the blue diamond marks its posterior T3 midline. Compare the horizontal gaps. These are model landmarks, not a threshold for repeating a clinical image.</p>}{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':rotationEvidence?'pa-rotation':undefined}/><Recon image={c.comparison} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':rotationEvidence?'pa-rotation':undefined}/></div>{paEvidence&&<PaBreathingComparison/>}</>}
+    {compare&&<>{rotationEvidence&&<p><strong>Why the MSP matters:</strong> Turning the patient takes the median sagittal plane away from perpendicular to the detector. Here only patient rotation changes; centring, field and exposure settings stay fixed. Gold rings mark the model’s medial clavicle ends; the blue diamond marks its posterior T3 midline. Compare the horizontal gaps. These are model landmarks, not a threshold for repeating a clinical image.</p>}{c.comparisonCue&&<p data-comparison-cue>{c.comparisonCue}</p>}<div className={'recon-layout recon-pair'+(grainDetail?' recon-pair--grain':'')}><Recon image={c.image} marker={c.markers?.[0]} title={grainDetail?'Lower mAs':'Original case radiograph'} detail={grainDetail} evidence={abdomenEvidence?'edge':paEvidence?'pa-removed':rotationEvidence?'pa-rotation':undefined}/><Recon image={c.comparison} marker={c.markers?.[1]} title={c.comparisonTitle} detail={grainDetail} evidence={abdomenEvidence?'strip':paEvidence?'pa-edge':rotationEvidence?'pa-rotation':undefined}/></div>{paEvidence&&<PaBreathingComparison/>}</>}
     {reference&&source&&<figure className="recon-figure"><figcaption><strong>{source.title}</strong><small>Different subject; for anatomy and projection comparison only.</small></figcaption>
       {referenceError?<p role="status">The local reference did not load. Use the source link below.</p>:<img src={'/clinical-reference/'+c.clinical+'.jpg'} alt={source.title} onError={()=>setReferenceError(true)}/>}
       <p><a href={source.sourceUrl} target="_blank" rel="noreferrer">Original by {source.author}</a> · <a href={source.licenceUrl} target="_blank" rel="noreferrer">{source.licence}</a></p>
@@ -134,7 +138,7 @@ function CaseReview({c,worked,onNext,onComplete,progress}: {c:ReviewCase;worked:
     <p className="recon-instruction">Inspect the image first, then submit your answers to open the comparison.</p>
     <div className="recon-layout">
       <div data-review-primary>
-        <Recon image={c.image} title="Case radiograph" onReady={setReady}/>
+        <Recon image={c.image} marker={c.markers?.[0]} title="Case radiograph" onReady={setReady}/>
         <button type="button" aria-expanded={textMode} onClick={()=>setTextMode(t=>!t)}>{textMode?'Hide':'Read'} image description</button>
         {textMode&&<p>{c.visualDescription}</p>}
       </div>
