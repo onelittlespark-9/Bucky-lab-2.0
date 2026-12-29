@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {moveCollimationEdges} from '../src/core/collimation-edges';
-import {changeField,collimationOpen,fieldCentre,closedField,starterField,manualStart,critiqueExposure,intersection} from '../src/core/manual-exposure';
+import {changeField,collimationOpen,fieldCentre,closedField,starterField,automaticField,manualStart,critiqueExposure,intersection} from '../src/core/manual-exposure';
 import {RADIOGRAPHIC_POSITIONS} from '../src/core/radiographic-positions';
 const p=RADIOGRAPHIC_POSITIONS.find(p=>p.id==='chest-pa-erect')!;
 const w=350,h=430,t={x:50,y:50,width:250,height:330},full={x:0,y:0,width:w,height:h},data={fieldMask:new Uint8Array(w*h).fill(1),lineIntegral:new Float32Array(w*h).fill(1)};
@@ -15,9 +15,10 @@ assert.ok(critiqueExposure(p,{...s,field:moved},t,w,h,data).outside>0);
 assert.ok(critiqueExposure(p,{...s,field:moved},t,w,h,data).coverage<50);
 assert.equal(critiqueExposure(p,{...s,mAs:s.mAs*2},t,w,h,data).fluenceRatio,2);
 assert.equal(critiqueExposure(p,{...s,sidCm:s.sidCm/2},t,w,h,data).fluenceRatio,4);
-assert.deepEqual(manualStart(w,h).field,{x:w/2-32,y:h/2-32,width:64,height:64});
+assert.deepEqual(manualStart(w,h).field,closedField(w,h));
+assert.deepEqual(automaticField(w,h),full);
 assert.deepEqual(starterField(30,90),{x:0,y:30,width:30,height:30});
-assert.equal(collimationOpen(manualStart(w,h).field),true);
+assert.equal(collimationOpen(manualStart(w,h).field),false);
 const closed=closedField(w,h);
 assert.equal(collimationOpen(closed),false);
 const widthOnly=changeField(closed,w,h,'width',80);
@@ -38,3 +39,15 @@ assert.deepEqual(moveCollimationEdges(closed,w,h,{x:1,y:1},19,23),{x:156,y:192,w
 const overhang={x:-19,y:410,width:50,height:40};
 assert.deepEqual(moveCollimationEdges(overhang,w,h,{x:1,y:-1},-200,200),{x:-19,y:410,width:38,height:40});
 console.log('Individual edges hold the opposite blade still; the corner opens both closed axes.');
+
+import {positionCorrection} from '../src/core/position-correction';
+const c=(target:typeof t,capture=full)=>positionCorrection(target,capture,w,h);
+assert.deepEqual(c({x:-10,y:440-60,width:50,height:60}).corrections,[{kind:'patient',direction:'right',mm:10},{kind:'patient',direction:'up',mm:10}]);
+assert.deepEqual(c({x:320,y:-20,width:50,height:50}).corrections,[{kind:'patient',direction:'left',mm:20},{kind:'patient',direction:'down',mm:20}]);
+assert.deepEqual(c(t,{x:80,y:100,width:180,height:240}).corrections,[{kind:'field',direction:'left',mm:30},{kind:'field',direction:'right',mm:40},{kind:'field',direction:'up',mm:50},{kind:'field',direction:'down',mm:40}]);
+assert.equal(c({x:0,y:0,width:351,height:200}).oversize,true);
+assert.deepEqual(c(t).corrections,[]);
+assert.equal(c({...t,x:NaN}).valid,false);
+// Off-detector takes priority even if both jaws are too narrow.
+assert.deepEqual(c({...t,x:-12},{x:120,y:150,width:50,height:50}).corrections,[{kind:'patient',direction:'right',mm:12}]);
+console.log('Directional correction: all four field and patient directions, off-receptor priority and oversized target separation.');
