@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {decodeRegionalMesh,poseRegionalMesh,withRegionalEnvelope,type RegionalRegistration} from '../src/core/regional-mesh';
 import {footObliqueBeyondReceptor,footObliqueCapture} from '../src/core/foot-oblique-field';
+import {positionCorrection} from '../src/core/position-correction';
 import {footDpTarget} from '../src/core/foot-dp-field';
 import {seatFootOnTable} from '../src/core/mesh-table-support';
 import {teachingTarget,critiqueExposure,type Field} from '../src/core/manual-exposure';
@@ -60,8 +61,11 @@ for (const [rotation,x,y,sidCm,tubeAngleDeg] of [[0,0,0,110,0],[12,24,0,110,0],[
   assert.ok(footObliqueBeyondReceptor(target.field,w,h));
   assert.ok(!footObliqueBeyondReceptor(bounds,w,h));
   assert.equal(footObliqueCapture(bounds,target.field,settings.field,w,h),'margin-only');
+  assert.deepEqual(positionCorrection(target.field,settings.field,w,h,bounds).corrections,[]);
+  assert.ok(positionCorrection(target.field,settings.field,w,h).corrections.some(c=>c.kind==='patient'&&c.direction==='up'),'old padded guide produces a false move');
   const short={...settings.field,height:286};
   assert.equal(footObliqueCapture(bounds,target.field,short,w,h),'bone-clipped');
+  assert.deepEqual(positionCorrection(target.field,short,w,h,bounds).corrections,[{kind:'field',direction:'down',mm:bottom-286}]);
   const clipped=projectElbow(dummy,{...settings,field:short},pose,detector);
   const full=projectElbow(dummy,settings,pose,detector);
   let restored=0;
@@ -75,6 +79,9 @@ for (const [rotation,x,y,sidCm,tubeAngleDeg] of [[0,0,0,110,0],[12,24,0,110,0],[
  }
  if(y===-28){
   assert.equal(footObliqueCapture(bounds,target.field,settings.field,w,h),'off-receptor');
+  const correction=positionCorrection(target.field,settings.field,w,h,bounds);
+  assert.ok(!correction.oversize&&correction.corrections.some(c=>c.kind==='patient'&&c.direction==='up'));
+  assert.ok(correction.corrections.every(c=>c.kind==='patient'));
   const {fieldMask,lineIntegral}=projectElbow(dummy,settings,pose,detector);
   const data={fieldMask,lineIntegral},old=critiqueExposure(exam,settings,before,w,h,data),actual=critiqueExposure(exam,settings,target.field,w,h,data,c);
   assert.equal(old.coverage,100);
@@ -105,3 +112,6 @@ console.log('Oblique foot: 6 poses, independent detector projection, positioned 
 const testBones={x:90,y:140,width:50,height:64.41};
 assert.equal(footObliqueCapture(testBones,testBones,{x:0,y:0,width:w,height:204.5},w,h),'bone-clipped');
 assert.equal(footObliqueCapture(testBones,testBones,{x:0,y:0,width:w,height:204.6},w,h),'guide-captured');
+
+assert.deepEqual(positionCorrection(testBones,{x:0,y:0,width:w,height:204.5},w,h,testBones).corrections,[{kind:'field',direction:'down',mm:testBones.y+testBones.height-204}]);
+assert.deepEqual(positionCorrection(testBones,{x:0,y:0,width:w,height:204.6},w,h,testBones).corrections,[]);

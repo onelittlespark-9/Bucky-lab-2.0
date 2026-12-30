@@ -71,6 +71,9 @@ try{
   assert.ok(captured>0&&captured<20,'The centred but tight field cannot claim sufficient coverage');
   assert.equal(await marker.count(),0);
   assert.equal(await page.getByTestId('foot-oblique-off-receptor').count(),0);
+  const jawCorrection=page.getByTestId('directional-correction');
+  assert.ok(await jawCorrection.locator('[data-kind=field]').count()>0);
+  assert.equal(await jawCorrection.locator('[data-kind=patient]').count(),0);
   await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
   await wait('positioning');
   await page.getByRole('slider',{name:/^Rotation/}).fill('15');
@@ -83,9 +86,12 @@ try{
   await openCollimation(page);
   await page.getByTestId('sim-expose').click();await wait('exposed');
   const off=page.getByTestId('foot-oblique-off-receptor');
+  const correction=page.getByTestId('directional-correction');
   assert.equal(await off.count(),0,'Do not reveal the reason before independent review');
   await submit();
   assert.match(await off.innerText(),/widening the field cannot recover it/);
+  assert.ok(await correction.locator('[data-kind=patient]').count()>0);
+  assert.equal(await correction.locator('[data-kind=field]').count(),0);
   assert.match(await page.getByTestId('manual-exposure-critique').innerText(),/93\.6% of the teaching target rectangle captured/);
   await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
   await wait('positioning');
@@ -101,6 +107,14 @@ try{
   assert.equal(await page.getByTestId('foot-oblique-capture').getAttribute('data-coverage'),'margin-only');
   assert.match(await page.getByTestId('foot-oblique-capture').innerText(),/Check the image for soft-tissue coverage/);
   assert.doesNotMatch(await page.getByTestId('manual-exposure-critique').innerText(),/Potential cut-off/);
+  assert.equal(await correction.locator('[data-kind]').count(),0,'Teaching margin only must not prompt moving anatomy or widening field');
+  assert.match(await correction.innerText(),/Only the extra teaching margin is cut off/);
+  await page.getByRole('button',{name:'Repeat / reposition',exact:true}).click();
+  await wait('positioning');
+  assert.equal(await correction.locator('[data-kind]').count(),0,'Frozen margin-only feedback must not prompt movement');
+  assert.match(await correction.innerText(),/Only the extra teaching margin is cut off/);
+  await page.getByRole('slider',{name:/^Vertical position/}).fill('-45');
+  assert.equal(await correction.locator('[data-kind]').count(),0,'Frozen margin-only review must not follow the new pose');
   assert.deepEqual(errors,[]);
   console.log(wk?'WebKit':'Chromium',width,{neutral,shifted,captured});
   await page.close();
