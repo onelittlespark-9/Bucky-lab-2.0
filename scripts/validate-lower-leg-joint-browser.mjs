@@ -40,6 +40,22 @@ try{
    assert.equal(await page.getByTestId('lower-leg-knee-coverage').getAttribute('data-coverage'),knee);
    assert.equal(await page.getByTestId('lower-leg-ankle-coverage').getAttribute('data-coverage'),ankle);
    assert.equal(await page.getByText(/% of the teaching target rectangle captured/).count(),0);
+   if(!baseline||page.url().startsWith(candidate)){
+    const correction=page.getByTestId('directional-correction');
+    assert.doesNotMatch(await correction.innerText(),/The teaching target fits within the captured field/,'Nominal target cannot override joint coverage');
+    assert.equal(await correction.locator('[data-kind]').count(),0,'Do not infer a joint can be recovered by translation from a generic rectangle');
+   }
+  }
+  async function checkFrozen(knee,ankle,action='Repeat / reposition'){
+   await page.getByRole('button',{name:action,exact:true}).click();
+   assert.equal(await guide.count(),0,'Previous critique must not be presented as live coverage');
+   const frozen=page.getByTestId('previous-lower-leg-joint-coverage');
+   await frozen.waitFor();
+   assert.equal(await frozen.getByTestId('previous-lower-leg-knee-coverage').getAttribute('data-coverage'),knee);
+   assert.equal(await frozen.getByTestId('previous-lower-leg-ankle-coverage').getAttribute('data-coverage'),ankle);
+   await page.getByRole('slider',{name:/Vertical position/}).fill('0');
+   assert.equal(await frozen.getByTestId('previous-lower-leg-knee-coverage').getAttribute('data-coverage'),knee,'Frozen verdict must describe last capture only');
+   assert.equal(await frozen.getByTestId('previous-lower-leg-ankle-coverage').getAttribute('data-coverage'),ankle);
   }
   for(const projection of ['AP','Lateral']){
    const old=baseline?await capture(baseline,projection,6,430):null;
@@ -49,12 +65,17 @@ try{
     if(verifySeating)assert.notEqual(current,old,'The actual moved leg must change projected magnification');
     else assert.equal(current,old,'Coverage feedback must not alter acquired image bytes');
    }
+   await checkFrozen('off-receptor','fits');
    await capture(candidate,projection,6,344);
    await check('off-receptor','clipped');
+   await checkFrozen('off-receptor','clipped');
    await capture(candidate,projection,-32,430);
    await check('fits','off-receptor');
-   await page.getByRole('button',{name:'Position patient',exact:true}).click();
-   assert.equal(await guide.count(),0,'Previous coverage must not persist after returning to positioning');
+   await checkFrozen('fits','off-receptor','Position patient');
+   await page.getByTestId('sim-expose').click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="registered-detector"] canvas')?.dataset.renderState==='exposed');
+   assert.equal(await guide.count(),0,'Fresh exposure requires new independent review');
+   assert.equal(await page.getByTestId('previous-lower-leg-joint-coverage').count(),0,'Fresh exposure discards prior coverage');
   }
   assert.deepEqual(errors,[]);
   await page.close();
