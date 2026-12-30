@@ -29,3 +29,7 @@
 .field-glints i:nth-child(3n)::after{transform:translate(-50%,-50%) rotate(90deg)}
 @keyframes beam-twinkle{0%,15%,100%{opacity:.15;transform:translate(-50%,-50%) scale(.45)}43%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}72%{opacity:.27;transform:translate(-50%,-50%) scale(.62)}}
 @media(prefers-reduced-motion:reduce){.field-glints i{animation:none;opacity:.46;transform:translate(-50%,-50%) scale(.75)}}
+
+.collimation-grip.grip-diagonal::after{width:16px;height:16px;background:none;border:0 solid #fff;border-bottom-width:3px;border-right-width:3px;border-radius:0;box-shadow:none;filter:drop-shadow(1px 1px 1px #142638)}
+.grip-top-left{cursor:nwse-resize}.grip-top-right,.grip-bottom-left{cursor:nesw-resize}
+.grip-top-left::after{transform:rotate(180deg)}.grip-top-right::after{transform:rotate(-90deg)}.grip-bottom-left::after{transform:rotate(90deg)}

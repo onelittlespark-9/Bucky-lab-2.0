@@ -13,3 +13,7 @@
 .abdomen-landmark-outline span{position:absolute;left:2px;top:2px;font-size:.68rem;line-height:1.1;background:#143936;padding:2px 3px;border-radius:3px;white-space:nowrap}
 .abdomen-landmark-coverage,.pa-chest-field-review{margin:.65rem 0;padding:.65rem .8rem;border:1px solid #5d7f8e;border-radius:8px;background:#172e3a}
 .abdomen-landmark-coverage ul,.pa-chest-field-review ul{margin:.35rem 0 .55rem;padding-left:1.25rem}
+.directional-correction{border:1px solid #4285b8;border-radius:12px;padding:12px;background:rgba(38,99,153,.12);margin:12px 0}
+.directional-correction ul{display:grid;gap:8px;list-style:none;padding:0}
+.directional-correction li{border-radius:8px;padding:8px 10px;background:rgba(39,112,180,.15)}
+.directional-correction li[data-kind=field]{background:rgba(178,165,108,.14)}

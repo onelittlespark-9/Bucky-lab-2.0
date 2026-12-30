@@ -39,6 +39,10 @@ jobs:
           npm run validate:reference
           node scripts/validate-xray-browser.mjs
           BROWSER=webkit node scripts/validate-xray-browser.mjs
+          BUCKY_BASE_URL=http://127.0.0.1:4173 node scripts/validate-positioning-controls-browser.mjs
+          BUCKY_BASE_URL=http://127.0.0.1:4173 BROWSER=webkit node scripts/validate-positioning-controls-browser.mjs
+          LOWER_LEG_VERIFY_SEATING=1 node scripts/validate-lower-leg-joint-browser.mjs
+          LOWER_LEG_VERIFY_SEATING=1 BROWSER=webkit node scripts/validate-lower-leg-joint-browser.mjs
           node scripts/validate-abdomen-grid-browser.mjs
           BROWSER=webkit node scripts/validate-abdomen-grid-browser.mjs
           node scripts/validate-wrist-noise-browser.mjs
